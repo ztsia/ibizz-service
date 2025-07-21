@@ -5,12 +5,7 @@ const {
   getClients,
   getClient,
   updateClient,
-  deleteClient,
-  getClientByUser,
-  addDependent,
-  updateDependent,
-  removeDependent,
-  addBankAccount
+  deleteClient
 } = require('../controllers/clientController');
 const { auth, authorize } = require('../middleware/auth');
 
@@ -21,9 +16,15 @@ router.use(auth);
 
 // Validation middleware
 const createClientValidation = [
-  body('user')
-    .isMongoId()
-    .withMessage('Valid user ID is required'),
+  body('name')
+    .trim()
+    .notEmpty()
+    .withMessage('Client name is required')
+    .isLength({ max: 100 })
+    .withMessage('Client name cannot exceed 100 characters'),
+  body('contactEmail')
+    .isEmail()
+    .withMessage('Valid contact email is required'),
   body('clientType')
     .isIn(['individual', 'business', 'nonprofit'])
     .withMessage('Client type must be individual, business, or nonprofit'),
@@ -83,61 +84,11 @@ const updateClientValidation = [
     .withMessage('isActive must be a boolean value')
 ];
 
-const dependentValidation = [
-  body('name')
-    .trim()
-    .notEmpty()
-    .withMessage('Dependent name is required')
-    .isLength({ max: 100 })
-    .withMessage('Name cannot exceed 100 characters'),
-  body('relationship')
-    .trim()
-    .notEmpty()
-    .withMessage('Relationship is required')
-    .isLength({ max: 50 })
-    .withMessage('Relationship cannot exceed 50 characters'),
-  body('ssn')
-    .optional()
-    .matches(/^\d{3}-\d{2}-\d{4}$/)
-    .withMessage('SSN must be in format XXX-XX-XXXX'),
-  body('dateOfBirth')
-    .isISO8601()
-    .withMessage('Valid date of birth is required')
-];
-
-const bankAccountValidation = [
-  body('accountType')
-    .isIn(['checking', 'savings'])
-    .withMessage('Account type must be checking or savings'),
-  body('bankName')
-    .trim()
-    .notEmpty()
-    .withMessage('Bank name is required')
-    .isLength({ max: 100 })
-    .withMessage('Bank name cannot exceed 100 characters'),
-  body('routingNumber')
-    .matches(/^\d{9}$/)
-    .withMessage('Routing number must be 9 digits'),
-  body('accountNumber')
-    .trim()
-    .notEmpty()
-    .withMessage('Account number is required')
-    .isLength({ min: 4, max: 20 })
-    .withMessage('Account number must be between 4 and 20 characters'),
-  body('isPrimary')
-    .optional()
-    .isBoolean()
-    .withMessage('isPrimary must be a boolean value')
-];
 
 const mongoIdValidation = [
   param('id')
     .isMongoId()
     .withMessage('Valid client ID is required'),
-  param('userId')
-    .optional()
-    .isMongoId()
-    .withMessage('Valid user ID is required'),
   param('dependentId')
     .optional()
     .isMongoId()
@@ -154,18 +105,8 @@ router.route('/:id')
   .put(mongoIdValidation, updateClientValidation, updateClient)
   .delete(mongoIdValidation, authorize('admin'), deleteClient);
 
-// Get client by user ID
-router.get('/user/:userId', mongoIdValidation, getClientByUser);
 
-// Dependent management routes
-router.route('/:id/dependents')
-  .post(mongoIdValidation, dependentValidation, addDependent);
 
-router.route('/:id/dependents/:dependentId')
-  .put(mongoIdValidation, dependentValidation, updateDependent)
-  .delete(mongoIdValidation, removeDependent);
 
-// Bank account management routes
-router.post('/:id/bank-accounts', mongoIdValidation, bankAccountValidation, addBankAccount);
 
 module.exports = router;

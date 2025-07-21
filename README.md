@@ -104,7 +104,6 @@ Get statistical information about client changes.
 The system automatically tracks changes when:
 - Creating a new client
 - Updating any client field
-- Adding or modifying dependents
 - Updating spouse information
 - Modifying bank accounts
 - Soft deleting a client (setting isActive to false)
@@ -282,11 +281,6 @@ iBlizzTax-service/
 - `GET /api/clients/:id` - Get client by ID
 - `PUT /api/clients/:id` - Update client
 - `DELETE /api/clients/:id` - Deactivate client
-- `GET /api/clients/user/:userId` - Get client by user ID
-- `POST /api/clients/:id/dependents` - Add dependent
-- `PUT /api/clients/:id/dependents/:dependentId` - Update dependent
-- `DELETE /api/clients/:id/dependents/:dependentId` - Remove dependent
-- `POST /api/clients/:id/bank-accounts` - Add bank account
 
 ### Action Logging
 - `GET /api/action-logs` - Get user's action logs (paginated, filterable)
@@ -503,10 +497,6 @@ All routes in the iBlizzTax service follow proper RESTful naming conventions:
 - **PUT** `/:id` - Update client
 - **DELETE** `/:id` - Delete client
 - **GET** `/user/:userId` - Get client by user ID
-- **POST** `/:id/dependents` - Add dependent
-- **PUT** `/:id/dependents/:dependentId` - Update dependent
-- **DELETE** `/:id/dependents/:dependentId` - Remove dependent
-- **POST** `/:id/bank-accounts` - Add bank account
 
 #### ✅ Action Log Routes (`/api/action-logs`)
 - **GET** `/` - Get user's action logs
@@ -516,7 +506,6 @@ All routes in the iBlizzTax service follow proper RESTful naming conventions:
 
 1. **Resource-based URLs**: All endpoints use nouns (users, clients, action-logs)
 2. **HTTP Methods**: Proper use of GET, POST, PUT, DELETE
-3. **Hierarchical Structure**: Nested resources use proper hierarchy (e.g., `/clients/:id/dependents`)
 4. **Consistent Naming**: kebab-case for multi-word resources (action-logs)
 5. **Meaningful Endpoints**: Clear, descriptive endpoint names
 6. **RESTful Patterns**: Standard CRUD operations follow REST conventions

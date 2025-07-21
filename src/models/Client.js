@@ -2,11 +2,6 @@ const mongoose = require('mongoose');
 const ClientHistory = require('./ClientHistory');
 
 const clientSchema = new mongoose.Schema({
-  user: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true
-  },
   // Basic Information
   name: {
     type: String,
@@ -84,7 +79,6 @@ clientSchema.virtual('displayName').get(function() {
 });
 
 // Index for better query performance
-clientSchema.index({ user: 1 });
 clientSchema.index({ name: 1 });
 clientSchema.index({ assignedPreparer: 1 });
 clientSchema.index({ contactEmail: 1 });
@@ -94,9 +88,6 @@ clientSchema.index({ 'address.province': 1 });
 // Pre-populate user data
 clientSchema.pre(/^find/, function(next) {
   this.populate({
-    path: 'user',
-    select: 'firstName lastName email phone'
-  }).populate({
     path: 'assignedPreparer',
     select: 'firstName lastName email'
   });
@@ -117,7 +108,7 @@ clientSchema.pre('save', async function(next) {
 
 clientSchema.post('save', async function(doc) {
   try {
-    const updatedBy = doc._updatedBy || doc.user; // Fallback to user if updatedBy not set
+    const updatedBy = doc._updatedBy; // Use the explicitly set updatedBy
     
     if (doc.isNew) {
       // Log creation of new client

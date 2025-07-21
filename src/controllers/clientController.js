@@ -13,16 +13,13 @@ const createClient = ApiResponse.asyncHandler(async (req, res, next) => {
     return ApiResponse.validationError(res, errors.array());
   }
 
-  // Check if user already has a client profile
-  const existingClient = await Client.findOne({ user: req.body.user });
+  // Check if client with same name and contact email already exists
+  const existingClient = await Client.findOne({ 
+    name: req.body.name,
+    contactEmail: req.body.contactEmail 
+  });
   if (existingClient) {
-    return ApiResponse.error(res, ERROR_CODES.RESOURCE_ALREADY_EXISTS, 'Client profile already exists for this user');
-  }
-
-  // Verify user exists
-  const user = await User.findById(req.body.user);
-  if (!user) {
-    return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+    return ApiResponse.error(res, ERROR_CODES.RESOURCE_ALREADY_EXISTS, 'Client with this name and email already exists');
   }
 
   const clientData = {
@@ -67,9 +64,8 @@ const getClients = ApiResponse.asyncHandler(async (req, res, next) => {
     query.$or = [
       { businessName: { $regex: req.query.search, $options: 'i' } },
       { taxId: { $regex: req.query.search, $options: 'i' } },
-      { 'user.firstName': { $regex: req.query.search, $options: 'i' } },
-      { 'user.lastName': { $regex: req.query.search, $options: 'i' } },
-      { 'user.email': { $regex: req.query.search, $options: 'i' } }
+      { contactEmail: { $regex: req.query.search, $options: 'i' } },
+      { contactPerson: { $regex: req.query.search, $options: 'i' } }
     ];
   }
 
@@ -157,142 +153,8 @@ const deleteClient = ApiResponse.asyncHandler(async (req, res, next) => {
   return ApiResponse.success(res, null, 'Client deactivated successfully');
 });
 
-// @desc    Get client by user ID
-// @route   GET /api/clients/user/:userId
-// @access  Private
-const getClientByUser = ApiResponse.asyncHandler(async (req, res, next) => {
-  const client = await Client.findOne({ user: req.params.userId });
 
-  if (!client) {
-    return ApiResponse.error(res, ERROR_CODES.CLIENT_NOT_FOUND, 'Client profile not found for this user');
-  }
 
-  // Check access permissions
-  if (req.user.role !== 'admin' && 
-      client.assignedPreparer.toString() !== req.user.id && 
-      client.user.toString() !== req.user.id) {
-    return ApiResponse.error(res, ERROR_CODES.FORBIDDEN);
-  }
-
-  return ApiResponse.success(res, client, 'Client retrieved successfully');
-});
-
-// @desc    Add dependent to client
-// @route   POST /api/clients/:id/dependents
-// @access  Private
-const addDependent = ApiResponse.asyncHandler(async (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return ApiResponse.validationError(res, errors.array());
-  }
-
-  let query = { _id: req.params.id };
-  
-  if (req.user.role !== 'admin') {
-    query.assignedPreparer = req.user.id;
-  }
-
-  const client = await Client.findOne(query);
-
-  if (!client) {
-    return ApiResponse.error(res, ERROR_CODES.CLIENT_NOT_FOUND);
-  }
-
-  client.dependents.push(req.body);
-  client.setUpdatedBy(req.user.id);
-  await client.save();
-
-  return ApiResponse.success(res, client, 'Dependent added successfully');
-});
-
-// @desc    Update dependent
-// @route   PUT /api/clients/:id/dependents/:dependentId
-// @access  Private
-const updateDependent = ApiResponse.asyncHandler(async (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return ApiResponse.validationError(res, errors.array());
-  }
-
-  let query = { _id: req.params.id };
-  
-  if (req.user.role !== 'admin') {
-    query.assignedPreparer = req.user.id;
-  }
-
-  const client = await Client.findOne(query);
-
-  if (!client) {
-    return ApiResponse.error(res, ERROR_CODES.CLIENT_NOT_FOUND);
-  }
-
-  const dependent = client.dependents.id(req.params.dependentId);
-  if (!dependent) {
-    return ApiResponse.error(res, ERROR_CODES.RESOURCE_NOT_FOUND, 'Dependent not found');
-  }
-
-  Object.assign(dependent, req.body);
-  client.setUpdatedBy(req.user.id);
-  await client.save();
-
-  return ApiResponse.success(res, client, 'Dependent updated successfully');
-});
-
-// @desc    Remove dependent
-// @route   DELETE /api/clients/:id/dependents/:dependentId
-// @access  Private
-const removeDependent = ApiResponse.asyncHandler(async (req, res, next) => {
-  let query = { _id: req.params.id };
-  
-  if (req.user.role !== 'admin') {
-    query.assignedPreparer = req.user.id;
-  }
-
-  const client = await Client.findOne(query);
-
-  if (!client) {
-    return ApiResponse.error(res, ERROR_CODES.CLIENT_NOT_FOUND);
-  }
-
-  client.dependents.pull(req.params.dependentId);
-  await client.save();
-
-  return ApiResponse.success(res, client, 'Dependent removed successfully');
-});
-
-// @desc    Add bank account to client
-// @route   POST /api/clients/:id/bank-accounts
-// @access  Private
-const addBankAccount = ApiResponse.asyncHandler(async (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return ApiResponse.validationError(res, errors.array());
-  }
-
-  let query = { _id: req.params.id };
-  
-  if (req.user.role !== 'admin') {
-    query.assignedPreparer = req.user.id;
-  }
-
-  const client = await Client.findOne(query);
-
-  if (!client) {
-    return ApiResponse.error(res, ERROR_CODES.CLIENT_NOT_FOUND);
-  }
-
-  // If this is set as primary, unset other primary accounts
-  if (req.body.isPrimary) {
-    client.bankAccounts.forEach(account => {
-      account.isPrimary = false;
-    });
-  }
-
-  client.bankAccounts.push(req.body);
-  await client.save();
-
-  return ApiResponse.success(res, client, 'Bank account added successfully');
-});
 
 module.exports = {
   createClient,
@@ -300,9 +162,4 @@ module.exports = {
   getClient,
   updateClient,
   deleteClient,
-  getClientByUser,
-  addDependent,
-  updateDependent,
-  removeDependent,
-  addBankAccount
 };
