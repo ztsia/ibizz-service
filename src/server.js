@@ -16,6 +16,7 @@ const ApiResponse = require('./utils/apiResponse');
 // Import routes
 const userRoutes = require('./routes/userRoutes');
 const clientRoutes = require('./routes/clientRoutes');
+const clientDocumentRoutes = require('./routes/clientDocumentRoutes');
 const actionLogRoutes = require('./routes/actionLogRoutes');
 const clientHistoryRoutes = require('./routes/clientHistoryRoutes');
 
@@ -57,6 +58,7 @@ app.get('/health', (req, res) => {
 // API routes
 app.use('/api/users', userRoutes);
 app.use('/api/clients', clientRoutes);
+app.use('/api/documents', clientDocumentRoutes);
 app.use('/api/action-logs', actionLogRoutes);
 app.use('/api', clientHistoryRoutes);
 

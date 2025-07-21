@@ -8,33 +8,43 @@ const ERROR_CODES = {
     message: 'Authentication required',
     httpStatus: 401
   },
-  INVALID_CREDENTIALS: {
+  ACCESS_DENIED: {
     code: 1002,
+    message: 'Access denied to this resource',
+    httpStatus: 403
+  },
+  INVALID_CREDENTIALS: {
+    code: 1003,
     message: 'Invalid credentials provided',
     httpStatus: 401
   },
   TOKEN_EXPIRED: {
-    code: 1003,
+    code: 1004,
     message: 'Authentication token has expired',
     httpStatus: 401
   },
   TOKEN_INVALID: {
-    code: 1004,
+    code: 1005,
     message: 'Invalid authentication token',
     httpStatus: 401
   },
   FORBIDDEN: {
-    code: 1005,
+    code: 1006,
     message: 'Insufficient permissions to access this resource',
     httpStatus: 403
   },
   ACCOUNT_DISABLED: {
-    code: 1006,
+    code: 1007,
     message: 'Account has been disabled',
     httpStatus: 403
   },
 
   // Validation Errors (1100-1199)
+  BAD_REQUEST: {
+    code: 1100,
+    message: 'Bad request',
+    httpStatus: 400
+  },
   VALIDATION_ERROR: {
     code: 1101,
     message: 'Validation failed',
@@ -87,25 +97,35 @@ const ERROR_CODES = {
     message: 'Client not found',
     httpStatus: 404
   },
-  ROUTE_NOT_FOUND: {
+  DOCUMENT_NOT_FOUND: {
     code: 1204,
+    message: 'Document not found',
+    httpStatus: 404
+  },
+  ROUTE_NOT_FOUND: {
+    code: 1205,
     message: 'Route not found',
     httpStatus: 404
   },
   RESOURCE_ALREADY_EXISTS: {
-    code: 1205,
+    code: 1206,
     message: 'Resource already exists',
     httpStatus: 409
   },
   EMAIL_ALREADY_EXISTS: {
-    code: 1206,
+    code: 1207,
     message: 'Email address is already registered',
     httpStatus: 409
   },
   USERNAME_ALREADY_EXISTS: {
-    code: 1207,
+    code: 1208,
     message: 'Username is already taken',
     httpStatus: 409
+  },
+  DOCUMENT_NOT_DELETED: {
+    code: 1209,
+    message: 'Document is not in deleted state',
+    httpStatus: 400
   },
 
   // Business Logic Errors (1300-1399)
