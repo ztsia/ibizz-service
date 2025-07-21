@@ -102,7 +102,17 @@ const getClient = ApiResponse.asyncHandler(async (req, res, next) => {
     return ApiResponse.error(res, ERROR_CODES.CLIENT_NOT_FOUND);
   }
 
-  return ApiResponse.success(res, client, 'Client retrieved successfully');
+  // Get all documents for this client
+  const ClientDocument = require('../models/ClientDocument');
+  const documents = await ClientDocument.find({ client: client._id });
+  
+  // Add documents to client response
+  const clientWithDocuments = {
+    ...client.toObject(),
+    documents: documents
+  };
+
+  return ApiResponse.success(res, clientWithDocuments, 'Client retrieved successfully');
 });
 
 // @desc    Update client
