@@ -1,5 +1,4 @@
-const Client = require('../models/Client');
-const User = require('../models/User');
+const ClientService = require('../services/clientService');
 const { validationResult } = require('express-validator');
 const ApiResponse = require('../utils/apiResponse');
 const { ERROR_CODES } = require('../utils/errorCodes');
@@ -13,25 +12,15 @@ const createClient = ApiResponse.asyncHandler(async (req, res, next) => {
     return ApiResponse.validationError(res, errors.array());
   }
 
-  // Check if client with same name and contact email already exists
-  const existingClient = await Client.findOne({ 
-    name: req.body.name,
-    contactEmail: req.body.contactEmail 
-  });
-  if (existingClient) {
-    return ApiResponse.error(res, ERROR_CODES.RESOURCE_ALREADY_EXISTS, 'Client with this name and email already exists');
+  try {
+    const client = await ClientService.createClient(req.body, req.user.id, req.user.role);
+    return ApiResponse.created(res, client, 'Client created successfully');
+  } catch (error) {
+    if (error.message === 'CLIENT_ALREADY_EXISTS') {
+      return ApiResponse.error(res, ERROR_CODES.RESOURCE_ALREADY_EXISTS, 'Client with this name and email already exists');
+    }
+    throw error;
   }
-
-  const clientData = {
-    ...req.body,
-    assignedPreparer: req.user.role === 'admin' ? req.body.assignedPreparer : req.user.id
-  };
-  
-  const client = new Client(clientData);
-  client.setUpdatedBy(req.user.id);
-  await client.save();
-
-  return ApiResponse.created(res, client, 'Client created successfully');
 });
 
 // @desc    Get all clients
@@ -40,79 +29,34 @@ const createClient = ApiResponse.asyncHandler(async (req, res, next) => {
 const getClients = ApiResponse.asyncHandler(async (req, res, next) => {
   const page = parseInt(req.query.page, 10) || 1;
   const limit = parseInt(req.query.limit, 10) || 10;
-  const startIndex = (page - 1) * limit;
 
-  // Build query based on user role
-  let query = {};
-  
-  // If user is not admin, only show their assigned clients
-  if (req.user.role !== 'admin') {
-    query.assignedPreparer = req.user.id;
-  }
-
-  // Apply filters
-  if (req.query.clientType) {
-    query.clientType = req.query.clientType;
-  }
-  if (req.query.isActive !== undefined) {
-    query.isActive = req.query.isActive === 'true';
-  }
-  if (req.query.assignedPreparer) {
-    query.assignedPreparer = req.query.assignedPreparer;
-  }
-  if (req.query.search) {
-    query.$or = [
-      { businessName: { $regex: req.query.search, $options: 'i' } },
-      { taxId: { $regex: req.query.search, $options: 'i' } },
-      { contactEmail: { $regex: req.query.search, $options: 'i' } },
-      { contactPerson: { $regex: req.query.search, $options: 'i' } }
-    ];
-  }
-
-  const total = await Client.countDocuments(query);
-  const clients = await Client.find(query)
-    .sort({ createdAt: -1 })
-    .skip(startIndex)
-    .limit(limit);
-
-  const pagination = {
-    page,
-    limit,
-    total,
-    pages: Math.ceil(total / limit)
+  const filters = {
+    clientType: req.query.clientType,
+    isActive: req.query.isActive,
+    assignedPreparer: req.query.assignedPreparer,
+    search: req.query.search
   };
 
-  return ApiResponse.paginated(res, clients, pagination, 'Clients retrieved successfully');
+  const pagination = { page, limit };
+
+  const result = await ClientService.getClients(filters, pagination, req.user.role, req.user.id);
+  
+  return ApiResponse.paginated(res, result.clients, result.pagination, 'Clients retrieved successfully');
 });
 
 // @desc    Get single client
 // @route   GET /api/clients/:id
 // @access  Private
 const getClient = ApiResponse.asyncHandler(async (req, res, next) => {
-  let query = { _id: req.params.id };
-  
-  // If user is not admin, only allow access to their assigned clients
-  if (req.user.role !== 'admin') {
-    query.assignedPreparer = req.user.id;
+  try {
+    const client = await ClientService.getClientById(req.params.id, req.user.role, req.user.id);
+    return ApiResponse.success(res, client, 'Client retrieved successfully');
+  } catch (error) {
+    if (error.message === 'CLIENT_NOT_FOUND') {
+      return ApiResponse.error(res, ERROR_CODES.CLIENT_NOT_FOUND);
+    }
+    throw error;
   }
-
-  const client = await Client.findOne(query);
-
-  if (!client) {
-    return ApiResponse.error(res, ERROR_CODES.CLIENT_NOT_FOUND);
-  }
-
-  // Get all documents for this client
-  const ClientDocument = require('../models/ClientDocument');
-  const documents = await ClientDocument.find({ client: client._id });
-  
-  // Add documents to client response
-  const clientWithDocuments = {
-    ...client.toObject(),
-    documents: documents
-  };
-
-  return ApiResponse.success(res, clientWithDocuments, 'Client retrieved successfully');
 });
 
 // @desc    Update client
@@ -124,43 +68,30 @@ const updateClient = ApiResponse.asyncHandler(async (req, res, next) => {
     return ApiResponse.validationError(res, errors.array());
   }
 
-  let query = { _id: req.params.id };
-  
-  // If user is not admin, only allow updates to their assigned clients
-  if (req.user.role !== 'admin') {
-    query.assignedPreparer = req.user.id;
+  try {
+    const client = await ClientService.updateClient(req.params.id, req.body, req.user.role, req.user.id);
+    return ApiResponse.success(res, client, 'Client updated successfully');
+  } catch (error) {
+    if (error.message === 'CLIENT_NOT_FOUND') {
+      return ApiResponse.error(res, ERROR_CODES.CLIENT_NOT_FOUND);
+    }
+    throw error;
   }
-
-  const client = await Client.findOne(query);
-
-  if (!client) {
-    return ApiResponse.error(res, ERROR_CODES.CLIENT_NOT_FOUND);
-  }
-
-  // Set the user who is making the update for history tracking
-  Object.assign(client, req.body);
-  client.setUpdatedBy(req.user.id);
-  await client.save();
-
-  return ApiResponse.success(res, client, 'Client updated successfully');
 });
 
 // @desc    Delete client
 // @route   DELETE /api/clients/:id
 // @access  Private/Admin
 const deleteClient = ApiResponse.asyncHandler(async (req, res, next) => {
-  const client = await Client.findById(req.params.id);
-
-  if (!client) {
-    return ApiResponse.error(res, ERROR_CODES.CLIENT_NOT_FOUND);
+  try {
+    await ClientService.deleteClient(req.params.id, req.user.id);
+    return ApiResponse.success(res, null, 'Client deactivated successfully');
+  } catch (error) {
+    if (error.message === 'CLIENT_NOT_FOUND') {
+      return ApiResponse.error(res, ERROR_CODES.CLIENT_NOT_FOUND);
+    }
+    throw error;
   }
-
-  // Soft delete by setting isActive to false
-  client.isActive = false;
-  client.setUpdatedBy(req.user.id);
-  await client.save();
-
-  return ApiResponse.success(res, null, 'Client deactivated successfully');
 });
 
 

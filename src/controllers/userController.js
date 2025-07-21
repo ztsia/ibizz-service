@@ -1,6 +1,4 @@
-const User = require('../models/User');
-const jwt = require('jsonwebtoken');
-const bcrypt = require('bcryptjs');
+const UserService = require('../services/userService');
 const { validationResult } = require('express-validator');
 const ApiResponse = require('../utils/apiResponse');
 const { ERROR_CODES } = require('../utils/errorCodes');
@@ -14,40 +12,15 @@ const registerUser = ApiResponse.asyncHandler(async (req, res, next) => {
     return ApiResponse.validationError(res, errors.array());
   }
 
-  const { firstName, lastName, email, password, role, phone, address } = req.body;
-
-  // Check if user exists
-  const existingUser = await User.findOne({ email });
-  if (existingUser) {
-    return ApiResponse.error(res, ERROR_CODES.EMAIL_ALREADY_EXISTS);
+  try {
+    const userData = await UserService.registerUser(req.body);
+    return ApiResponse.created(res, userData, 'User registered successfully');
+  } catch (error) {
+    if (error.message === 'EMAIL_ALREADY_EXISTS') {
+      return ApiResponse.error(res, ERROR_CODES.EMAIL_ALREADY_EXISTS);
+    }
+    throw error;
   }
-
-  // Create user
-  const user = await User.create({
-    firstName,
-    lastName,
-    email,
-    password,
-    role: role || 'client',
-    phone,
-    address
-  });
-
-  // Generate token
-  const token = user.getSignedJwtToken();
-
-  const userData = {
-    user: {
-      id: user._id,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      role: user.role
-    },
-    token
-  };
-
-  return ApiResponse.created(res, userData, 'User registered successfully');
 });
 
 // @desc    Login user
@@ -61,56 +34,33 @@ const loginUser = ApiResponse.asyncHandler(async (req, res, next) => {
 
   const { email, password } = req.body;
 
-  // Check for user
-  const user = await User.findOne({ email }).select('+password');
-  if (!user) {
-    return ApiResponse.error(res, ERROR_CODES.INVALID_CREDENTIALS);
+  try {
+    const userData = await UserService.loginUser(email, password);
+    return ApiResponse.success(res, userData, 'Login successful');
+  } catch (error) {
+    if (error.message === 'INVALID_CREDENTIALS') {
+      return ApiResponse.error(res, ERROR_CODES.INVALID_CREDENTIALS);
+    }
+    if (error.message === 'ACCOUNT_DISABLED') {
+      return ApiResponse.error(res, ERROR_CODES.ACCOUNT_DISABLED);
+    }
+    throw error;
   }
-
-  // Check if password matches
-  const isMatch = await user.matchPassword(password);
-  if (!isMatch) {
-    return ApiResponse.error(res, ERROR_CODES.INVALID_CREDENTIALS);
-  }
-
-  // Check if account is active
-  if (!user.isActive) {
-    return ApiResponse.error(res, ERROR_CODES.ACCOUNT_DISABLED);
-  }
-
-  // Update last login
-  user.lastLogin = new Date();
-  await user.save();
-
-  // Generate token
-  const token = user.getSignedJwtToken();
-
-  const userData = {
-    user: {
-      id: user._id,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      role: user.role,
-      lastLogin: user.lastLogin
-    },
-    token
-  };
-
-  return ApiResponse.success(res, userData, 'Login successful');
 });
 
 // @desc    Get current user
 // @route   GET /api/users/me
 // @access  Private
 const getMe = ApiResponse.asyncHandler(async (req, res, next) => {
-  const user = await User.findById(req.user.id);
-  
-  if (!user) {
-    return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+  try {
+    const user = await UserService.getUserById(req.user.id);
+    return ApiResponse.success(res, user, 'User profile retrieved successfully');
+  } catch (error) {
+    if (error.message === 'USER_NOT_FOUND') {
+      return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+    }
+    throw error;
   }
-  
-  return ApiResponse.success(res, user, 'User profile retrieved successfully');
 });
 
 // @desc    Update user profile
@@ -122,35 +72,15 @@ const updateProfile = ApiResponse.asyncHandler(async (req, res, next) => {
     return ApiResponse.validationError(res, errors.array());
   }
 
-  const fieldsToUpdate = {
-    firstName: req.body.firstName,
-    lastName: req.body.lastName,
-    phone: req.body.phone,
-    address: req.body.address,
-    dateOfBirth: req.body.dateOfBirth
-  };
-
-  // Remove undefined fields
-  Object.keys(fieldsToUpdate).forEach(key => {
-    if (fieldsToUpdate[key] === undefined) {
-      delete fieldsToUpdate[key];
+  try {
+    const user = await UserService.updateProfile(req.user.id, req.body);
+    return ApiResponse.success(res, user, 'Profile updated successfully');
+  } catch (error) {
+    if (error.message === 'USER_NOT_FOUND') {
+      return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
     }
-  });
-
-  const user = await User.findByIdAndUpdate(
-    req.user.id,
-    fieldsToUpdate,
-    {
-      new: true,
-      runValidators: true
-    }
-  );
-
-  if (!user) {
-    return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+    throw error;
   }
-
-  return ApiResponse.success(res, user, 'Profile updated successfully');
 });
 
 // @desc    Change password
@@ -164,22 +94,18 @@ const changePassword = ApiResponse.asyncHandler(async (req, res, next) => {
 
   const { currentPassword, newPassword } = req.body;
 
-  const user = await User.findById(req.user.id).select('+password');
-  
-  if (!user) {
-    return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+  try {
+    await UserService.changePassword(req.user.id, currentPassword, newPassword);
+    return ApiResponse.success(res, null, 'Password updated successfully');
+  } catch (error) {
+    if (error.message === 'USER_NOT_FOUND') {
+      return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+    }
+    if (error.message === 'INVALID_CURRENT_PASSWORD') {
+      return ApiResponse.error(res, ERROR_CODES.INVALID_CURRENT_PASSWORD);
+    }
+    throw error;
   }
-
-  // Check current password
-  const isMatch = await user.matchPassword(currentPassword);
-  if (!isMatch) {
-    return ApiResponse.error(res, ERROR_CODES.INVALID_CURRENT_PASSWORD);
-  }
-
-  user.password = newPassword;
-  await user.save();
-
-  return ApiResponse.success(res, null, 'Password updated successfully');
 });
 
 // @desc    Get all users (Admin only)
@@ -188,51 +114,33 @@ const changePassword = ApiResponse.asyncHandler(async (req, res, next) => {
 const getUsers = ApiResponse.asyncHandler(async (req, res, next) => {
   const page = parseInt(req.query.page, 10) || 1;
   const limit = parseInt(req.query.limit, 10) || 10;
-  const startIndex = (page - 1) * limit;
 
-  // Build query
-  let query = {};
-  if (req.query.role) {
-    query.role = req.query.role;
-  }
-  if (req.query.isActive !== undefined) {
-    query.isActive = req.query.isActive === 'true';
-  }
-  if (req.query.search) {
-    query.$or = [
-      { firstName: { $regex: req.query.search, $options: 'i' } },
-      { lastName: { $regex: req.query.search, $options: 'i' } },
-      { email: { $regex: req.query.search, $options: 'i' } }
-    ];
-  }
-
-  const total = await User.countDocuments(query);
-  const users = await User.find(query)
-    .sort({ createdAt: -1 })
-    .skip(startIndex)
-    .limit(limit);
-
-  const pagination = {
-    page,
-    limit,
-    total,
-    pages: Math.ceil(total / limit)
+  const filters = {
+    role: req.query.role,
+    isActive: req.query.isActive,
+    search: req.query.search
   };
 
-  return ApiResponse.paginated(res, users, pagination, 'Users retrieved successfully');
+  const pagination = { page, limit };
+
+  const result = await UserService.getUsers(filters, pagination);
+  
+  return ApiResponse.paginated(res, result.users, result.pagination, 'Users retrieved successfully');
 });
 
 // @desc    Get single user (Admin only)
 // @route   GET /api/users/:id
 // @access  Private/Admin
 const getUser = ApiResponse.asyncHandler(async (req, res, next) => {
-  const user = await User.findById(req.params.id);
-
-  if (!user) {
-    return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+  try {
+    const user = await UserService.getUserById(req.params.id);
+    return ApiResponse.success(res, user, 'User retrieved successfully');
+  } catch (error) {
+    if (error.message === 'USER_NOT_FOUND') {
+      return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+    }
+    throw error;
   }
-
-  return ApiResponse.success(res, user, 'User retrieved successfully');
 });
 
 // @desc    Update user (Admin only)
@@ -244,37 +152,30 @@ const updateUser = ApiResponse.asyncHandler(async (req, res, next) => {
     return ApiResponse.validationError(res, errors.array());
   }
 
-  const user = await User.findByIdAndUpdate(
-    req.params.id,
-    req.body,
-    {
-      new: true,
-      runValidators: true
+  try {
+    const user = await UserService.updateUser(req.params.id, req.body);
+    return ApiResponse.success(res, user, 'User updated successfully');
+  } catch (error) {
+    if (error.message === 'USER_NOT_FOUND') {
+      return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
     }
-  );
-
-  if (!user) {
-    return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+    throw error;
   }
-
-  return ApiResponse.success(res, user, 'User updated successfully');
 });
 
 // @desc    Delete user (Admin only)
 // @route   DELETE /api/users/:id
 // @access  Private/Admin
 const deleteUser = ApiResponse.asyncHandler(async (req, res, next) => {
-  const user = await User.findById(req.params.id);
-
-  if (!user) {
-    return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+  try {
+    await UserService.deleteUser(req.params.id);
+    return ApiResponse.success(res, null, 'User deactivated successfully');
+  } catch (error) {
+    if (error.message === 'USER_NOT_FOUND') {
+      return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+    }
+    throw error;
   }
-
-  // Soft delete by setting isActive to false
-  user.isActive = false;
-  await user.save();
-
-  return ApiResponse.success(res, null, 'User deactivated successfully');
 });
 
 module.exports = {
