@@ -19,8 +19,6 @@ const getResourceType = (endpoint) => {
   
   if (path.includes('/users') || path.includes('/user')) return 'user';
   if (path.includes('/clients') || path.includes('/client')) return 'client';
-  if (path.includes('/auth/login')) return 'authentication';
-  if (path.includes('/auth/logout')) return 'authentication';
   
   return 'unknown';
 };

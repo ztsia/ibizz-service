@@ -61,6 +61,10 @@ const userSchema = new mongoose.Schema({
   lastLogin: {
     type: Date
   },
+  lastLoginIP: {
+    type: String,
+    default: null
+  },
   resetPasswordToken: String,
   resetPasswordExpire: Date
 }, {

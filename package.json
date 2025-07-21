@@ -8,7 +8,12 @@
     "dev": "nodemon src/server.js",
     "test": "jest",
     "lint": "eslint src/",
-    "generate-swagger": "node scripts/generate-swagger.js"
+    "generate-swagger": "node scripts/generate-swagger.js",
+    "generate-http-tests": "node scripts/generate-http-tests.js",
+    "generate-migrations": "node scripts/generate-migrations.js",
+    "migrate:up": "node migrations/run-migrations.js up",
+    "migrate:down": "node migrations/run-migrations.js down",
+    "migrate:status": "node migrations/run-migrations.js status"
   },
   "keywords": [
     "nodejs",
