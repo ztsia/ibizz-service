@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const UserCreditHistory = require('../models/UserCreditHistory');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { ERROR_CODES } = require('../utils/errorCodes');
@@ -231,6 +232,66 @@ class UserService {
     await user.save();
 
     return user;
+  }
+
+  /**
+   * Add credit to user
+   */
+  static async addCredit(userId, amount, description = 'Credit addition') {
+    const user = await User.findById(userId);
+    
+    if (!user) {
+      throw new Error('USER_NOT_FOUND');
+    }
+
+    await user.addCredit(amount, description);
+    return user;
+  }
+
+  /**
+   * Deduct credit from user
+   */
+  static async deductCredit(userId, amount, description = 'Credit deduction') {
+    const user = await User.findById(userId);
+    
+    if (!user) {
+      throw new Error('USER_NOT_FOUND');
+    }
+
+    await user.deductCredit(amount, description);
+    return user;
+  }
+
+  /**
+   * Get user credit history
+   */
+  static async getCreditHistory(userId, limit = 20, skip = 0) {
+    const user = await User.findById(userId);
+    
+    if (!user) {
+      throw new Error('USER_NOT_FOUND');
+    }
+
+    const history = await UserCreditHistory.getUserHistory(userId, limit, skip);
+    return history;
+  }
+
+  /**
+   * Get user credit balance
+   */
+  static async getCreditBalance(userId) {
+    const user = await User.findById(userId);
+    
+    if (!user) {
+      throw new Error('USER_NOT_FOUND');
+    }
+
+    return {
+      creditBalance: user.creditBalance,
+      creditStatus: user.creditStatus,
+      availableCredit: user.getAvailableCredit(),
+      lastCreditUpdate: user.lastCreditUpdate
+    };
   }
 }
 

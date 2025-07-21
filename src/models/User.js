@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 
 const userSchema = new mongoose.Schema({
   firstName: {
@@ -66,7 +67,22 @@ const userSchema = new mongoose.Schema({
     default: null
   },
   resetPasswordToken: String,
-  resetPasswordExpire: Date
+  resetPasswordExpire: Date,
+  // Credit Control Fields
+  creditBalance: {
+    type: Number,
+    default: 0,
+    min: [0, 'Credit balance cannot be negative']
+  },
+  creditStatus: {
+    type: String,
+    enum: ['active', 'suspended', 'frozen'],
+    default: 'active'
+  },
+  lastCreditUpdate: {
+    type: Date,
+    default: Date.now
+  }
 }, {
   timestamps: true,
   toJSON: { virtuals: true },
@@ -114,5 +130,98 @@ userSchema.methods.getResetPasswordToken = function() {
   
   return resetToken;
 };
+
+// Method to check if user has sufficient credit
+userSchema.methods.hasSufficientCredit = function(amount) {
+  return this.creditBalance >= amount && this.creditStatus === 'active';
+};
+
+// Method to deduct credit
+userSchema.methods.deductCredit = async function(amount, description = 'Credit deduction') {
+  if (!this.hasSufficientCredit(amount)) {
+    throw new Error('Insufficient credit balance');
+  }
+  
+  this.creditBalance -= amount;
+  this.lastCreditUpdate = new Date();
+  
+  // Create credit history record
+  const UserCreditHistory = require('./UserCreditHistory');
+  await UserCreditHistory.create({
+    userId: this._id,
+    transactionType: 'debit',
+    amount: amount,
+    description: description,
+    balanceAfter: this.creditBalance
+  });
+  
+  return await this.save();
+};
+
+// Method to add credit
+userSchema.methods.addCredit = async function(amount, description = 'Credit addition') {
+  this.creditBalance += amount;
+  this.lastCreditUpdate = new Date();
+  
+  // Create credit history record
+  const UserCreditHistory = require('./UserCreditHistory');
+  await UserCreditHistory.create({
+    userId: this._id,
+    transactionType: 'credit',
+    amount: amount,
+    description: description,
+    balanceAfter: this.creditBalance
+  });
+  
+  return await this.save();
+};
+
+// Method to get available credit
+userSchema.methods.getAvailableCredit = function() {
+  return this.creditStatus === 'active' ? this.creditBalance : 0;
+};
+
+// Method to suspend credit
+userSchema.methods.suspendCredit = async function(reason = 'Credit suspended') {
+  this.creditStatus = 'suspended';
+  this.lastCreditUpdate = new Date();
+  
+  // Create credit history record
+  const UserCreditHistory = require('./UserCreditHistory');
+  await UserCreditHistory.create({
+    userId: this._id,
+    transactionType: 'status_change',
+    amount: 0,
+    description: reason,
+    balanceAfter: this.creditBalance,
+    metadata: { newStatus: 'suspended' }
+  });
+  
+  return await this.save();
+};
+
+// Method to activate credit
+userSchema.methods.activateCredit = async function(reason = 'Credit activated') {
+  this.creditStatus = 'active';
+  this.lastCreditUpdate = new Date();
+  
+  // Create credit history record
+  const UserCreditHistory = require('./UserCreditHistory');
+  await UserCreditHistory.create({
+    userId: this._id,
+    transactionType: 'status_change',
+    amount: 0,
+    description: reason,
+    balanceAfter: this.creditBalance,
+    metadata: { newStatus: 'active' }
+  });
+  
+  return await this.save();
+};
+
+// Virtual for credit balance display
+userSchema.virtual('formattedCreditBalance').get(function() {
+  return this.creditBalance.toFixed(2);
+});
 
 module.exports = mongoose.model('User', userSchema);

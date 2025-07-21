@@ -178,6 +178,113 @@ const deleteUser = ApiResponse.asyncHandler(async (req, res, next) => {
   }
 });
 
+// @desc    Add credit to user
+// @route   POST /api/users/:id/credit/add
+// @access  Private/Admin
+const addCredit = ApiResponse.asyncHandler(async (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return ApiResponse.validationError(res, errors.array());
+  }
+
+  const { amount, description } = req.body;
+  const userId = req.params.id;
+
+  try {
+    const user = await UserService.addCredit(userId, amount, description);
+    return ApiResponse.success(res, user, 'Credit added successfully');
+  } catch (error) {
+    if (error.message === 'USER_NOT_FOUND') {
+      return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+    }
+    throw error;
+  }
+});
+
+// @desc    Deduct credit from user
+// @route   POST /api/users/:id/credit/deduct
+// @access  Private/Admin
+const deductCredit = ApiResponse.asyncHandler(async (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return ApiResponse.validationError(res, errors.array());
+  }
+
+  const { amount, description } = req.body;
+  const userId = req.params.id;
+
+  try {
+    const user = await UserService.deductCredit(userId, amount, description);
+    return ApiResponse.success(res, user, 'Credit deducted successfully');
+  } catch (error) {
+    if (error.message === 'USER_NOT_FOUND') {
+      return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+    }
+    if (error.message === 'Insufficient credit balance') {
+      return ApiResponse.error(res, {
+        code: 'INSUFFICIENT_CREDIT',
+        message: 'Insufficient credit balance',
+        statusCode: 400
+      });
+    }
+    throw error;
+  }
+});
+
+// @desc    Get user credit history
+// @route   GET /api/users/:id/credit/history
+// @access  Private/Admin or Own Profile
+const getCreditHistory = ApiResponse.asyncHandler(async (req, res, next) => {
+  const userId = req.params.id;
+  const page = parseInt(req.query.page, 10) || 1;
+  const limit = parseInt(req.query.limit, 10) || 20;
+
+  // Check if user is accessing their own credit history or is admin
+  if (req.user.id !== userId && req.user.role !== 'admin') {
+    return ApiResponse.error(res, {
+      code: 'UNAUTHORIZED_ACCESS',
+      message: 'You can only access your own credit history',
+      statusCode: 403
+    });
+  }
+
+  try {
+    const history = await UserService.getCreditHistory(userId, limit, (page - 1) * limit);
+    return ApiResponse.success(res, history, 'Credit history retrieved successfully');
+  } catch (error) {
+    if (error.message === 'USER_NOT_FOUND') {
+      return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+    }
+    throw error;
+  }
+});
+
+// @desc    Get user credit balance
+// @route   GET /api/users/:id/credit/balance
+// @access  Private/Admin or Own Profile
+const getCreditBalance = ApiResponse.asyncHandler(async (req, res, next) => {
+  const userId = req.params.id;
+
+  // Check if user is accessing their own credit balance or is admin
+  if (req.user.id !== userId && req.user.role !== 'admin') {
+    return ApiResponse.error(res, {
+      code: 'UNAUTHORIZED_ACCESS',
+      message: 'You can only access your own credit balance',
+      statusCode: 403
+    });
+  }
+
+  try {
+    const balance = await UserService.getCreditBalance(userId);
+    return ApiResponse.success(res, balance, 'Credit balance retrieved successfully');
+  } catch (error) {
+    if (error.message === 'USER_NOT_FOUND') {
+      return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+    }
+    throw error;
+  }
+});
+
 module.exports = {
   registerUser,
   loginUser,
@@ -187,5 +294,9 @@ module.exports = {
   getUsers,
   getUser,
   updateUser,
-  deleteUser
+  deleteUser,
+  addCredit,
+  deductCredit,
+  getCreditHistory,
+  getCreditBalance
 };

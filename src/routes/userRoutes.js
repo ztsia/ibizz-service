@@ -9,7 +9,11 @@ const {
   getUsers,
   getUser,
   updateUser,
-  deleteUser
+  deleteUser,
+  addCredit,
+  deductCredit,
+  getCreditHistory,
+  getCreditBalance
 } = require('../controllers/userController');
 const { auth, authorize } = require('../middleware/auth');
 
@@ -116,6 +120,18 @@ const updateUserValidation = [
     .withMessage('isActive must be a boolean value')
 ];
 
+const creditValidation = [
+  body('amount')
+    .isNumeric()
+    .isFloat({ min: 0.01 })
+    .withMessage('Amount must be a positive number greater than 0'),
+  body('description')
+    .optional()
+    .trim()
+    .isLength({ min: 1, max: 500 })
+    .withMessage('Description must be between 1 and 500 characters')
+];
+
 // Public routes
 router.post('/register', registerValidation, registerUser);
 router.post('/login', loginValidation, loginUser);
@@ -133,5 +149,11 @@ router.get('/', authorize('admin'), getUsers);
 router.get('/:id', authorize('admin'), getUser);
 router.put('/:id', authorize('admin'), updateUserValidation, updateUser);
 router.delete('/:id', authorize('admin'), deleteUser);
+
+// Credit management routes
+router.post('/:id/credit/add', authorize('admin'), creditValidation, addCredit);
+router.post('/:id/credit/deduct', authorize('admin'), creditValidation, deductCredit);
+router.get('/:id/credit/history', getCreditHistory); // Users can access their own history
+router.get('/:id/credit/balance', getCreditBalance); // Users can access their own balance
 
 module.exports = router;
