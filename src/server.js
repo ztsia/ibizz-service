@@ -19,6 +19,8 @@ const clientRoutes = require('./routes/clientRoutes');
 const clientDocumentRoutes = require('./routes/clientDocumentRoutes');
 const actionLogRoutes = require('./routes/actionLogRoutes');
 const clientHistoryRoutes = require('./routes/clientHistoryRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
+
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -61,6 +63,7 @@ app.use('/api/clients', clientRoutes);
 app.use('/api/documents', clientDocumentRoutes);
 app.use('/api/action-logs', actionLogRoutes);
 app.use('/api', clientHistoryRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Error handling middleware
 app.use(notFound);
@@ -73,6 +76,9 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/iblizztax
 })
 .then(() => {
   console.log('Connected to MongoDB');
+  
+
+  
   app.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`);
   });
@@ -85,6 +91,16 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/iblizztax
 // Graceful shutdown
 process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down gracefully');
+  
+  mongoose.connection.close(() => {
+    console.log('MongoDB connection closed');
+    process.exit(0);
+  });
+});
+
+process.on('SIGINT', () => {
+  console.log('SIGINT received, shutting down gracefully');
+  
   mongoose.connection.close(() => {
     console.log('MongoDB connection closed');
     process.exit(0);
