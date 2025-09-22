@@ -1,5 +1,5 @@
 const WorkflowApprovalService = require('../services/workflowApprovalService');
-const ApiResponse = require('../utils/ApiResponse');
+const ApiResponse = require('../utils/apiResponse');
 const { validationResult } = require('express-validator');
 
 /**
@@ -236,15 +236,15 @@ const controller = new WorkflowApprovalController();
 
 // Export individual methods
 module.exports = {
-  createWorkflowApproval: controller.createApprovalRequest.bind(controller),
-  getWorkflowApprovals: controller.getApprovals.bind(controller),
-  getWorkflowApproval: controller.getApprovalById.bind(controller),
-  updateWorkflowApproval: controller.updateApproval.bind(controller),
-  deleteWorkflowApproval: controller.deleteApproval.bind(controller),
-  approveWorkflowRequest: controller.approveRequest.bind(controller),
-  rejectWorkflowRequest: controller.rejectRequest.bind(controller),
-  getPendingWorkflowApprovals: controller.getPendingApprovals.bind(controller),
-  getWorkflowApprovalsByWorkflow: controller.getApprovalsByWorkflow.bind(controller),
-  getWorkflowApprovalHistory: controller.getApprovalHistory.bind(controller),
-  cancelWorkflowRequest: controller.cancelRequest.bind(controller)
+  createApprovalRequest: controller.createApprovalRequest.bind(controller),
+  getApprovals: controller.getApprovals.bind(controller),
+  getApprovalById: controller.getApprovalById.bind(controller),
+  updateApproval: controller.updateApproval.bind(controller),
+  deleteApproval: controller.deleteApproval.bind(controller),
+  approveRequest: controller.approveRequest.bind(controller),
+  rejectRequest: controller.rejectRequest.bind(controller),
+  getPendingApprovals: controller.getPendingApprovals.bind(controller),
+  getApprovalsByWorkflow: controller.getApprovalsByWorkflow.bind(controller),
+  getApprovalHistory: controller.getApprovalHistory.bind(controller),
+  cancelRequest: controller.cancelRequest.bind(controller)
 };

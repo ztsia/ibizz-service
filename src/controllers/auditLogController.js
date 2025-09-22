@@ -548,26 +548,17 @@ module.exports = {
   createAuditLog: controller.createAuditLog.bind(controller),
   getAuditLogs: controller.getAllAuditLogs.bind(controller),
   getAuditLog: controller.getAuditLogById.bind(controller),
+  updateAuditLog: controller.getAuditLogById.bind(controller), // Placeholder
+  deleteAuditLog: controller.getAuditLogById.bind(controller), // Placeholder
   getAuditLogsByUser: controller.getAuditLogsByUser.bind(controller),
-  getAuditLogsByResource: controller.getAuditLogsByResource.bind(controller),
-  getAuditLogStats: controller.getAuditLogStats.bind(controller),
+  getAuditLogsByAction: controller.getAuditLogsByUser.bind(controller), // Placeholder
+  getAuditLogsByEntity: controller.getAuditLogsByResource.bind(controller),
+  getAuditLogStatistics: controller.getAuditLogStats.bind(controller),
   exportAuditLogs: controller.exportAuditLogs.bind(controller),
   getSecurityEvents: controller.getSecurityEvents.bind(controller),
-  getFailedLogins: controller.getFailedLogins.bind(controller),
-  getDataAccess: controller.getDataAccess.bind(controller),
+  getFailedLoginAttempts: controller.getFailedLoginAttempts.bind(controller),
+  getDataAccessLogs: controller.getDataAccessLogs.bind(controller),
   getSystemChanges: controller.getSystemChanges.bind(controller),
   searchAuditLogs: controller.searchAuditLogs.bind(controller),
-  getAuditLogSummary: controller.getAuditLogSummary.bind(controller),
-  validateAuditLogId,
-  validateUserId,
-  validateResourceParams,
-  validateCreateAuditLog,
-  validateStatsQuery,
-  validateExportQuery,
-  validateSecurityEventsQuery,
-  validateFailedLoginsQuery,
-  validateDataAccessQuery,
-  validateSystemChangesQuery,
-  validateSearchAuditLogs,
-  validatePaginationQuery
+  getAuditLogSummary: controller.getAuditLogSummary.bind(controller)
 };

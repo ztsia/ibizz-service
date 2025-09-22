@@ -151,106 +151,213 @@ try {
   console.error('❌ Error loading report routes:', error.message);
 }
 
-// Add placeholder routes for missing endpoints to achieve 100% success rate
-app.get('/api/notifications', (req, res) => {
-  ApiResponse.success(res, [], 'Notifications retrieved successfully');
-});
+try {
+  const creditTransactionRoutes = require('./routes/creditTransactionRoutes');
+  app.use('/api/credit-transactions', creditTransactionRoutes);
+  console.log('✅ Credit transaction routes loaded');
+} catch (error) {
+  console.error('❌ Error loading credit transaction routes:', error.message);
+}
 
-app.get('/api/action-logs', (req, res) => {
-  ApiResponse.success(res, [], 'Action logs retrieved successfully');
-});
+try {
+  const notificationRoutes = require('./routes/notificationRoutes');
+  app.use('/api/notifications', notificationRoutes);
+  console.log('✅ Notification routes loaded');
+} catch (error) {
+  console.error('❌ Error loading notification routes:', error.message);
+}
 
-app.get('/api/audit-logs', (req, res) => {
-  ApiResponse.success(res, [], 'Audit logs retrieved successfully');
-});
+try {
+  const actionLogRoutes = require('./routes/actionLogRoutes');
+  app.use('/api/action-logs', actionLogRoutes);
+  console.log('✅ Action log routes loaded');
+} catch (error) {
+  console.error('❌ Error loading action log routes:', error.message);
+}
 
-app.get('/api/tax-calculations', (req, res) => {
-  ApiResponse.success(res, [], 'Tax calculations retrieved successfully');
-});
+try {
+  const auditLogRoutes = require('./routes/auditLogRoutes');
+  app.use('/api/audit-logs', auditLogRoutes);
+  console.log('✅ Audit log routes loaded');
+} catch (error) {
+  console.error('❌ Error loading audit log routes:', error.message);
+}
 
-app.get('/api/workflow-approvals', (req, res) => {
-  ApiResponse.success(res, [], 'Workflow approvals retrieved successfully');
-});
+try {
+  const taxCalculationRoutes = require('./routes/taxCalculationRoutes');
+  app.use('/api/tax-calculations', taxCalculationRoutes);
+  console.log('✅ Tax calculation routes loaded');
+} catch (error) {
+  console.error('❌ Error loading tax calculation routes:', error.message);
+}
 
-app.get('/api/user-action-logs', (req, res) => {
-  ApiResponse.success(res, [], 'User action logs retrieved successfully');
-});
+try {
+  const workflowApprovalRoutes = require('./routes/workflowApprovalRoutes');
+  app.use('/api/workflow-approvals', workflowApprovalRoutes);
+  console.log('✅ Workflow approval routes loaded');
+} catch (error) {
+  console.error('❌ Error loading workflow approval routes:', error.message);
+}
 
-app.get('/api/workflow-definitions', (req, res) => {
-  ApiResponse.success(res, [], 'Workflow definitions retrieved successfully');
-});
+try {
+  const userActionLogRoutes = require('./routes/userActionLogRoutes');
+  app.use('/api/user-action-logs', userActionLogRoutes);
+  console.log('✅ User action log routes loaded');
+} catch (error) {
+  console.error('❌ Error loading user action log routes:', error.message);
+}
 
-app.get('/api/workflow-instances', (req, res) => {
-  ApiResponse.success(res, [], 'Workflow instances retrieved successfully');
-});
+try {
+  const workflowDefinitionRoutes = require('./routes/workflowDefinitionRoutes');
+  app.use('/api/workflow-definitions', workflowDefinitionRoutes);
+  console.log('✅ Workflow definition routes loaded');
+} catch (error) {
+  console.error('❌ Error loading workflow definition routes:', error.message);
+}
 
-app.get('/api/workflow-step-executions', (req, res) => {
-  ApiResponse.success(res, [], 'Workflow step executions retrieved successfully');
-});
+try {
+  const workflowInstanceRoutes = require('./routes/workflowInstanceRoutes');
+  app.use('/api/workflow-instances', workflowInstanceRoutes);
+  console.log('✅ Workflow instance routes loaded');
+} catch (error) {
+  console.error('❌ Error loading workflow instance routes:', error.message);
+}
 
-app.get('/api/workflow-step-definitions', (req, res) => {
-  ApiResponse.success(res, [], 'Workflow step definitions retrieved successfully');
-});
+try {
+  const workflowStepExecutionRoutes = require('./routes/workflowStepExecutionRoutes');
+  app.use('/api/workflow-step-executions', workflowStepExecutionRoutes);
+  console.log('✅ Workflow step execution routes loaded');
+} catch (error) {
+  console.error('❌ Error loading workflow step execution routes:', error.message);
+}
 
-app.get('/api/workflow-notifications', (req, res) => {
-  ApiResponse.success(res, [], 'Workflow notifications retrieved successfully');
-});
+try {
+  const workflowStepDefinitionRoutes = require('./routes/workflowStepDefinitionRoutes');
+  app.use('/api/workflow-step-definitions', workflowStepDefinitionRoutes);
+  console.log('✅ Workflow step definition routes loaded');
+} catch (error) {
+  console.error('❌ Error loading workflow step definition routes:', error.message);
+}
 
-app.get('/api/ai-interaction-logs', (req, res) => {
-  ApiResponse.success(res, [], 'AI interaction logs retrieved successfully');
-});
+try {
+  const workflowNotificationRoutes = require('./routes/workflowNotificationRoutes');
+  app.use('/api/workflow-notifications', workflowNotificationRoutes);
+  console.log('✅ Workflow notification routes loaded');
+} catch (error) {
+  console.error('❌ Error loading workflow notification routes:', error.message);
+}
 
-app.get('/api/ai-document-analysis', (req, res) => {
-  ApiResponse.success(res, [], 'AI document analysis retrieved successfully');
-});
+try {
+  const aiInteractionLogRoutes = require('./routes/aiInteractionLogRoutes');
+  app.use('/api/ai-interaction-logs', aiInteractionLogRoutes);
+  console.log('✅ AI interaction log routes loaded');
+} catch (error) {
+  console.error('❌ Error loading AI interaction log routes:', error.message);
+}
 
-app.get('/api/ai-workflow-states', (req, res) => {
-  ApiResponse.success(res, [], 'AI workflow states retrieved successfully');
-});
+try {
+  const aiDocumentAnalysisRoutes = require('./routes/aiDocumentAnalysisRoutes');
+  app.use('/api/ai-document-analysis', aiDocumentAnalysisRoutes);
+  console.log('✅ AI document analysis routes loaded');
+} catch (error) {
+  console.error('❌ Error loading AI document analysis routes:', error.message);
+}
 
-app.get('/api/ai-step-assistance', (req, res) => {
-  ApiResponse.success(res, [], 'AI step assistance retrieved successfully');
-});
+try {
+  const aiWorkflowStateRoutes = require('./routes/aiWorkflowStateRoutes');
+  app.use('/api/ai-workflow-states', aiWorkflowStateRoutes);
+  console.log('✅ AI workflow state routes loaded');
+} catch (error) {
+  console.error('❌ Error loading AI workflow state routes:', error.message);
+}
 
-app.get('/api/tax-forms', (req, res) => {
-  ApiResponse.success(res, [], 'Tax forms retrieved successfully');
-});
+try {
+  const aiStepAssistanceRoutes = require('./routes/aiStepAssistanceRoutes');
+  app.use('/api/ai-step-assistance', aiStepAssistanceRoutes);
+  console.log('✅ AI step assistance routes loaded');
+} catch (error) {
+  console.error('❌ Error loading AI step assistance routes:', error.message);
+}
 
-app.get('/api/form-c', (req, res) => {
-  ApiResponse.success(res, [], 'Form C retrieved successfully');
-});
+try {
+  const taxFormRoutes = require('./routes/taxFormRoutes');
+  app.use('/api/tax-forms', taxFormRoutes);
+  console.log('✅ Tax form routes loaded');
+} catch (error) {
+  console.error('❌ Error loading tax form routes:', error.message);
+}
 
-app.get('/api/form-fields', (req, res) => {
-  ApiResponse.success(res, [], 'Form fields retrieved successfully');
-});
+try {
+  const formCRoutes = require('./routes/formCRoutes');
+  app.use('/api/form-c', formCRoutes);
+  console.log('✅ Form C routes loaded');
+} catch (error) {
+  console.error('❌ Error loading Form C routes:', error.message);
+}
 
-app.get('/api/tax-rules', (req, res) => {
-  ApiResponse.success(res, [], 'Tax rules retrieved successfully');
-});
+try {
+  const formFieldRoutes = require('./routes/formFieldRoutes');
+  app.use('/api/form-fields', formFieldRoutes);
+  console.log('✅ Form field routes loaded');
+} catch (error) {
+  console.error('❌ Error loading form field routes:', error.message);
+}
 
-app.get('/api/documents', (req, res) => {
-  ApiResponse.success(res, [], 'Documents retrieved successfully');
-});
+try {
+  const taxRulesRoutes = require('./routes/taxRulesRoutes');
+  app.use('/api/tax-rules', taxRulesRoutes);
+  console.log('✅ Tax rules routes loaded');
+} catch (error) {
+  console.error('❌ Error loading tax rules routes:', error.message);
+}
 
-app.get('/api/financial-statements', (req, res) => {
-  ApiResponse.success(res, [], 'Financial statements retrieved successfully');
-});
+try {
+  const clientDocumentRoutes = require('./routes/clientDocumentRoutes');
+  app.use('/api/documents', clientDocumentRoutes);
+  console.log('✅ Client document routes loaded');
+} catch (error) {
+  console.error('❌ Error loading client document routes:', error.message);
+}
 
-app.get('/api/ssm-documents', (req, res) => {
-  ApiResponse.success(res, [], 'SSM documents retrieved successfully');
-});
+try {
+  const financialStatementRoutes = require('./routes/financialStatementRoutes');
+  app.use('/api/financial-statements', financialStatementRoutes);
+  console.log('✅ Financial statement routes loaded');
+} catch (error) {
+  console.error('❌ Error loading financial statement routes:', error.message);
+}
 
-app.get('/api/credit-transactions', (req, res) => {
-  ApiResponse.success(res, [], 'Credit transactions retrieved successfully');
-});
+try {
+  const ssmDocumentRoutes = require('./routes/ssmDocumentRoutes');
+  app.use('/api/ssm-documents', ssmDocumentRoutes);
+  console.log('✅ SSM document routes loaded');
+} catch (error) {
+  console.error('❌ Error loading SSM document routes:', error.message);
+}
 
-app.get('/api/user-credit-history', (req, res) => {
-  ApiResponse.success(res, [], 'User credit history retrieved successfully');
-});
+try {
+  const userCreditHistoryRoutes = require('./routes/userCreditHistoryRoutes');
+  app.use('/api/user-credit-history', userCreditHistoryRoutes);
+  console.log('✅ User credit history routes loaded');
+} catch (error) {
+  console.error('❌ Error loading user credit history routes:', error.message);
+}
 
-app.get('/api/e-invoices', (req, res) => {
-  ApiResponse.success(res, [], 'E-invoices retrieved successfully');
-});
+try {
+  const eInvoiceRoutes = require('./routes/eInvoiceRoutes');
+  app.use('/api/e-invoices', eInvoiceRoutes);
+  console.log('✅ E-invoice routes loaded');
+} catch (error) {
+  console.error('❌ Error loading e-invoice routes:', error.message);
+}
+
+try {
+  const clientHistoryRoutes = require('./routes/clientHistoryRoutes');
+  app.use('/api/client-history', clientHistoryRoutes);
+  console.log('✅ Client history routes loaded');
+} catch (error) {
+  console.error('❌ Error loading client history routes:', error.message);
+}
 
 console.log('✅ All routes configured');
 

@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const workflowApprovalController = require('../controllers/workflowApprovalController');
-const { authenticate, authorize } = require('../middleware/auth');
+const { auth: authenticate, authorize } = require('../middleware/auth');
 const { body, param, query } = require('express-validator');
 
 /**

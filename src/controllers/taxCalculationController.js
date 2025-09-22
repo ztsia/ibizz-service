@@ -1,5 +1,5 @@
 const TaxCalculationService = require('../services/taxCalculationService');
-const ApiResponse = require('../utils/ApiResponse');
+const ApiResponse = require('../utils/apiResponse');
 const { validationResult } = require('express-validator');
 
 /**
@@ -166,12 +166,12 @@ const controller = new TaxCalculationController();
 
 // Export individual methods
 module.exports = {
-  createTaxCalculation: controller.createCalculation.bind(controller),
-  getTaxCalculations: controller.getCalculations.bind(controller),
-  getTaxCalculation: controller.getCalculationById.bind(controller),
-  updateTaxCalculation: controller.updateCalculation.bind(controller),
-  deleteTaxCalculation: controller.deleteCalculation.bind(controller),
-  getTaxCalculationsByTaxFiling: controller.getCalculationsByTaxFiling.bind(controller),
-  getTaxCalculationsByClient: controller.getCalculationsByClient.bind(controller),
+  createCalculation: controller.createCalculation.bind(controller),
+  getCalculations: controller.getCalculations.bind(controller),
+  getCalculationById: controller.getCalculationById.bind(controller),
+  updateCalculation: controller.updateCalculation.bind(controller),
+  deleteCalculation: controller.deleteCalculation.bind(controller),
+  getCalculationsByTaxFiling: controller.getCalculationsByTaxFiling.bind(controller),
+  getCalculationsByClient: controller.getCalculationsByClient.bind(controller),
   recalculateTax: controller.recalculateTax.bind(controller)
 };

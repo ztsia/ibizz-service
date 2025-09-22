@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const taxCalculationController = require('../controllers/taxCalculationController');
-const { authenticate, authorize } = require('../middleware/auth');
+const { auth: authenticate, authorize } = require('../middleware/auth');
 const { body, param, query } = require('express-validator');
 
 /**
