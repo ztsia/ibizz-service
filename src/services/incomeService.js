@@ -1,5 +1,5 @@
 const IncomeRepository = require('../repositories/incomeRepository');
-const { ERROR_CODES } = require('../constants/errorCodes');
+const { ERROR_CODES } = require('../utils/errorCodes');
 
 /**
  * Service class for handling income-related business logic

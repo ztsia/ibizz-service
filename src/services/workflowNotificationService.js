@@ -1,6 +1,6 @@
 const WorkflowNotificationRepository = require('../repositories/WorkflowNotificationRepository');
 const UserRepository = require('../repositories/UserRepository');
-const WorkflowRepository = require('../repositories/WorkflowRepository');
+const WorkflowInstanceRepository = require('../repositories/WorkflowInstanceRepository');
 const AuditLogRepository = require('../repositories/AuditLogRepository');
 
 /**
@@ -11,7 +11,7 @@ class WorkflowNotificationService {
   constructor() {
     this.workflowNotificationRepository = new WorkflowNotificationRepository();
     this.userRepository = new UserRepository();
-    this.workflowRepository = new WorkflowRepository();
+    this.workflowInstanceRepository = new WorkflowInstanceRepository();
     this.auditLogRepository = new AuditLogRepository();
   }
 
@@ -72,7 +72,7 @@ class WorkflowNotificationService {
 
       // Validate workflow exists if provided
       if (notificationData.workflowId) {
-        const workflow = await this.workflowRepository.findById(notificationData.workflowId);
+        const workflow = await this.workflowInstanceRepository.findById(notificationData.workflowId);
         if (!workflow) {
           throw new Error('Workflow not found');
         }
@@ -162,7 +162,7 @@ class WorkflowNotificationService {
 
       // Validate workflow exists if being updated
       if (updateData.workflowId) {
-        const workflow = await this.workflowRepository.findById(updateData.workflowId);
+        const workflow = await this.workflowInstanceRepository.findById(updateData.workflowId);
         if (!workflow) {
           throw new Error('Workflow not found');
         }
@@ -277,7 +277,7 @@ class WorkflowNotificationService {
   async getNotificationsByWorkflow(workflowId, filters = {}, options = {}) {
     try {
       // Validate workflow exists
-      const workflow = await this.workflowRepository.findById(workflowId);
+      const workflow = await this.workflowInstanceRepository.findById(workflowId);
       if (!workflow) {
         throw new Error('Workflow not found');
       }

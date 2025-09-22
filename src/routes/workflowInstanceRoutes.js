@@ -1,17 +1,17 @@
 const express = require('express');
 const router = express.Router();
-const { protect, authorize } = require('../middleware/auth');
+const { auth: protect, authorize } = require('../middleware/auth');
 const {
   createWorkflowInstance,
   getWorkflowInstances,
   getWorkflowInstance,
   updateWorkflowInstance,
   deleteWorkflowInstance,
-  advanceWorkflowStep,
-  pauseWorkflowInstance,
-  resumeWorkflowInstance,
-  cancelWorkflowInstance,
-  getWorkflowInstanceProgress,
+  advanceWorkflow,
+  pauseWorkflow,
+  resumeWorkflow,
+  cancelWorkflow,
+  getWorkflowProgress,
   getWorkflowInstanceStatistics
 } = require('../controllers/workflowInstanceController');
 
@@ -91,10 +91,10 @@ router.route('/:id')
   .delete(authorize('admin'), deleteWorkflowInstance);
 
 // Workflow control routes
-router.post('/:id/advance', authorize('admin', 'tax_preparer'), advanceWorkflowStep);
-router.post('/:id/pause', authorize('admin', 'tax_preparer'), pauseWorkflowInstance);
-router.post('/:id/resume', authorize('admin', 'tax_preparer'), resumeWorkflowInstance);
-router.post('/:id/cancel', authorize('admin'), cancelWorkflowInstance);
-router.get('/:id/progress', getWorkflowInstanceProgress);
+router.post('/:id/advance', authorize('admin', 'tax_preparer'), advanceWorkflow);
+router.post('/:id/pause', authorize('admin', 'tax_preparer'), pauseWorkflow);
+router.post('/:id/resume', authorize('admin', 'tax_preparer'), resumeWorkflow);
+router.post('/:id/cancel', authorize('admin'), cancelWorkflow);
+router.get('/:id/progress', getWorkflowProgress);
 
 module.exports = router;

@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { protect, authorize } = require('../middleware/auth');
+const { auth: protect, authorize } = require('../middleware/auth');
 const {
   createCompany,
   getCompanies,

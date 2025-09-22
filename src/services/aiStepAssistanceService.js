@@ -1,6 +1,6 @@
 const AiStepAssistanceRepository = require('../repositories/AiStepAssistanceRepository');
 const UserRepository = require('../repositories/UserRepository');
-const WorkflowRepository = require('../repositories/WorkflowRepository');
+const WorkflowInstanceRepository = require('../repositories/WorkflowInstanceRepository');
 const WorkflowStepDefinitionRepository = require('../repositories/WorkflowStepDefinitionRepository');
 const AuditLogRepository = require('../repositories/AuditLogRepository');
 
@@ -12,7 +12,7 @@ class AiStepAssistanceService {
   constructor() {
     this.aiStepAssistanceRepository = new AiStepAssistanceRepository();
     this.userRepository = new UserRepository();
-    this.workflowRepository = new WorkflowRepository();
+    this.workflowInstanceRepository = new WorkflowInstanceRepository();
     this.workflowStepDefinitionRepository = new WorkflowStepDefinitionRepository();
     this.auditLogRepository = new AuditLogRepository();
   }
@@ -76,7 +76,7 @@ class AiStepAssistanceService {
 
       // Validate workflow exists if provided
       if (assistanceData.workflowId) {
-        const workflow = await this.workflowRepository.findById(assistanceData.workflowId);
+        const workflow = await this.workflowInstanceRepository.findById(assistanceData.workflowId);
         if (!workflow) {
           throw new Error('Workflow not found');
         }
@@ -174,7 +174,7 @@ class AiStepAssistanceService {
 
       // Validate workflow exists if being updated
       if (updateData.workflowId) {
-        const workflow = await this.workflowRepository.findById(updateData.workflowId);
+        const workflow = await this.workflowInstanceRepository.findById(updateData.workflowId);
         if (!workflow) {
           throw new Error('Workflow not found');
         }
@@ -299,7 +299,7 @@ class AiStepAssistanceService {
   async getAssistancesByWorkflow(workflowId, filters = {}, options = {}) {
     try {
       // Validate workflow exists
-      const workflow = await this.workflowRepository.findById(workflowId);
+      const workflow = await this.workflowInstanceRepository.findById(workflowId);
       if (!workflow) {
         throw new Error('Workflow not found');
       }
@@ -472,7 +472,7 @@ class AiStepAssistanceService {
       const startTime = Date.now();
       
       // Get workflow and step context
-      const workflow = await this.workflowRepository.findById(workflowId);
+      const workflow = await this.workflowInstanceRepository.findById(workflowId);
       const step = stepId ? await this.workflowStepDefinitionRepository.findById(stepId) : null;
       
       // Generate recommendations

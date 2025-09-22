@@ -1,5 +1,5 @@
 const AssetRepository = require('../repositories/assetRepository');
-const { ERROR_CODES } = require('../constants/errorCodes');
+const { ERROR_CODES } = require('../utils/errorCodes');
 
 /**
  * Service class for handling asset-related business logic

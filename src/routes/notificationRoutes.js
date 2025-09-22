@@ -1,7 +1,7 @@
 const express = require('express');
 const { body } = require('express-validator');
 const NotificationController = require('../controllers/notificationController');
-const { authenticate, authorize } = require('../middleware/auth');
+const { auth: authenticate, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 

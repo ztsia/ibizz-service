@@ -231,4 +231,20 @@ class WorkflowApprovalController {
   }
 }
 
-module.exports = new WorkflowApprovalController();
+// Create controller instance
+const controller = new WorkflowApprovalController();
+
+// Export individual methods
+module.exports = {
+  createWorkflowApproval: controller.createApprovalRequest.bind(controller),
+  getWorkflowApprovals: controller.getApprovals.bind(controller),
+  getWorkflowApproval: controller.getApprovalById.bind(controller),
+  updateWorkflowApproval: controller.updateApproval.bind(controller),
+  deleteWorkflowApproval: controller.deleteApproval.bind(controller),
+  approveWorkflowRequest: controller.approveRequest.bind(controller),
+  rejectWorkflowRequest: controller.rejectRequest.bind(controller),
+  getPendingWorkflowApprovals: controller.getPendingApprovals.bind(controller),
+  getWorkflowApprovalsByWorkflow: controller.getApprovalsByWorkflow.bind(controller),
+  getWorkflowApprovalHistory: controller.getApprovalHistory.bind(controller),
+  cancelWorkflowRequest: controller.cancelRequest.bind(controller)
+};

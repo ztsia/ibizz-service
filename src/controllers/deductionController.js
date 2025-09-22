@@ -1,593 +1,345 @@
-const express = require('express');
 const { body, param, query, validationResult } = require('express-validator');
 const DeductionService = require('../services/deductionService');
-const { apiResponse } = require('../utils/apiResponse');
-const { authenticateToken } = require('../middleware/auth');
-const { authorizeRoles } = require('../middleware/authorization');
-const { ERROR_CODES } = require('../constants/errorCodes');
+const { ApiResponse } = require('../utils/apiResponse');
+const { ERROR_CODES } = require('../utils/errorCodes');
 
-/**
- * @swagger
- * components:
- *   schemas:
- *     Deduction:
- *       type: object
- *       required:
- *         - userId
- *         - type
- *         - amount
- *         - taxYear
- *       properties:
- *         _id:
- *           type: string
- *           description: Unique identifier for the deduction record
- *         userId:
- *           type: string
- *           description: ID of the user who owns this deduction
- *         type:
- *           type: string
- *           enum: [medical, education, insurance, donation, business, personal_relief, other]
- *           description: Type of deduction
- *         amount:
- *           type: number
- *           description: Deduction amount
- *         currency:
- *           type: string
- *           default: MYR
- *           description: Currency of the deduction
- *         description:
- *           type: string
- *           description: Description of the deduction
- *         taxYear:
- *           type: number
- *           description: Tax year for this deduction
- *         category:
- *           type: string
- *           description: Specific category within the type
- *         isEligible:
- *           type: boolean
- *           default: true
- *           description: Whether this deduction is eligible for tax relief
- *         maxAllowable:
- *           type: number
- *           description: Maximum allowable amount for this deduction type
- *         documents:
- *           type: array
- *           items:
- *             type: string
- *           description: Array of document IDs supporting this deduction
- *         createdAt:
- *           type: string
- *           format: date-time
- *         updatedAt:
- *           type: string
- *           format: date-time
- */
-
-/**
- * @swagger
- * /api/deduction:
- *   get:
- *     summary: Get all deduction records for authenticated user
- *     tags: [Deduction]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: query
- *         name: page
- *         schema:
- *           type: integer
- *           minimum: 1
- *           default: 1
- *         description: Page number
- *       - in: query
- *         name: limit
- *         schema:
- *           type: integer
- *           minimum: 1
- *           maximum: 100
- *           default: 10
- *         description: Number of items per page
- *       - in: query
- *         name: type
- *         schema:
- *           type: string
- *           enum: [medical, education, insurance, donation, business, personal_relief, other]
- *         description: Filter by deduction type
- *       - in: query
- *         name: taxYear
- *         schema:
- *           type: integer
- *         description: Filter by tax year
- *       - in: query
- *         name: isEligible
- *         schema:
- *           type: boolean
- *         description: Filter by eligibility status
- *     responses:
- *       200:
- *         description: Deduction records retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 data:
- *                   type: array
- *                   items:
- *                     $ref: '#/components/schemas/Deduction'
- *                 pagination:
- *                   type: object
- *                   properties:
- *                     page:
- *                       type: integer
- *                     limit:
- *                       type: integer
- *                     total:
- *                       type: integer
- *                     pages:
- *                       type: integer
- */
-const getAllDeductions = [
-  authenticateToken,
-  authorizeRoles(['user', 'admin']),
-  [
-    query('page').optional().isInt({ min: 1 }).withMessage('Page must be a positive integer'),
-    query('limit').optional().isInt({ min: 1, max: 100 }).withMessage('Limit must be between 1 and 100'),
-    query('type').optional().isIn(['medical', 'education', 'insurance', 'donation', 'business', 'personal_relief', 'other']).withMessage('Invalid deduction type'),
-    query('taxYear').optional().isInt({ min: 2000, max: 2100 }).withMessage('Invalid tax year'),
-    query('isEligible').optional().isBoolean().withMessage('isEligible must be a boolean')
-  ],
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, 'Validation failed', errors.array());
-      }
-
-      const { page = 1, limit = 10, type, taxYear, isEligible } = req.query;
-      const userId = req.user.id;
-      
-      const filters = { userId };
-      if (type) filters.type = type;
-      if (taxYear) filters.taxYear = parseInt(taxYear);
-      if (isEligible !== undefined) filters.isEligible = isEligible === 'true';
-
-      const result = await DeductionService.getAllDeductions(filters, {
-        page: parseInt(page),
-        limit: parseInt(limit)
-      });
-
-      return apiResponse.success(res, 'Deduction records retrieved successfully', result.data, result.pagination);
-    } catch (error) {
-      console.error('Error in getAllDeductions:', error);
-      return apiResponse.error(res, 'Failed to retrieve deduction records', ERROR_CODES.INTERNAL_SERVER_ERROR);
+// Get all deduction records
+const getDeductions = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
     }
+
+    const { page = 1, limit = 10, clientId, deductionType, taxYear } = req.query;
+    const filters = {};
+    
+    if (clientId) filters.clientId = clientId;
+    if (deductionType) filters.deductionType = deductionType;
+    if (taxYear) filters.taxYear = parseInt(taxYear);
+
+    const options = {
+      page: parseInt(page),
+      limit: parseInt(limit)
+    };
+
+    const result = await DeductionService.getAllDeductions(filters, options);
+    return ApiResponse.success(res, 'Deduction records retrieved successfully', result);
+  } catch (error) {
+    console.error('Error getting deduction records:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
   }
+};
+
+// Get deduction record by ID
+const getDeduction = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const deduction = await DeductionService.getDeductionById(
+      req.params.id,
+      req.user.role,
+      req.user.id
+    );
+
+    if (!deduction) {
+      return ApiResponse.error(res, 'Deduction record not found', 404);
+    }
+
+    return ApiResponse.success(res, 'Deduction record retrieved successfully', deduction);
+  } catch (error) {
+    console.error('Error getting deduction record:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Create new deduction record
+const createDeduction = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const deductionData = {
+      ...req.body,
+      createdBy: req.user.id
+    };
+
+    const deduction = await DeductionService.createDeduction(deductionData);
+    return ApiResponse.success(res, 'Deduction record created successfully', deduction, 201);
+  } catch (error) {
+    console.error('Error creating deduction record:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Update deduction record
+const updateDeduction = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const updateData = {
+      ...req.body,
+      updatedBy: req.user.id
+    };
+
+    const deduction = await DeductionService.updateDeduction(
+      req.params.id,
+      updateData,
+      req.user.id
+    );
+
+    if (!deduction) {
+      return ApiResponse.error(res, 'Deduction record not found', 404);
+    }
+
+    return ApiResponse.success(res, 'Deduction record updated successfully', deduction);
+  } catch (error) {
+    console.error('Error updating deduction record:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Delete deduction record
+const deleteDeduction = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const deleted = await DeductionService.deleteDeduction(
+      req.params.id,
+      req.user.id
+    );
+
+    if (!deleted) {
+      return ApiResponse.error(res, 'Deduction record not found', 404);
+    }
+
+    return ApiResponse.success(res, 'Deduction record deleted successfully');
+  } catch (error) {
+    console.error('Error deleting deduction record:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Get deduction records by client
+const getDeductionsByClient = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const { page = 1, limit = 10 } = req.query;
+    const filters = { clientId: req.params.clientId };
+
+    const options = {
+      page: parseInt(page),
+      limit: parseInt(limit)
+    };
+
+    const result = await DeductionService.getDeductionsByClient(
+      req.params.clientId,
+      options,
+      req.user.role,
+      req.user.id
+    );
+
+    return ApiResponse.success(res, 'Deduction records retrieved successfully', result);
+  } catch (error) {
+    console.error('Error getting deduction records by client:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Get deduction records by type
+const getDeductionsByType = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const { page = 1, limit = 10 } = req.query;
+    const options = {
+      page: parseInt(page),
+      limit: parseInt(limit)
+    };
+
+    const result = await DeductionService.getDeductionsByType(
+      req.user.id,
+      req.params.deductionType,
+      options
+    );
+
+    return ApiResponse.success(res, 'Deduction records retrieved successfully', result);
+  } catch (error) {
+    console.error('Error getting deduction records by type:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Get deduction records by year
+const getDeductionsByYear = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const { page = 1, limit = 10 } = req.query;
+    const options = {
+      page: parseInt(page),
+      limit: parseInt(limit)
+    };
+
+    const result = await DeductionService.getDeductionsByYear(
+      req.user.id,
+      parseInt(req.params.taxYear),
+      options
+    );
+
+    return ApiResponse.success(res, 'Deduction records retrieved successfully', result);
+  } catch (error) {
+    console.error('Error getting deduction records by year:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Calculate total deductions
+const calculateTotalDeductions = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const totalDeductions = await DeductionService.calculateTotalDeductions(
+      req.body.clientId,
+      req.body.taxYear,
+      req.body.deductionTypes,
+      req.user.role,
+      req.user.id
+    );
+
+    return ApiResponse.success(res, 'Total deductions calculated successfully', totalDeductions);
+  } catch (error) {
+    console.error('Error calculating total deductions:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Get deduction statistics
+const getDeductionStatistics = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const { taxYear, clientId } = req.query;
+    const filters = {};
+    
+    if (taxYear) filters.taxYear = parseInt(taxYear);
+    if (clientId) filters.clientId = clientId;
+
+    const statistics = await DeductionService.getDeductionSummary(
+      req.user.id,
+      filters,
+      req.user.role
+    );
+
+    return ApiResponse.success(res, 'Statistics retrieved successfully', statistics);
+  } catch (error) {
+    console.error('Error getting deduction statistics:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Validate deduction
+const validateDeduction = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const validationResult = await DeductionService.validateDeduction(
+      req.body,
+      req.user.role,
+      req.user.id
+    );
+
+    return ApiResponse.success(res, 'Deduction validation completed', validationResult);
+  } catch (error) {
+    console.error('Error validating deduction:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Validation middleware
+const validateDeductionCreation = [
+  body('clientId').isMongoId().withMessage('Invalid client ID'),
+  body('deductionType').notEmpty().withMessage('Deduction type is required'),
+  body('amount').isFloat({ min: 0 }).withMessage('Amount must be a positive number'),
+  body('taxYear').isInt({ min: 2000, max: 2100 }).withMessage('Tax year must be between 2000 and 2100')
 ];
 
-/**
- * @swagger
- * /api/deduction/{id}:
- *   get:
- *     summary: Get deduction record by ID
- *     tags: [Deduction]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *         description: Deduction record ID
- *     responses:
- *       200:
- *         description: Deduction record retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 data:
- *                   $ref: '#/components/schemas/Deduction'
- *       404:
- *         description: Deduction record not found
- */
-const getDeductionById = [
-  authenticateToken,
-  authorizeRoles(['user', 'admin']),
-  [
-    param('id').isMongoId().withMessage('Invalid deduction ID')
-  ],
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, 'Validation failed', errors.array());
-      }
-
-      const { id } = req.params;
-      const userId = req.user.id;
-
-      const deduction = await DeductionService.getDeductionById(id, userId);
-      if (!deduction) {
-        return apiResponse.notFound(res, 'Deduction record not found');
-      }
-
-      return apiResponse.success(res, 'Deduction record retrieved successfully', deduction);
-    } catch (error) {
-      console.error('Error in getDeductionById:', error);
-      return apiResponse.error(res, 'Failed to retrieve deduction record', ERROR_CODES.INTERNAL_SERVER_ERROR);
-    }
-  }
+const validateDeductionUpdate = [
+  param('id').isMongoId().withMessage('Invalid deduction ID'),
+  body('deductionType').optional().notEmpty().withMessage('Deduction type cannot be empty'),
+  body('amount').optional().isFloat({ min: 0 }).withMessage('Amount must be a positive number'),
+  body('taxYear').optional().isInt({ min: 2000, max: 2100 }).withMessage('Tax year must be between 2000 and 2100')
 ];
 
-/**
- * @swagger
- * /api/deduction:
- *   post:
- *     summary: Create a new deduction record
- *     tags: [Deduction]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - type
- *               - amount
- *               - taxYear
- *             properties:
- *               type:
- *                 type: string
- *                 enum: [medical, education, insurance, donation, business, personal_relief, other]
- *               amount:
- *                 type: number
- *                 minimum: 0
- *               currency:
- *                 type: string
- *                 default: MYR
- *               description:
- *                 type: string
- *               taxYear:
- *                 type: number
- *               category:
- *                 type: string
- *               isEligible:
- *                 type: boolean
- *               maxAllowable:
- *                 type: number
- *               documents:
- *                 type: array
- *                 items:
- *                   type: string
- *     responses:
- *       201:
- *         description: Deduction record created successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 data:
- *                   $ref: '#/components/schemas/Deduction'
- */
-const createDeduction = [
-  authenticateToken,
-  authorizeRoles(['user', 'admin']),
-  [
-    body('type').isIn(['medical', 'education', 'insurance', 'donation', 'business', 'personal_relief', 'other']).withMessage('Invalid deduction type'),
-    body('amount').isFloat({ min: 0 }).withMessage('Amount must be a positive number'),
-    body('currency').optional().isString().withMessage('Currency must be a string'),
-    body('description').optional().isString().withMessage('Description must be a string'),
-    body('taxYear').isInt({ min: 2000, max: 2100 }).withMessage('Invalid tax year'),
-    body('category').optional().isString().withMessage('Category must be a string'),
-    body('isEligible').optional().isBoolean().withMessage('isEligible must be a boolean'),
-    body('maxAllowable').optional().isFloat({ min: 0 }).withMessage('Max allowable must be a positive number'),
-    body('documents').optional().isArray().withMessage('Documents must be an array')
-  ],
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, 'Validation failed', errors.array());
-      }
-
-      const deductionData = {
-        ...req.body,
-        userId: req.user.id
-      };
-
-      const deduction = await DeductionService.createDeduction(deductionData);
-      return apiResponse.created(res, 'Deduction record created successfully', deduction);
-    } catch (error) {
-      console.error('Error in createDeduction:', error);
-      return apiResponse.error(res, 'Failed to create deduction record', ERROR_CODES.INTERNAL_SERVER_ERROR);
-    }
-  }
+const validateDeductionId = [
+  param('id').isMongoId().withMessage('Invalid deduction ID')
 ];
 
-/**
- * @swagger
- * /api/deduction/{id}:
- *   put:
- *     summary: Update deduction record
- *     tags: [Deduction]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *         description: Deduction record ID
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               type:
- *                 type: string
- *                 enum: [medical, education, insurance, donation, business, personal_relief, other]
- *               amount:
- *                 type: number
- *                 minimum: 0
- *               currency:
- *                 type: string
- *               description:
- *                 type: string
- *               taxYear:
- *                 type: number
- *               category:
- *                 type: string
- *               isEligible:
- *                 type: boolean
- *               maxAllowable:
- *                 type: number
- *               documents:
- *                 type: array
- *                 items:
- *                   type: string
- *     responses:
- *       200:
- *         description: Deduction record updated successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 data:
- *                   $ref: '#/components/schemas/Deduction'
- *       404:
- *         description: Deduction record not found
- */
-const updateDeduction = [
-  authenticateToken,
-  authorizeRoles(['user', 'admin']),
-  [
-    param('id').isMongoId().withMessage('Invalid deduction ID'),
-    body('type').optional().isIn(['medical', 'education', 'insurance', 'donation', 'business', 'personal_relief', 'other']).withMessage('Invalid deduction type'),
-    body('amount').optional().isFloat({ min: 0 }).withMessage('Amount must be a positive number'),
-    body('currency').optional().isString().withMessage('Currency must be a string'),
-    body('description').optional().isString().withMessage('Description must be a string'),
-    body('taxYear').optional().isInt({ min: 2000, max: 2100 }).withMessage('Invalid tax year'),
-    body('category').optional().isString().withMessage('Category must be a string'),
-    body('isEligible').optional().isBoolean().withMessage('isEligible must be a boolean'),
-    body('maxAllowable').optional().isFloat({ min: 0 }).withMessage('Max allowable must be a positive number'),
-    body('documents').optional().isArray().withMessage('Documents must be an array')
-  ],
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, 'Validation failed', errors.array());
-      }
-
-      const { id } = req.params;
-      const userId = req.user.id;
-      const updateData = req.body;
-
-      const deduction = await DeductionService.updateDeduction(id, updateData, userId);
-      if (!deduction) {
-        return apiResponse.notFound(res, 'Deduction record not found');
-      }
-
-      return apiResponse.success(res, 'Deduction record updated successfully', deduction);
-    } catch (error) {
-      console.error('Error in updateDeduction:', error);
-      return apiResponse.error(res, 'Failed to update deduction record', ERROR_CODES.INTERNAL_SERVER_ERROR);
-    }
-  }
+const validateClientId = [
+  param('clientId').isMongoId().withMessage('Invalid client ID')
 ];
 
-/**
- * @swagger
- * /api/deduction/{id}:
- *   delete:
- *     summary: Delete deduction record
- *     tags: [Deduction]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *         description: Deduction record ID
- *     responses:
- *       200:
- *         description: Deduction record deleted successfully
- *       404:
- *         description: Deduction record not found
- */
-const deleteDeduction = [
-  authenticateToken,
-  authorizeRoles(['user', 'admin']),
-  [
-    param('id').isMongoId().withMessage('Invalid deduction ID')
-  ],
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, 'Validation failed', errors.array());
-      }
-
-      const { id } = req.params;
-      const userId = req.user.id;
-
-      const deleted = await DeductionService.deleteDeduction(id, userId);
-      if (!deleted) {
-        return apiResponse.notFound(res, 'Deduction record not found');
-      }
-
-      return apiResponse.success(res, 'Deduction record deleted successfully');
-    } catch (error) {
-      console.error('Error in deleteDeduction:', error);
-      return apiResponse.error(res, 'Failed to delete deduction record', ERROR_CODES.INTERNAL_SERVER_ERROR);
-    }
-  }
+const validateDeductionType = [
+  param('deductionType').notEmpty().withMessage('Deduction type is required')
 ];
 
-/**
- * @swagger
- * /api/deduction/summary/{taxYear}:
- *   get:
- *     summary: Get deduction summary for a tax year
- *     tags: [Deduction]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: taxYear
- *         required: true
- *         schema:
- *           type: integer
- *         description: Tax year
- *     responses:
- *       200:
- *         description: Deduction summary retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 data:
- *                   type: object
- *                   properties:
- *                     totalDeductions:
- *                       type: number
- *                     eligibleDeductions:
- *                       type: number
- *                     deductionsByType:
- *                       type: object
- *                     count:
- *                       type: integer
- */
-const getDeductionSummary = [
-  authenticateToken,
-  authorizeRoles(['user', 'admin']),
-  [
-    param('taxYear').isInt({ min: 2000, max: 2100 }).withMessage('Invalid tax year')
-  ],
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, 'Validation failed', errors.array());
-      }
-
-      const { taxYear } = req.params;
-      const userId = req.user.id;
-
-      const summary = await DeductionService.getDeductionSummary(userId, parseInt(taxYear));
-      return apiResponse.success(res, 'Deduction summary retrieved successfully', summary);
-    } catch (error) {
-      console.error('Error in getDeductionSummary:', error);
-      return apiResponse.error(res, 'Failed to retrieve deduction summary', ERROR_CODES.INTERNAL_SERVER_ERROR);
-    }
-  }
+const validateTaxYear = [
+  param('taxYear').isInt({ min: 2000, max: 2100 }).withMessage('Tax year must be between 2000 and 2100')
 ];
 
-/**
- * @swagger
- * /api/deduction/eligible/{taxYear}:
- *   get:
- *     summary: Get eligible deductions for a tax year
- *     tags: [Deduction]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: taxYear
- *         required: true
- *         schema:
- *           type: integer
- *         description: Tax year
- *     responses:
- *       200:
- *         description: Eligible deductions retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 data:
- *                   type: array
- *                   items:
- *                     $ref: '#/components/schemas/Deduction'
- */
-const getEligibleDeductions = [
-  authenticateToken,
-  authorizeRoles(['user', 'admin']),
-  [
-    param('taxYear').isInt({ min: 2000, max: 2100 }).withMessage('Invalid tax year')
-  ],
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, 'Validation failed', errors.array());
-      }
-
-      const { taxYear } = req.params;
-      const userId = req.user.id;
-
-      const deductions = await DeductionService.getEligibleDeductions(userId, parseInt(taxYear));
-      return apiResponse.success(res, 'Eligible deductions retrieved successfully', deductions);
-    } catch (error) {
-      console.error('Error in getEligibleDeductions:', error);
-      return apiResponse.error(res, 'Failed to retrieve eligible deductions', ERROR_CODES.INTERNAL_SERVER_ERROR);
-    }
-  }
+const validateCalculateTotalDeductions = [
+  body('clientId').isMongoId().withMessage('Invalid client ID'),
+  body('taxYear').isInt({ min: 2000, max: 2100 }).withMessage('Tax year must be between 2000 and 2100'),
+  body('deductionTypes').optional().isArray().withMessage('Deduction types must be an array')
 ];
 
 module.exports = {
-  getAllDeductions,
-  getDeductionById,
   createDeduction,
+  getDeductions,
+  getDeduction,
   updateDeduction,
   deleteDeduction,
-  getDeductionSummary,
-  getEligibleDeductions
+  getDeductionsByClient,
+  getDeductionsByType,
+  getDeductionsByYear,
+  calculateTotalDeductions,
+  getDeductionStatistics,
+  validateDeduction,
+  validateDeductionCreation,
+  validateDeductionUpdate,
+  validateDeductionId,
+  validateClientId,
+  validateDeductionType,
+  validateTaxYear,
+  validateCalculateTotalDeductions
 };

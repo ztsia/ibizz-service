@@ -1,5 +1,5 @@
 const DeductionRepository = require('../repositories/deductionRepository');
-const { ERROR_CODES } = require('../constants/errorCodes');
+const { ERROR_CODES } = require('../utils/errorCodes');
 
 /**
  * Service class for handling deduction-related business logic

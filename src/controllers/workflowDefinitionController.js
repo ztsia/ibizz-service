@@ -187,6 +187,32 @@ const cloneWorkflowDefinition = ApiResponse.asyncHandler(async (req, res, next) 
 });
 
 /**
+ * @desc    Get workflow definitions by type
+ * @route   GET /api/workflow-definitions/type/:workflowType
+ * @access  Private
+ */
+const getWorkflowDefinitionsByType = ApiResponse.asyncHandler(async (req, res, next) => {
+  const { workflowType } = req.params;
+  const page = parseInt(req.query.page, 10) || 1;
+  const limit = parseInt(req.query.limit, 10) || 10;
+
+  const filters = {
+    workflowType,
+    entityType: req.query.entityType,
+    isActive: req.query.isActive
+  };
+
+  const pagination = { page, limit };
+
+  try {
+    const result = await WorkflowDefinitionService.getWorkflowDefinitions(filters, pagination);
+    return ApiResponse.paginated(res, result.workflowDefinitions, result.pagination, 'Workflow definitions retrieved successfully');
+  } catch (error) {
+    throw error;
+  }
+});
+
+/**
  * @desc    Get workflow definition statistics
  * @route   GET /api/workflow-definitions/statistics
  * @access  Private/Admin
@@ -211,6 +237,7 @@ module.exports = {
   getWorkflowDefinition,
   updateWorkflowDefinition,
   deleteWorkflowDefinition,
+  getWorkflowDefinitionsByType,
   activateWorkflowDefinition,
   deactivateWorkflowDefinition,
   getWorkflowDefinitionSteps,

@@ -161,4 +161,17 @@ class TaxCalculationController {
   }
 }
 
-module.exports = new TaxCalculationController();
+// Create controller instance
+const controller = new TaxCalculationController();
+
+// Export individual methods
+module.exports = {
+  createTaxCalculation: controller.createCalculation.bind(controller),
+  getTaxCalculations: controller.getCalculations.bind(controller),
+  getTaxCalculation: controller.getCalculationById.bind(controller),
+  updateTaxCalculation: controller.updateCalculation.bind(controller),
+  deleteTaxCalculation: controller.deleteCalculation.bind(controller),
+  getTaxCalculationsByTaxFiling: controller.getCalculationsByTaxFiling.bind(controller),
+  getTaxCalculationsByClient: controller.getCalculationsByClient.bind(controller),
+  recalculateTax: controller.recalculateTax.bind(controller)
+};

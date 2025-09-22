@@ -1,18 +1,20 @@
 const express = require('express');
 const router = express.Router();
-const { protect, authorize } = require('../middleware/auth');
+const { auth: protect, authorize } = require('../middleware/auth');
 const {
   createLhdnSubmission,
   getLhdnSubmissions,
   getLhdnSubmission,
   updateLhdnSubmission,
   deleteLhdnSubmission,
-  getLhdnSubmissionsByCompany,
-  getLhdnSubmissionsByStatus,
+  getLhdnSubmissionsByUser,
   submitToLhdn,
+  checkSubmissionStatus,
   retryLhdnSubmission,
-  validateLhdnSubmission,
-  getLhdnSubmissionStatistics
+  cancelLhdnSubmission,
+  getLhdnSubmissionStats,
+  downloadLhdnSubmissionFile,
+  getPendingLhdnSubmissions
 } = require('../controllers/lhdnSubmissionController');
 
 // Apply authentication to all routes
@@ -69,19 +71,19 @@ router.route('/')
   .post(authorize('admin', 'tax_preparer'), createLhdnSubmission);
 
 // Statistics route
-router.get('/statistics', getLhdnSubmissionStatistics);
+router.get('/statistics', getLhdnSubmissionStats);
 
-// Get LHDN submissions by company
-router.get('/company/:companyId', getLhdnSubmissionsByCompany);
+// Get LHDN submissions by user
+router.get('/user/:userId', getLhdnSubmissionsByUser);
 
-// Get LHDN submissions by status
-router.get('/status/:submissionStatus', getLhdnSubmissionsByStatus);
+// Get pending submissions
+router.get('/pending', getPendingLhdnSubmissions);
 
 // Submit to LHDN
 router.post('/submit-to-lhdn', authorize('admin', 'tax_preparer'), submitToLhdn);
 
-// Validate LHDN submission
-router.post('/validate', authorize('admin', 'tax_preparer'), validateLhdnSubmission);
+// Check submission status
+router.get('/check-status/:id', checkSubmissionStatus);
 
 /**
  * @swagger
@@ -109,5 +111,11 @@ router.route('/:id')
 
 // Retry LHDN submission
 router.post('/:id/retry', authorize('admin', 'tax_preparer'), retryLhdnSubmission);
+
+// Cancel LHDN submission
+router.post('/:id/cancel', authorize('admin', 'tax_preparer'), cancelLhdnSubmission);
+
+// Download LHDN submission file
+router.get('/:id/download', downloadLhdnSubmissionFile);
 
 module.exports = router;

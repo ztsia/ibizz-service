@@ -1,7 +1,7 @@
 const FinancialStatementRepository = require('../repositories/FinancialStatementRepository');
 const ClientRepository = require('../repositories/ClientRepository');
 const ClientDocumentRepository = require('../repositories/ClientDocumentRepository');
-const { AppError } = require('../utils/AppError');
+const { ERROR_CODES } = require('../utils/errorCodes');
 
 /**
  * Financial Statement Service
@@ -15,14 +15,18 @@ class FinancialStatementService {
     try {
       // Validate user permissions
       if (!['admin', 'tax_preparer'].includes(user.role)) {
-        throw new AppError('Insufficient permissions to create financial statements', 403);
+        const error = new Error('Insufficient permissions to create financial statements');
+        error.statusCode = 403;
+        throw error;
       }
 
       // Validate client exists
       if (statementData.clientId) {
         const client = await ClientRepository.findById(statementData.clientId);
         if (!client) {
-          throw new AppError('Client not found', 404);
+          const error = new Error('Client not found');
+          error.statusCode = 404;
+          throw error;
         }
       }
 
@@ -30,7 +34,9 @@ class FinancialStatementService {
       if (statementData.documentId) {
         const document = await ClientDocumentRepository.findById(statementData.documentId);
         if (!document) {
-          throw new AppError('Document not found', 404);
+          const error = new Error('Document not found');
+          error.statusCode = 404;
+          throw error;
         }
       }
 
@@ -98,7 +104,9 @@ class FinancialStatementService {
       if (user.role === 'client') {
         const client = await ClientRepository.findOne({ assignedPreparer: user._id });
         if (!client || statement.clientId.toString() !== client._id.toString()) {
-          throw new AppError('Access denied to this financial statement', 403);
+          const error = new Error('Access denied to this financial statement');
+          error.statusCode = 403;
+          throw error;
         }
       }
 
@@ -122,21 +130,27 @@ class FinancialStatementService {
 
       // Validate user permissions
       if (!['admin', 'tax_preparer'].includes(user.role)) {
-        throw new AppError('Insufficient permissions to update financial statements', 403);
+        const error = new Error('Insufficient permissions to update financial statements');
+        error.statusCode = 403;
+        throw error;
       }
 
       // Validate references if being updated
       if (updateData.clientId && updateData.clientId !== existingStatement.clientId.toString()) {
         const client = await ClientRepository.findById(updateData.clientId);
         if (!client) {
-          throw new AppError('Client not found', 404);
+          const error = new Error('Client not found');
+          error.statusCode = 404;
+          throw error;
         }
       }
 
       if (updateData.documentId && updateData.documentId !== existingStatement.documentId?.toString()) {
         const document = await ClientDocumentRepository.findById(updateData.documentId);
         if (!document) {
-          throw new AppError('Document not found', 404);
+          const error = new Error('Document not found');
+          error.statusCode = 404;
+          throw error;
         }
       }
 
@@ -161,7 +175,9 @@ class FinancialStatementService {
 
       // Validate user permissions
       if (!['admin', 'tax_preparer'].includes(user.role)) {
-        throw new AppError('Insufficient permissions to delete financial statements', 403);
+        const error = new Error('Insufficient permissions to delete financial statements');
+        error.statusCode = 403;
+        throw error;
       }
 
       await FinancialStatementRepository.delete(statementId);
@@ -180,14 +196,18 @@ class FinancialStatementService {
       // Validate client exists
       const client = await ClientRepository.findById(clientId);
       if (!client) {
-        throw new AppError('Client not found', 404);
+        const error = new Error('Client not found');
+        error.statusCode = 404;
+        throw error;
       }
 
       // Check permissions
       if (user.role === 'client') {
         const userClient = await ClientRepository.findOne({ assignedPreparer: user._id });
         if (!userClient || clientId !== userClient._id.toString()) {
-          throw new AppError('Access denied to this client', 403);
+          const error = new Error('Access denied to this client');
+          error.statusCode = 403;
+          throw error;
         }
       }
 

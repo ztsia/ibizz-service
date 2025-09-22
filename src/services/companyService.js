@@ -1,5 +1,5 @@
 const CompanyRepository = require('../repositories/companyRepository');
-const { ERROR_CODES } = require('../constants/errorCodes');
+const { ERROR_CODES } = require('../utils/errorCodes');
 
 /**
  * Service class for handling company-related business logic

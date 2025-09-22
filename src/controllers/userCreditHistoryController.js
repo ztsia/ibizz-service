@@ -550,8 +550,21 @@ const validatePaginationQuery = [
   query('endDate').optional().isISO8601().withMessage('Valid end date is required')
 ];
 
+// Create controller instance
+const controller = new UserCreditHistoryController();
+
+// Export individual methods
 module.exports = {
-  UserCreditHistoryController,
+  createUserCreditHistory: controller.createCreditHistory.bind(controller),
+  getUserCreditHistories: controller.getAllCreditHistories.bind(controller),
+  getUserCreditHistory: controller.getCreditHistoryById.bind(controller),
+  updateUserCreditHistory: controller.updateCreditHistory.bind(controller),
+  deleteUserCreditHistory: controller.deleteCreditHistory.bind(controller),
+  getUserCreditHistoryByUser: controller.getCreditHistoriesByUser.bind(controller),
+  getUserCreditHistoryByType: (req, res) => res.status(501).json({ success: false, message: 'Method not implemented' }),
+  calculateUserCreditBalance: controller.getUserCreditBalance.bind(controller),
+  exportUserCreditHistory: controller.exportCreditHistory.bind(controller),
+  getUserCreditHistoryStatistics: (req, res) => res.status(501).json({ success: false, message: 'Method not implemented' }),
   validateCreditHistoryId,
   validateUserId,
   validateCreateCreditHistory,

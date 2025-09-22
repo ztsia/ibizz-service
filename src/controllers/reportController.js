@@ -523,8 +523,26 @@ const validateExportQuery = [
   query('format').optional().isIn(['csv', 'excel', 'json', 'xml']).withMessage('Valid export format is required')
 ];
 
+// Create controller instance
+const controller = new ReportController();
+
+// Export individual methods
 module.exports = {
-  ReportController,
+  createReport: controller.createReport.bind(controller),
+  getReports: controller.getAllReports.bind(controller),
+  getReport: controller.getReportById.bind(controller),
+  updateReport: controller.updateReport.bind(controller),
+  deleteReport: controller.deleteReport.bind(controller),
+  getReportsByUser: controller.getReportsByUser.bind(controller),
+  generateReport: controller.generateReport.bind(controller),
+  downloadReport: controller.downloadReport.bind(controller),
+  scheduleReport: controller.scheduleReport.bind(controller),
+  cancelScheduledReport: controller.cancelScheduledReport.bind(controller),
+  getReportTemplates: controller.getReportTemplates.bind(controller),
+  getReportStats: controller.getReportStats.bind(controller),
+  shareReport: controller.shareReport.bind(controller),
+  getSharedReports: controller.getSharedReports.bind(controller),
+  exportReportData: controller.exportReportData.bind(controller),
   validateReportId,
   validateUserId,
   validateTemplateId,

@@ -1,269 +1,318 @@
 const { body, param, query, validationResult } = require('express-validator');
 const SsmDocumentService = require('../services/ssmDocumentService');
-const apiResponse = require('../utils/apiResponse');
-const auth = require('../middleware/auth');
+const { ApiResponse } = require('../utils/apiResponse');
+const { ERROR_CODES } = require('../utils/errorCodes');
 
-/**
- * SSM Document Controller
- * Handles all SSM document related operations
- */
-class SsmDocumentController {
-  /**
-   * Get all SSM documents with pagination and filtering
-   * @route GET /api/ssm-documents
-   * @access Private
-   */
-  static async getAllSsmDocuments(req, res) {
-    try {
-      const { page = 1, limit = 10, clientId, ssmNumber, isImported } = req.query;
-      
-      const filters = {};
-      if (clientId) filters.clientId = clientId;
-      if (ssmNumber) filters.ssmNumber = { $regex: ssmNumber, $options: 'i' };
-      if (isImported !== undefined) filters.isImported = isImported === 'true';
-      
-      const options = {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        sort: { createdAt: -1 }
-      };
-      
-      const result = await SsmDocumentService.getAllSsmDocuments(filters, options);
-      
-      return apiResponse.success(res, result, 'SSM documents retrieved successfully');
-    } catch (error) {
-      return apiResponse.error(res, error.message);
+// Get all SSM document records
+const getSsmDocuments = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
     }
+
+    const { page = 1, limit = 10, companyId, documentType, status } = req.query;
+    const filters = {};
+    
+    if (companyId) filters.companyId = companyId;
+    if (documentType) filters.documentType = documentType;
+    if (status) filters.status = status;
+
+    const options = {
+      page: parseInt(page),
+      limit: parseInt(limit)
+    };
+
+    const result = await SsmDocumentService.getAllSsmDocuments(filters, options);
+    return ApiResponse.success(res, 'SSM document records retrieved successfully', result);
+  } catch (error) {
+    console.error('Error getting SSM document records:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
   }
+};
 
-  /**
-   * Get SSM document by ID
-   * @route GET /api/ssm-documents/:id
-   * @access Private
-   */
-  static async getSsmDocumentById(req, res) {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, errors.array());
-      }
-
-      const ssmDocument = await SsmDocumentService.getSsmDocumentById(req.params.id);
-      
-      if (!ssmDocument) {
-        return apiResponse.notFound(res, 'SSM document not found');
-      }
-      
-      return apiResponse.success(res, ssmDocument, 'SSM document retrieved successfully');
-    } catch (error) {
-      return apiResponse.error(res, error.message);
+// Get SSM document record by ID
+const getSsmDocument = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
     }
-  }
 
-  /**
-   * Create new SSM document
-   * @route POST /api/ssm-documents
-   * @access Private
-   */
-  static async createSsmDocument(req, res) {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, errors.array());
-      }
+    const document = await SsmDocumentService.getSsmDocumentById(
+      req.params.id,
+      req.user.role,
+      req.user.id
+    );
 
-      const ssmDocumentData = {
-        ...req.body,
-        createdBy: req.user.id
-      };
-      
-      const ssmDocument = await SsmDocumentService.createSsmDocument(ssmDocumentData);
-      
-      return apiResponse.created(res, ssmDocument, 'SSM document created successfully');
-    } catch (error) {
-      return apiResponse.error(res, error.message);
+    if (!document) {
+      return ApiResponse.error(res, 'SSM document record not found', 404);
     }
+
+    return ApiResponse.success(res, 'SSM document record retrieved successfully', document);
+  } catch (error) {
+    console.error('Error getting SSM document record:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
   }
+};
 
-  /**
-   * Update SSM document
-   * @route PUT /api/ssm-documents/:id
-   * @access Private
-   */
-  static async updateSsmDocument(req, res) {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, errors.array());
-      }
-
-      const updateData = {
-        ...req.body,
-        updatedBy: req.user.id
-      };
-      
-      const ssmDocument = await SsmDocumentService.updateSsmDocument(req.params.id, updateData);
-      
-      if (!ssmDocument) {
-        return apiResponse.notFound(res, 'SSM document not found');
-      }
-      
-      return apiResponse.success(res, ssmDocument, 'SSM document updated successfully');
-    } catch (error) {
-      return apiResponse.error(res, error.message);
+// Create new SSM document record
+const createSsmDocument = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
     }
+
+    const documentData = {
+      ...req.body,
+      createdBy: req.user.id
+    };
+
+    const document = await SsmDocumentService.createSsmDocument(documentData);
+    return ApiResponse.success(res, 'SSM document record created successfully', document, 201);
+  } catch (error) {
+    console.error('Error creating SSM document record:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
   }
+};
 
-  /**
-   * Delete SSM document
-   * @route DELETE /api/ssm-documents/:id
-   * @access Private
-   */
-  static async deleteSsmDocument(req, res) {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, errors.array());
-      }
-
-      const result = await SsmDocumentService.deleteSsmDocument(req.params.id);
-      
-      if (!result) {
-        return apiResponse.notFound(res, 'SSM document not found');
-      }
-      
-      return apiResponse.success(res, null, 'SSM document deleted successfully');
-    } catch (error) {
-      return apiResponse.error(res, error.message);
+// Update SSM document record
+const updateSsmDocument = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
     }
-  }
 
-  /**
-   * Get SSM documents by client
-   * @route GET /api/ssm-documents/client/:clientId
-   * @access Private
-   */
-  static async getSsmDocumentsByClient(req, res) {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, errors.array());
-      }
+    const updateData = {
+      ...req.body,
+      updatedBy: req.user.id
+    };
 
-      const { page = 1, limit = 10 } = req.query;
-      const options = {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        sort: { createdAt: -1 }
-      };
-      
-      const result = await SsmDocumentService.getSsmDocumentsByClient(req.params.clientId, options);
-      
-      return apiResponse.success(res, result, 'Client SSM documents retrieved successfully');
-    } catch (error) {
-      return apiResponse.error(res, error.message);
+    const document = await SsmDocumentService.updateSsmDocument(
+      req.params.id,
+      updateData,
+      req.user.id
+    );
+
+    if (!document) {
+      return ApiResponse.error(res, 'SSM document record not found', 404);
     }
+
+    return ApiResponse.success(res, 'SSM document record updated successfully', document);
+  } catch (error) {
+    console.error('Error updating SSM document record:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
   }
+};
 
-  /**
-   * Import SSM document data
-   * @route POST /api/ssm-documents/:id/import
-   * @access Private
-   */
-  static async importSsmDocument(req, res) {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, errors.array());
-      }
-
-      const result = await SsmDocumentService.importSsmDocument(req.params.id, req.body.ssmData);
-      
-      if (!result) {
-        return apiResponse.notFound(res, 'SSM document not found');
-      }
-      
-      return apiResponse.success(res, result, 'SSM document imported successfully');
-    } catch (error) {
-      return apiResponse.error(res, error.message);
+// Delete SSM document record
+const deleteSsmDocument = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
     }
-  }
 
-  /**
-   * Validate SSM document
-   * @route POST /api/ssm-documents/:id/validate
-   * @access Private
-   */
-  static async validateSsmDocument(req, res) {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return apiResponse.validationError(res, errors.array());
-      }
+    const deleted = await SsmDocumentService.deleteSsmDocument(
+      req.params.id,
+      req.user.id
+    );
 
-      const result = await SsmDocumentService.validateSsmDocument(req.params.id);
-      
-      if (!result) {
-        return apiResponse.notFound(res, 'SSM document not found');
-      }
-      
-      return apiResponse.success(res, result, 'SSM document validation completed');
-    } catch (error) {
-      return apiResponse.error(res, error.message);
+    if (!deleted) {
+      return ApiResponse.error(res, 'SSM document record not found', 404);
     }
-  }
 
-  /**
-   * Get SSM document statistics
-   * @route GET /api/ssm-documents/stats
-   * @access Private
-   */
-  static async getSsmDocumentStats(req, res) {
-    try {
-      const { clientId, startDate, endDate } = req.query;
-      
-      const filters = {};
-      if (clientId) filters.clientId = clientId;
-      if (startDate && endDate) {
-        filters.createdAt = {
-          $gte: new Date(startDate),
-          $lte: new Date(endDate)
-        };
-      }
-      
-      const stats = await SsmDocumentService.getSsmDocumentStats(filters);
-      
-      return apiResponse.success(res, stats, 'SSM document statistics retrieved successfully');
-    } catch (error) {
-      return apiResponse.error(res, error.message);
-    }
+    return ApiResponse.success(res, 'SSM document record deleted successfully');
+  } catch (error) {
+    console.error('Error deleting SSM document record:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
   }
-}
+};
+
+// Get SSM documents by company
+const getSsmDocumentsByCompany = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const { page = 1, limit = 10 } = req.query;
+    const filters = { companyId: req.params.companyId };
+    const options = {
+      page: parseInt(page),
+      limit: parseInt(limit)
+    };
+
+    const result = await SsmDocumentService.getAllSsmDocuments(filters, options);
+    return ApiResponse.success(res, 'SSM document records retrieved successfully', result);
+  } catch (error) {
+    console.error('Error getting SSM documents by company:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Get SSM documents by type
+const getSsmDocumentsByType = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const { page = 1, limit = 10 } = req.query;
+    const filters = { documentType: req.params.documentType };
+    const options = {
+      page: parseInt(page),
+      limit: parseInt(limit)
+    };
+
+    const result = await SsmDocumentService.getAllSsmDocuments(filters, options);
+    return ApiResponse.success(res, 'SSM document records retrieved successfully', result);
+  } catch (error) {
+    console.error('Error getting SSM documents by type:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Validate SSM document
+const validateSsmDocument = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const validationResult = await SsmDocumentService.validateSsmDocument(
+      req.body.documentNumber,
+      req.body.companyName,
+      req.user.role,
+      req.user.id
+    );
+
+    return ApiResponse.success(res, 'SSM document validation completed', validationResult);
+  } catch (error) {
+    console.error('Error validating SSM document:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Renew SSM document
+const renewSsmDocument = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const renewalData = {
+      ...req.body,
+      renewedBy: req.user.id
+    };
+
+    const result = await SsmDocumentService.renewSsmDocument(
+      req.params.id,
+      renewalData,
+      req.user.id
+    );
+
+    if (!result) {
+      return ApiResponse.error(res, 'SSM document record not found', 404);
+    }
+
+    return ApiResponse.success(res, 'SSM document renewed successfully', result);
+  } catch (error) {
+    console.error('Error renewing SSM document:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Get SSM document statistics
+const getSsmDocumentStatistics = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const { companyId, documentType, status } = req.query;
+    const filters = {};
+    
+    if (companyId) filters.companyId = companyId;
+    if (documentType) filters.documentType = documentType;
+    if (status) filters.status = status;
+
+    const statistics = await SsmDocumentService.getSsmDocumentStatistics(
+      req.user.id,
+      filters,
+      req.user.role
+    );
+
+    return ApiResponse.success(res, 'Statistics retrieved successfully', statistics);
+  } catch (error) {
+    console.error('Error getting SSM document statistics:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
 
 // Validation middleware
-SsmDocumentController.validateCreate = [
-  body('clientId').isMongoId().withMessage('Valid client ID is required'),
-  body('documentId').isMongoId().withMessage('Valid document ID is required'),
-  body('ssmNumber').notEmpty().withMessage('SSM number is required'),
-  body('companyName').notEmpty().withMessage('Company name is required'),
-  body('ssmData').isObject().withMessage('SSM data must be an object'),
-  body('ssmDate').isISO8601().withMessage('Valid SSM date is required')
+const validateSsmDocumentCreation = [
+  body('companyId').isMongoId().withMessage('Valid company ID is required'),
+  body('documentType').notEmpty().withMessage('Document type is required'),
+  body('documentNumber').notEmpty().withMessage('Document number is required'),
+  body('issueDate').isISO8601().withMessage('Issue date must be a valid date'),
+  body('expiryDate').isISO8601().withMessage('Expiry date must be a valid date')
 ];
 
-SsmDocumentController.validateUpdate = [
-  param('id').isMongoId().withMessage('Valid SSM document ID is required'),
-  body('ssmNumber').optional().notEmpty().withMessage('SSM number cannot be empty'),
-  body('companyName').optional().notEmpty().withMessage('Company name cannot be empty'),
-  body('ssmData').optional().isObject().withMessage('SSM data must be an object'),
-  body('ssmDate').optional().isISO8601().withMessage('Valid SSM date is required')
+const validateSsmDocumentUpdate = [
+  param('id').isMongoId().withMessage('Invalid SSM document ID'),
+  body('documentType').optional().notEmpty().withMessage('Document type cannot be empty'),
+  body('documentNumber').optional().notEmpty().withMessage('Document number cannot be empty'),
+  body('issueDate').optional().isISO8601().withMessage('Issue date must be a valid date'),
+  body('expiryDate').optional().isISO8601().withMessage('Expiry date must be a valid date')
 ];
 
-SsmDocumentController.validateId = [
-  param('id').isMongoId().withMessage('Valid SSM document ID is required')
+const validateSsmDocumentId = [
+  param('id').isMongoId().withMessage('Invalid SSM document ID')
 ];
 
-SsmDocumentController.validateClientId = [
-  param('clientId').isMongoId().withMessage('Valid client ID is required')
+const validateCompanyId = [
+  param('companyId').isMongoId().withMessage('Invalid company ID')
 ];
 
-module.exports = SsmDocumentController;
+const validateDocumentType = [
+  param('documentType').notEmpty().withMessage('Document type is required')
+];
+
+const validateDocumentValidation = [
+  body('documentNumber').notEmpty().withMessage('Document number is required'),
+  body('companyName').optional().notEmpty().withMessage('Company name cannot be empty')
+];
+
+const validateRenewal = [
+  param('id').isMongoId().withMessage('Invalid SSM document ID'),
+  body('renewalDate').isISO8601().withMessage('Renewal date must be a valid date'),
+  body('newExpiryDate').isISO8601().withMessage('New expiry date must be a valid date')
+];
+
+module.exports = {
+  createSsmDocument,
+  getSsmDocuments,
+  getSsmDocument,
+  updateSsmDocument,
+  deleteSsmDocument,
+  getSsmDocumentsByCompany,
+  getSsmDocumentsByType,
+  validateSsmDocument,
+  renewSsmDocument,
+  getSsmDocumentStatistics,
+  validateSsmDocumentCreation,
+  validateSsmDocumentUpdate,
+  validateSsmDocumentId,
+  validateCompanyId,
+  validateDocumentType,
+  validateDocumentValidation,
+  validateRenewal
+};

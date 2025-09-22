@@ -1,18 +1,17 @@
 const express = require('express');
 const router = express.Router();
-const { protect, authorize } = require('../middleware/auth');
+const { auth: protect, authorize } = require('../middleware/auth');
 const {
   createReport,
   getReports,
   getReport,
   updateReport,
   deleteReport,
-  getReportsByType,
-  getReportsByCompany,
+  getReportsByUser,
   generateReport,
   downloadReport,
   scheduleReport,
-  getReportStatistics
+  getReportStats
 } = require('../controllers/reportController');
 
 // Apply authentication to all routes
@@ -69,13 +68,10 @@ router.route('/')
   .post(authorize('admin', 'tax_preparer'), createReport);
 
 // Statistics route
-router.get('/statistics', getReportStatistics);
+router.get('/statistics', getReportStats);
 
-// Get reports by type
-router.get('/type/:reportType', getReportsByType);
-
-// Get reports by company
-router.get('/company/:companyId', getReportsByCompany);
+// Get reports by user
+router.get('/user/:userId', getReportsByUser);
 
 // Generate report
 router.post('/generate', authorize('admin', 'tax_preparer'), generateReport);

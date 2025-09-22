@@ -250,4 +250,20 @@ class UserActionLogController {
   }
 }
 
-module.exports = new UserActionLogController();
+// Create controller instance
+const controller = new UserActionLogController();
+
+// Export individual methods
+module.exports = {
+  createUserActionLog: controller.createActionLog.bind(controller),
+  getUserActionLogs: controller.getActionLogs.bind(controller),
+  getUserActionLog: controller.getActionLogById.bind(controller),
+  getUserActionLogsByUser: controller.getActionLogsByUser.bind(controller),
+  getUserActionLogsByAction: controller.getActionLogsByAction.bind(controller),
+  getUserActionLogsByResource: controller.getActionLogsByResource.bind(controller),
+  getUserActionStatistics: controller.getActionStatistics.bind(controller),
+  getRecentUserActions: controller.getRecentActions.bind(controller),
+  getUserActivitySummary: controller.getActivitySummary.bind(controller),
+  exportUserActionLogs: controller.exportActionLogs.bind(controller),
+  cleanupOldUserActionLogs: controller.cleanupOldLogs.bind(controller)
+};

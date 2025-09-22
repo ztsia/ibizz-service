@@ -1,5 +1,5 @@
 const DependentRepository = require('../repositories/dependentRepository');
-const { ERROR_CODES } = require('../constants/errorCodes');
+const { ERROR_CODES } = require('../utils/errorCodes');
 
 /**
  * Service class for handling dependent-related business logic

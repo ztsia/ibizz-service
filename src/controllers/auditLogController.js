@@ -540,8 +540,24 @@ const validatePaginationQuery = [
   query('endDate').optional().isISO8601().withMessage('Valid end date is required')
 ];
 
+// Create controller instance
+const controller = new AuditLogController();
+
+// Export individual methods
 module.exports = {
-  AuditLogController,
+  createAuditLog: controller.createAuditLog.bind(controller),
+  getAuditLogs: controller.getAllAuditLogs.bind(controller),
+  getAuditLog: controller.getAuditLogById.bind(controller),
+  getAuditLogsByUser: controller.getAuditLogsByUser.bind(controller),
+  getAuditLogsByResource: controller.getAuditLogsByResource.bind(controller),
+  getAuditLogStats: controller.getAuditLogStats.bind(controller),
+  exportAuditLogs: controller.exportAuditLogs.bind(controller),
+  getSecurityEvents: controller.getSecurityEvents.bind(controller),
+  getFailedLogins: controller.getFailedLogins.bind(controller),
+  getDataAccess: controller.getDataAccess.bind(controller),
+  getSystemChanges: controller.getSystemChanges.bind(controller),
+  searchAuditLogs: controller.searchAuditLogs.bind(controller),
+  getAuditLogSummary: controller.getAuditLogSummary.bind(controller),
   validateAuditLogId,
   validateUserId,
   validateResourceParams,

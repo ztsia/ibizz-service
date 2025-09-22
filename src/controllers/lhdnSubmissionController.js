@@ -399,8 +399,24 @@ const validatePaginationQuery = [
   query('userId').optional().isMongoId().withMessage('Invalid user ID')
 ];
 
+// Create controller instance
+const controller = new LhdnSubmissionController();
+
+// Export individual methods
 module.exports = {
-  LhdnSubmissionController,
+  createLhdnSubmission: controller.createSubmission.bind(controller),
+  getLhdnSubmissions: controller.getAllSubmissions.bind(controller),
+  getLhdnSubmission: controller.getSubmissionById.bind(controller),
+  updateLhdnSubmission: controller.updateSubmission.bind(controller),
+  deleteLhdnSubmission: controller.deleteSubmission.bind(controller),
+  getLhdnSubmissionsByUser: controller.getSubmissionsByUser.bind(controller),
+  submitToLhdn: controller.submitToLhdn.bind(controller),
+  checkSubmissionStatus: controller.checkSubmissionStatus.bind(controller),
+  retryLhdnSubmission: controller.retrySubmission.bind(controller),
+  cancelLhdnSubmission: controller.cancelSubmission.bind(controller),
+  getLhdnSubmissionStats: controller.getSubmissionStats.bind(controller),
+  downloadLhdnSubmissionFile: controller.downloadSubmissionFile.bind(controller),
+  getPendingLhdnSubmissions: controller.getPendingSubmissions.bind(controller),
   validateSubmissionId,
   validateUserId,
   validateCreateSubmission,
