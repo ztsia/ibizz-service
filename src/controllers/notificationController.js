@@ -2,7 +2,7 @@ const NotificationService = require('../services/notificationService');
 const { validationResult } = require('express-validator');
 
 /**
- * Simple Notification Controller
+ * Enhanced Notification Controller
  */
 class NotificationController {
   /**
@@ -11,12 +11,15 @@ class NotificationController {
   static async getNotifications(req, res) {
     try {
       const userId = req.user.id;
-      const { page = 1, limit = 20, isRead } = req.query;
+      const { page = 1, limit = 20, isRead, notificationType, category, priority } = req.query;
 
       const options = {
         page: parseInt(page),
         limit: Math.min(parseInt(limit), 50),
-        ...(isRead !== undefined && { isRead: isRead === 'true' })
+        ...(isRead !== undefined && { isRead: isRead === 'true' }),
+        ...(notificationType && { notificationType }),
+        ...(category && { category }),
+        ...(priority && { priority })
       };
 
       const result = await NotificationService.getUserNotifications(userId, options);

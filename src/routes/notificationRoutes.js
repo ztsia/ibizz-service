@@ -5,20 +5,28 @@ const { authenticate, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Simple validation
+// Enhanced validation for new notification schema
 const notificationValidation = {
   create: [
     body('userId').isMongoId().withMessage('Valid user ID is required'),
     body('title').trim().isLength({ min: 1, max: 100 }).withMessage('Title must be between 1 and 100 characters'),
-    body('message').trim().isLength({ min: 1, max: 500 }).withMessage('Message must be between 1 and 500 characters'),
-    body('type').optional().isIn(['info', 'warning', 'error', 'success']).withMessage('Invalid type')
+    body('message').trim().isLength({ min: 1, max: 1000 }).withMessage('Message must be between 1 and 1000 characters'),
+    body('notificationType').optional().isIn(['info', 'warning', 'error', 'success', 'reminder', 'system', 'workflow', 'deadline', 'approval']).withMessage('Invalid notification type'),
+    body('priority').optional().isIn(['low', 'medium', 'high', 'urgent']).withMessage('Invalid priority'),
+    body('category').optional().isIn(['general', 'system', 'workflow', 'tax_filing', 'document', 'deadline', 'approval', 'payment', 'security']).withMessage('Invalid category'),
+    body('sendEmail').optional().isBoolean().withMessage('sendEmail must be boolean'),
+    body('sendSms').optional().isBoolean().withMessage('sendSms must be boolean'),
+    body('sendPush').optional().isBoolean().withMessage('sendPush must be boolean')
   ],
   
   bulk: [
     body('userIds').isArray({ min: 1 }).withMessage('User IDs array is required'),
     body('userIds.*').isMongoId().withMessage('Each user ID must be valid'),
     body('title').trim().isLength({ min: 1, max: 100 }).withMessage('Title must be between 1 and 100 characters'),
-    body('message').trim().isLength({ min: 1, max: 500 }).withMessage('Message must be between 1 and 500 characters')
+    body('message').trim().isLength({ min: 1, max: 1000 }).withMessage('Message must be between 1 and 1000 characters'),
+    body('notificationType').optional().isIn(['info', 'warning', 'error', 'success', 'reminder', 'system', 'workflow', 'deadline', 'approval']).withMessage('Invalid notification type'),
+    body('priority').optional().isIn(['low', 'medium', 'high', 'urgent']).withMessage('Invalid priority'),
+    body('category').optional().isIn(['general', 'system', 'workflow', 'tax_filing', 'document', 'deadline', 'approval', 'payment', 'security']).withMessage('Invalid category')
   ]
 };
 

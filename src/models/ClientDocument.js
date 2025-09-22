@@ -35,14 +35,6 @@ const clientDocumentSchema = new mongoose.Schema({
   // Document Categories
   category: {
     type: String,
-    enum: [
-      'Group Information',
-      'Company Information', 
-      'Completed Transactions',
-      'Associated Persons',
-      'Functions, Assets & Risks',
-      'Additional Documents Required For Full TPD'
-    ],
     required: true
   },
   subCategory: {

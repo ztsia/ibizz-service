@@ -1,8 +1,8 @@
-const UserNotification = require('../models/UserNotification');
+const Notification = require('../models/Notification');
 const User = require('../models/User');
 
 /**
- * Simple Notification Service
+ * Enhanced Notification Service
  */
 class NotificationService {
   /**
@@ -14,7 +14,39 @@ class NotificationService {
       throw new Error('USER_NOT_FOUND');
     }
 
-    return await UserNotification.create(notificationData);
+    // Transform legacy data structure to new notification schema
+    const enhancedNotificationData = {
+      userId: notificationData.userId,
+      notificationType: notificationData.notificationType || 'info',
+      title: notificationData.title,
+      message: notificationData.message,
+      content: {
+        text: notificationData.message,
+        html: notificationData.html || notificationData.message
+      },
+      channels: {
+        inApp: {
+          enabled: true,
+          read: false
+        },
+        email: {
+          enabled: notificationData.sendEmail || false,
+          emailAddress: userExists.email
+        },
+        sms: {
+          enabled: notificationData.sendSms || false,
+          phoneNumber: userExists.phone
+        },
+        push: {
+          enabled: notificationData.sendPush || false
+        }
+      },
+      priority: notificationData.priority || 'medium',
+      category: notificationData.category || 'general',
+      ...notificationData
+    };
+
+    return await Notification.create(enhancedNotificationData);
   }
 
   /**
@@ -26,17 +58,26 @@ class NotificationService {
       throw new Error('USER_NOT_FOUND');
     }
 
-    const { page = 1, limit = 20, isRead } = options;
-    const query = { userId };
-    if (isRead !== undefined) query.isRead = isRead;
+    const { page = 1, limit = 20, isRead, notificationType, category, priority } = options;
+    const query = { userId, isActive: true };
+    
+    // Handle read status with new channel-based structure
+    if (isRead !== undefined) {
+      query['channels.inApp.read'] = isRead;
+    }
+    
+    // Additional filters for enhanced notification system
+    if (notificationType) query.notificationType = notificationType;
+    if (category) query.category = category;
+    if (priority) query.priority = priority;
 
     const skip = (page - 1) * limit;
     const [notifications, totalCount] = await Promise.all([
-      UserNotification.find(query)
+      Notification.find(query)
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit),
-      UserNotification.countDocuments(query)
+      Notification.countDocuments(query)
     ]);
 
     return {
@@ -55,9 +96,10 @@ class NotificationService {
    * Get notification by ID
    */
   static async getNotificationById(notificationId, userId) {
-    const notification = await UserNotification.findOne({
+    const notification = await Notification.findOne({
       _id: notificationId,
-      userId
+      userId,
+      isActive: true
     });
 
     if (!notification) {
@@ -71,9 +113,19 @@ class NotificationService {
    * Mark notification as read
    */
   static async markAsRead(notificationId, userId) {
-    const notification = await UserNotification.findOneAndUpdate(
-      { _id: notificationId, userId, isRead: false },
-      { $set: { isRead: true, readAt: new Date() } },
+    const notification = await Notification.findOneAndUpdate(
+      { 
+        _id: notificationId, 
+        userId, 
+        'channels.inApp.read': false,
+        isActive: true 
+      },
+      { 
+        $set: { 
+          'channels.inApp.read': true, 
+          'channels.inApp.readAt': new Date() 
+        } 
+      },
       { new: true }
     );
 
@@ -93,9 +145,18 @@ class NotificationService {
       throw new Error('USER_NOT_FOUND');
     }
 
-    return await UserNotification.updateMany(
-      { userId, isRead: false },
-      { $set: { isRead: true, readAt: new Date() } }
+    return await Notification.updateMany(
+      { 
+        userId, 
+        'channels.inApp.read': false,
+        isActive: true 
+      },
+      { 
+        $set: { 
+          'channels.inApp.read': true, 
+          'channels.inApp.readAt': new Date() 
+        } 
+      }
     );
   }
 
@@ -108,17 +169,31 @@ class NotificationService {
       throw new Error('USER_NOT_FOUND');
     }
 
-    return await UserNotification.countDocuments({ userId, isRead: false });
+    return await Notification.countDocuments({ 
+      userId, 
+      'channels.inApp.read': false,
+      isActive: true 
+    });
   }
 
   /**
-   * Delete a notification
+   * Delete a notification (soft delete)
    */
   static async deleteNotification(notificationId, userId) {
-    const result = await UserNotification.findOneAndDelete({
-      _id: notificationId,
-      userId
-    });
+    const result = await Notification.findOneAndUpdate(
+      {
+        _id: notificationId,
+        userId,
+        isActive: true
+      },
+      {
+        $set: {
+          isActive: false,
+          'lifecycle.deletedAt': new Date()
+        }
+      },
+      { new: true }
+    );
 
     if (!result) {
       throw new Error('NOTIFICATION_NOT_FOUND');
@@ -128,7 +203,7 @@ class NotificationService {
   }
 
   /**
-   * Delete all notifications for a user
+   * Delete all notifications for a user (soft delete)
    */
   static async deleteAllNotifications(userId) {
     const userExists = await User.findById(userId);
@@ -136,19 +211,61 @@ class NotificationService {
       throw new Error('USER_NOT_FOUND');
     }
 
-    return await UserNotification.deleteMany({ userId });
+    return await Notification.updateMany(
+      { userId, isActive: true },
+      {
+        $set: {
+          isActive: false,
+          'lifecycle.deletedAt': new Date()
+        }
+      }
+    );
   }
 
   /**
    * Create notifications for multiple users
    */
   static async createBulkNotifications(userIds, notificationData) {
-    const notifications = userIds.map(userId => ({
-      ...notificationData,
-      userId
-    }));
+    const notifications = [];
+    
+    for (const userId of userIds) {
+      const user = await User.findById(userId);
+      if (user) {
+        const enhancedNotificationData = {
+          userId,
+          notificationType: notificationData.notificationType || 'info',
+          title: notificationData.title,
+          message: notificationData.message,
+          content: {
+            text: notificationData.message,
+            html: notificationData.html || notificationData.message
+          },
+          channels: {
+            inApp: {
+              enabled: true,
+              read: false
+            },
+            email: {
+              enabled: notificationData.sendEmail || false,
+              emailAddress: user.email
+            },
+            sms: {
+              enabled: notificationData.sendSms || false,
+              phoneNumber: user.phone
+            },
+            push: {
+              enabled: notificationData.sendPush || false
+            }
+          },
+          priority: notificationData.priority || 'medium',
+          category: notificationData.category || 'general',
+          ...notificationData
+        };
+        notifications.push(enhancedNotificationData);
+      }
+    }
 
-    return await UserNotification.insertMany(notifications);
+    return await Notification.insertMany(notifications);
   }
 }
 
