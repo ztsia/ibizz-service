@@ -1,0 +1,51 @@
+# Source files
+src/
+*.ts
+!*.d.ts
+
+# Tests
+__tests__/
+**/*.test.ts
+**/*.spec.ts
+coverage/
+jest.config.js
+
+# Config files
+tsconfig.json
+.eslintrc.json
+.env*
+env.example.txt
+
+# Build
+.github/
+.vscode/
+.idea/
+
+# Scripts
+scripts/
+
+# Documentation
+docs/
+*.md
+!README.md
+
+# Docker
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Git
+.git/
+.gitignore
+
+# Logs
+*.log
+logs/
+
+# PM2
+ecosystem.config.cjs
+
+# OS
+.DS_Store
+Thumbs.db
+
