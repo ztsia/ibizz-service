@@ -10,7 +10,7 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env.development') });
 
 export const config = {
-  port: Number(process.env.SERVER_PORT || 3003),
+  port: Number(process.env.SERVER_PORT || 3005),
   mongodbUri:
     process.env.MONGODB_URI ||
     (process.env.NODE_ENV === 'development'

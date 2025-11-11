@@ -7,10 +7,10 @@ services:
       dockerfile: Dockerfile
     container_name: ibizztax-server
     ports:
-      - "${SERVER_PORT:-3003}:3003"
+      - "${SERVER_PORT:-3005}:3005"
     environment:
       - NODE_ENV=${NODE_ENV:-production}
-      - SERVER_PORT=${SERVER_PORT:-3003}
+      - SERVER_PORT=${SERVER_PORT:-3005}
       - MONGODB_URI=${MONGODB_URI}
       - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY}
       - LOG_LEVEL=${LOG_LEVEL:-info}
@@ -22,7 +22,7 @@ services:
     networks:
       - ibizztax-network
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3003/metrics', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3005/metrics', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
       interval: 30s
       timeout: 3s
       retries: 3

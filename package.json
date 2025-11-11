@@ -27,7 +27,7 @@
     "typecheck": "tsc --noEmit",
     "setup": "node scripts/generate-key.js",
     "docker:build": "docker build -t ibizztax-server .",
-    "docker:run": "docker run -p 3003:3003 --env-file .env ibizztax-server",
+    "docker:run": "docker run -p 3005:3005 --env-file .env ibizztax-server",
     "docker:up": "docker-compose up -d",
     "docker:down": "docker-compose down",
     "docker:logs": "docker-compose logs -f"
