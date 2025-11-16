@@ -16,7 +16,8 @@
     "dev": "nodemon --watch . --ext js,json --exec \"node index.js\"",
     "start": "node index.js",
     "start:dev": "NODE_ENV=development node index.js",
-    "start:prod": "NODE_ENV=production node index.js"
+    "start:prod": "NODE_ENV=production node index.js",
+    "seed:users": "node ./scripts/seed-users.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

@@ -7,6 +7,7 @@ import { errorHandler } from './middleware/error.js';
 import taxFilingRoutes from './routes/taxFiling.js';
 import workflowRoutes from './routes/workflow.js';
 import clientsRoutes from './routes/clients.js';
+import usersRoutes from './routes/users.js';
 import { register } from 'prom-client';
 
 export function createApp() {
@@ -25,6 +26,7 @@ export function createApp() {
   app.use('/api/tax-filings', taxFilingRoutes);
   app.use('/api', workflowRoutes);
   app.use('/api/clients', clientsRoutes);
+  app.use('/api/users', usersRoutes);
 
   app.get('/metrics', async (_req, res) => {
     res.set('Content-Type', register.contentType);
