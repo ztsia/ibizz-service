@@ -188,7 +188,8 @@ router.put(
  *       404:
  *         description: Not Found
  */
-router.delete('/:id', requireRoles(['admin']), async (req, res, next) => {
+// Allow both 'admin' and 'editor' roles to delete, to align with frontend dev roles.
+router.delete('/:id', requireRoles(['admin', 'editor']), async (req, res, next) => {
   try {
     await deleteTaxFiling(req.params.id);
     res.status(204).send();

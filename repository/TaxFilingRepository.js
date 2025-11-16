@@ -5,6 +5,8 @@ import { Client } from '../models/Client.js';
 import { encryptObject, tryDecryptObject } from '../crypto.js';
 import { logger } from '../logger.js';
 import { dbOpHistogram } from '../metrics.js';
+import { getAdjustmentsByTaxFilingId, deleteAdjustmentsByTaxFilingId } from './TaxFilingAdjustmentsRepository.js';
+import { getDividendsByTaxFilingId, deleteDividendsByTaxFilingId } from './TaxFilingDividendsRepository.js';
 
 // Require clientId to be a valid Mongo ObjectId string
 export const taxFilingSchema = Joi.object({
@@ -91,21 +93,46 @@ export async function getTaxFilingById(id) {
   const doc = await TaxFiling.findById(id).lean();
   if (!doc) return null;
   const res = tryDecryptObject(doc.payload);
-  end();
-  if (res.ok) {
-    const payload = res.value;
-    let client = null;
-    if (mongoose.isValidObjectId(payload.clientId)) {
-      client = await Client.findById(payload.clientId).lean();
-    }
-    return {
-      meta: doc,
-      data: payload,
-      client: client || null,
+  if (!res.ok) {
+    end();
+    logger.debug('Failed to decrypt tax filing payload', { id, error: res.error });
+    return null;
+  }
+
+  const payload = res.value;
+
+  // Fetch related sub-collections in parallel for aggregation
+  const [adjustments, dividends] = await Promise.all([
+    getAdjustmentsByTaxFilingId(doc._id),
+    getDividendsByTaxFilingId(doc._id),
+  ]);
+
+  if (!payload.financials) {
+    payload.financials = {};
+  }
+
+  if (adjustments) {
+    payload.financials.adjustmentsClaimsData = {
+      disallowableExpenses: adjustments.disallowableExpenses || [],
+      claimOnDeduction: adjustments.claimOnDeduction || [],
     };
   }
-  logger.debug('Failed to decrypt tax filing payload', { id, error: res.error });
-  return null;
+
+  if (dividends) {
+    payload.financials.dividendIncomeItems = dividends.items || [];
+  }
+
+  let client = null;
+  if (mongoose.isValidObjectId(payload.clientId)) {
+    client = await Client.findById(payload.clientId).lean();
+  }
+
+  end();
+  return {
+    meta: doc,
+    data: payload,
+    client: client || null,
+  };
 }
 
 /**
@@ -227,6 +254,11 @@ export async function deleteTaxFiling(id) {
       if (!res) {
         throw Object.assign(new Error('Not Found'), { status: 404 });
       }
+      // Cascade delete sub-collections keyed by taxFilingId
+      await Promise.all([
+        deleteAdjustmentsByTaxFilingId(id, session),
+        deleteDividendsByTaxFilingId(id, session),
+      ]);
       logger.info('TaxFiling deleted', { id });
       return true;
     });
