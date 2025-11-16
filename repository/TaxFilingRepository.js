@@ -1,28 +1,42 @@
 import mongoose from 'mongoose';
 import Joi from 'joi';
-import { TaxFiling } from '../models/TaxFiling';
-import type { TaxFilingDoc, TaxFilingPayload } from '../models/TaxFiling';
-import { encryptObject, decryptObject, tryDecryptObject } from '../crypto';
-import { logger } from '../logger';
-import { dbOpHistogram } from '../metrics';
+import { TaxFiling } from '../models/TaxFiling.js';
+import { Client } from '../models/Client.js';
+import { encryptObject, tryDecryptObject } from '../crypto.js';
+import { logger } from '../logger.js';
+import { dbOpHistogram } from '../metrics.js';
 
-export const taxFilingSchema = Joi.object<TaxFilingPayload>({
-  clientName: Joi.string().min(1).max(256).required(),
-  clientId: Joi.string().min(1).max(128).required(),
+// Require clientId to be a valid Mongo ObjectId string
+export const taxFilingSchema = Joi.object({
+  clientId: Joi.string()
+    .custom((value, helpers) => {
+      if (!mongoose.isValidObjectId(value)) {
+        return helpers.error('any.invalid');
+      }
+      return value;
+    })
+    .required(),
   year: Joi.number().integer().min(1900).max(3000).required(),
+  status: Joi.string()
+    .valid(
+      'draft',
+      'internal_review',
+      'internal_rejected',
+      'internal_approved',
+      'client_review',
+      'client_rejected',
+      'client_approved',
+      'submitted',
+    )
+    .default('draft'),
   financials: Joi.object().unknown(true).required(),
   notes: Joi.string().max(4000).optional(),
 });
 
 /**
  * Create a tax filing document.
- * - Validates input via Joi
- * - Encrypts payload with AES-256-GCM
- * - Persists within a MongoDB transaction
  */
-export async function createTaxFiling(
-  data: TaxFilingPayload,
-): Promise<TaxFilingDoc> {
+export async function createTaxFiling(data) {
   const { error } = taxFilingSchema.validate(data);
   if (error) {
     throw Object.assign(new Error('Validation failed'), {
@@ -34,9 +48,21 @@ export async function createTaxFiling(
   try {
     const end = dbOpHistogram.startTimer();
     const result = await session.withTransaction(async () => {
+      // Ensure client exists before creating tax filing
+      const client = await Client.findById(data.clientId).session(session);
+      if (!client) {
+        throw Object.assign(new Error('Client not found'), { status: 400 });
+      }
       const encrypted = encryptObject(data);
       const doc = await TaxFiling.create(
-        [{ clientId: data.clientId, year: data.year, payload: encrypted }],
+        [
+          {
+            clientId: data.clientId,
+            year: data.year,
+            status: data.status,
+            payload: encrypted,
+          },
+        ],
         { session },
       );
       logger.info('TaxFiling created', {
@@ -55,44 +81,79 @@ export async function createTaxFiling(
 /**
  * Read a tax filing document by id.
  * - Decrypts stored payload
+ * - Populates client data
  */
-export async function getTaxFilingById(
-  id: string,
-): Promise<{ meta: TaxFilingDoc; data: TaxFilingPayload } | null> {
+export async function getTaxFilingById(id) {
+  if (!mongoose.isValidObjectId(id)) {
+    return null;
+  }
   const end = dbOpHistogram.startTimer();
   const doc = await TaxFiling.findById(id).lean();
   if (!doc) return null;
   const res = tryDecryptObject(doc.payload);
   end();
   if (res.ok) {
-    return { meta: doc as any, data: res.value as TaxFilingPayload };
+    const payload = res.value;
+    let client = null;
+    if (mongoose.isValidObjectId(payload.clientId)) {
+      client = await Client.findById(payload.clientId).lean();
+    }
+    return {
+      meta: doc,
+      data: payload,
+      client: client || null,
+    };
   }
   logger.debug('Failed to decrypt tax filing payload', { id, error: res.error });
-  // Gracefully treat as not found if decryption fails (e.g., key rotated)
   return null;
 }
 
 /**
  * List tax filings by optional criteria.
  * - Decrypts each payload
+ * - Populates client data for each filing
  */
-export async function listTaxFilings(
-  criteria: Partial<{ clientId: string; year: number }>,
-) {
+export async function listTaxFilings(criteria = {}) {
   const end = dbOpHistogram.startTimer();
   const docs = await TaxFiling.find(criteria).sort({ updatedAt: -1 }).lean();
-  const items: Array<{ meta: TaxFilingDoc; data: TaxFilingPayload }> = [];
+  const items = [];
+
+  const clientIds = new Set();
+  const decryptedDocs = [];
+
   for (const doc of docs) {
     const res = tryDecryptObject(doc.payload);
     if (res.ok) {
-      items.push({ meta: doc as any, data: res.value as TaxFilingPayload });
+      const payload = res.value;
+      decryptedDocs.push({ meta: doc, data: payload });
+      if (mongoose.isValidObjectId(payload.clientId)) {
+        clientIds.add(payload.clientId);
+      }
     } else {
       logger.debug('Skipping tax filing due to decryption failure', {
-        id: (doc as any)._id,
+        id: doc._id,
         error: res.error,
       });
     }
   }
+
+  const clients = await Client.find({
+    _id: { $in: Array.from(clientIds) },
+  }).lean();
+
+  const clientMap = new Map();
+  clients.forEach((client) => {
+    clientMap.set(client._id.toString(), client);
+  });
+
+  for (const { meta, data } of decryptedDocs) {
+    items.push({
+      meta,
+      data,
+      client: clientMap.get(data.clientId) || null,
+    });
+  }
+
   end();
   return items;
 }
@@ -103,15 +164,14 @@ export async function listTaxFilings(
  * - Validates merged payload
  * - Encrypts new payload and saves in a transaction
  */
-export async function updateTaxFiling(
-  id: string,
-  data: Partial<TaxFilingPayload>,
-  expectedVersion: number,
-) {
+export async function updateTaxFiling(id, data, expectedVersion) {
   const session = await mongoose.startSession();
   try {
     const end = dbOpHistogram.startTimer();
     const result = await session.withTransaction(async () => {
+      if (!mongoose.isValidObjectId(id)) {
+        throw Object.assign(new Error('Not Found'), { status: 404 });
+      }
       const existing = await TaxFiling.findById(id).session(session);
       if (!existing) {
         throw Object.assign(new Error('Not Found'), { status: 404 });
@@ -119,22 +179,19 @@ export async function updateTaxFiling(
       if (existing.version !== expectedVersion) {
         throw Object.assign(new Error('Version conflict'), { status: 409 });
       }
-      let currentData: TaxFilingPayload;
       const res = tryDecryptObject(existing.payload);
       if (!res.ok) {
-        // Return 410 Gone to indicate payload encrypted with old key and no longer accessible
         throw Object.assign(new Error('Decryption failed'), { status: 410 });
       }
-      currentData = res.value as TaxFilingPayload;
-      // Deep-merge nested objects to preserve existing financials and other nested fields
+      const currentData = res.value;
       const nextData = {
         ...currentData,
         ...data,
         financials: {
-          ...(currentData as any).financials,
-          ...(data as any).financials,
+          ...(currentData.financials || {}),
+          ...(data.financials || {}),
         },
-      } as TaxFilingPayload;
+      };
       const { error } = taxFilingSchema.validate(nextData);
       if (error) {
         throw Object.assign(new Error('Validation failed'), {
@@ -158,11 +215,14 @@ export async function updateTaxFiling(
 /**
  * Delete a tax filing document by id, transactional.
  */
-export async function deleteTaxFiling(id: string) {
+export async function deleteTaxFiling(id) {
   const session = await mongoose.startSession();
   try {
     const end = dbOpHistogram.startTimer();
     const result = await session.withTransaction(async () => {
+      if (!mongoose.isValidObjectId(id)) {
+        throw Object.assign(new Error('Not Found'), { status: 404 });
+      }
       const res = await TaxFiling.findByIdAndDelete(id).session(session);
       if (!res) {
         throw Object.assign(new Error('Not Found'), { status: 404 });
@@ -176,3 +236,5 @@ export async function deleteTaxFiling(id: string) {
     await session.endSession();
   }
 }
+
+

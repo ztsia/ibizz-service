@@ -1,86 +1,7 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
-
-// Step 1: Company Information
-export interface Step1Data {
-  companyName: string;
-  companyRegistrationNumber: string;
-  characterizationOfBusinessActivity: string; // industry
-  taxReferenceNo?: string;
-  businessActivity?: string;
-  businessCode?: string;
-  financialPeriod?: string; // ISO date range string
-  website?: string;
-  contactPerson: string;
-  contactEmail: string;
-  contactPhone: string;
-  contactFax?: string;
-  street?: string;
-  city?: string;
-  province?: string;
-  postalCode?: string;
-  country?: string;
-  currency?: string;
-  managementStructureText?: string;
-}
-
-// Step 2: Local Organization
-export interface Step2Data {
-  localOrgChartFile?: string;
-  departmentsFile?: string;
-  departmentsTable?: any[];
-  totalHeadcount?: number;
-  businessActivitiesOverview?: string;
-}
-
-// Step 3: Group Information
-export interface Step3Data {
-  groupStructureFile?: string;
-  associatedPersonsFile?: string;
-  associatedPersonsTable?: any[];
-}
-
-// Step 4: Group Business
-export interface Step4Data {
-  groupHistory?: string;
-  productsAndServices?: string;
-  geographicMarkets?: string;
-  supplyChains?: string;
-  restructuring?: string;
-  interEntityFinancialActivities?: string;
-  centralFinancingEntity?: string;
-  transferPricingPolicy?: string;
-}
-
-// Client document interface
-export interface ClientDoc extends Document {
-  // List view fields
-  name: string; // Maps to contactPerson
-  email: string; // Maps to contactEmail
-  contactNumber: string; // Maps to contactPhone
-  company: string; // Maps to companyName
-  industry: string; // Maps to characterizationOfBusinessActivity
-  website?: string;
-  address?: string; // Maps to street
-  city?: string;
-  country?: string;
-  description?: string;
-  status: 'ACTIVE' | 'INACTIVE';
-  image?: string;
-  lastContactTime?: Date;
-
-  // Extended form data (all steps)
-  step1?: Step1Data;
-  step2?: Step2Data;
-  step3?: Step3Data;
-  step4?: Step4Data;
-
-  // Timestamps
-  createdAt: Date;
-  updatedAt: Date;
-}
+import mongoose, { Schema } from 'mongoose';
 
 // Step 1 Schema
-const Step1Schema = new Schema<Step1Data>(
+const Step1Schema = new Schema(
   {
     companyName: { type: String, required: true },
     companyRegistrationNumber: { type: String, required: true },
@@ -106,7 +27,7 @@ const Step1Schema = new Schema<Step1Data>(
 );
 
 // Step 2 Schema
-const Step2Schema = new Schema<Step2Data>(
+const Step2Schema = new Schema(
   {
     localOrgChartFile: { type: String },
     departmentsFile: { type: String },
@@ -118,7 +39,7 @@ const Step2Schema = new Schema<Step2Data>(
 );
 
 // Step 3 Schema
-const Step3Schema = new Schema<Step3Data>(
+const Step3Schema = new Schema(
   {
     groupStructureFile: { type: String },
     associatedPersonsFile: { type: String },
@@ -128,7 +49,7 @@ const Step3Schema = new Schema<Step3Data>(
 );
 
 // Step 4 Schema
-const Step4Schema = new Schema<Step4Data>(
+const Step4Schema = new Schema(
   {
     groupHistory: { type: String },
     productsAndServices: { type: String },
@@ -142,7 +63,7 @@ const Step4Schema = new Schema<Step4Data>(
   { _id: false },
 );
 
-const ClientSchema = new Schema<ClientDoc>(
+const ClientSchema = new Schema(
   {
     // List view fields (required)
     name: { type: String, required: true },
@@ -182,5 +103,7 @@ ClientSchema.index({ city: 1 });
 ClientSchema.index({ country: 1 });
 ClientSchema.index({ status: 1 });
 
-export const Client: Model<ClientDoc> =
-  mongoose.models.Client || mongoose.model<ClientDoc>('Client', ClientSchema);
+export const Client =
+  mongoose.models.Client || mongoose.model('Client', ClientSchema);
+
+

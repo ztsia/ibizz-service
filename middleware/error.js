@@ -1,12 +1,6 @@
-import type { Request, Response, NextFunction } from 'express';
-import { logger } from '../logger';
+import { logger } from '../logger.js';
 
-export function errorHandler(
-  err: any,
-  _req: Request,
-  res: Response,
-  _next: NextFunction,
-) {
+export function errorHandler(err, _req, res, _next) {
   const status = err.status || 500;
   const payload = {
     message: status === 500 ? 'Internal Server Error' : err.message || 'Error',
@@ -22,3 +16,5 @@ export function errorHandler(
   }
   res.status(status).json(payload);
 }
+
+

@@ -1,21 +1,19 @@
 import express from 'express';
-import type { Request, Response, NextFunction } from 'express';
 import {
   listClients,
   getClientById,
   createClient,
   updateClient,
   deleteClient,
-} from '../repository/ClientRepository';
-import { Client } from '../models/Client';
+} from '../repository/ClientRepository.js';
+import { Client } from '../models/Client.js';
 
 const router = express.Router();
 
 /**
  * Transform client document to response format
  */
-function transformClientToResponse(client: any) {
-  // Merge step1 data if exists, otherwise use list view fields
+function transformClientToResponse(client) {
   const merged = {
     id: client._id.toString(),
     name: client.name || '',
@@ -43,16 +41,16 @@ function transformClientToResponse(client: any) {
           .replace('T', ' ')
       : '',
     // Include step data for forms
-    ...client.step1,
-    ...client.step2,
-    ...client.step3,
-    ...client.step4,
+    ...(client.step1 || {}),
+    ...(client.step2 || {}),
+    ...(client.step3 || {}),
+    ...(client.step4 || {}),
   };
 
   return merged;
 }
 
-function formatDate(value?: Date | string | null) {
+function formatDate(value) {
   if (!value) {
     return '';
   }
@@ -63,7 +61,7 @@ function formatDate(value?: Date | string | null) {
   return date.toISOString().slice(0, 19).replace('T', ' ');
 }
 
-function parseFinancialPeriod(period?: string) {
+function parseFinancialPeriod(period) {
   if (!period) {
     return { start: '', end: '' };
   }
@@ -71,7 +69,7 @@ function parseFinancialPeriod(period?: string) {
   return { start, end };
 }
 
-function transformClientToEnhancedResponse(client: any) {
+function transformClientToEnhancedResponse(client) {
   const step1 = client.step1 || {};
   const step2 = client.step2 || {};
   const step3 = client.step3 || {};
@@ -102,7 +100,7 @@ function transformClientToEnhancedResponse(client: any) {
       companyName: step1.companyName || client.company || '',
       registrationNumber: step1.companyRegistrationNumber || '',
       incorporationDate: '',
-      companyType: (step1.companyType as string) || 'SDN BHD',
+      companyType: step1.companyType || 'SDN BHD',
       businessRegistrationNumber: step1.companyRegistrationNumber || '',
       taxIdentificationNumber: step1.taxReferenceNo || '',
       ssmNumber: step1.companyRegistrationNumber || '',
@@ -161,7 +159,7 @@ function transformClientToEnhancedResponse(client: any) {
  * GET /api/clients
  * Returns enhanced client list with filtering and pagination from database
  */
-router.get('/', async (req: Request, res: Response, next: NextFunction) => {
+router.get('/', async (req, res, next) => {
   try {
     const {
       page = '1',
@@ -173,10 +171,9 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
       country = '',
       status = '',
       industry = '',
-    } = (req.query || {}) as Record<string, string>;
+    } = req.query || {};
 
-    // Build filters
-    const filters: any = {
+    const filters = {
       page: Number(page),
       pageSize: Number(pageSize),
     };
@@ -189,10 +186,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     if (status) filters.status = status;
     if (industry) filters.industry = industry;
 
-    // Query database
     const result = await listClients(filters);
-
-    // Transform response to match frontend expectations
     const items = result.items.map(transformClientToResponse);
 
     res.json({ items, total: result.total });
@@ -202,77 +196,74 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
 });
 
 /**
- * GET /api/clients
+ * GET /api/clients/enhanced
  * Returns client list for workflow modules
  */
-router.get(
-  '/enhanced',
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const {
-        page = '1',
-        pageSize = '10',
-        companyName = '',
-        email = '',
-        city = '',
-        state = '',
-        status = '',
-        msicCode = '',
-        businessNature = '',
-      } = (req.query || {}) as Record<string, string>;
+router.get('/enhanced', async (req, res, next) => {
+  try {
+    const {
+      page = '1',
+      pageSize = '10',
+      companyName = '',
+      email = '',
+      city = '',
+      state = '',
+      status = '',
+      msicCode = '',
+      businessNature = '',
+    } = req.query || {};
 
-      const pageNumber = Math.max(1, Number(page) || 1);
-      const pageSizeNumber = Math.max(1, Math.min(100, Number(pageSize) || 10));
+    const pageNumber = Math.max(1, Number(page) || 1);
+    const pageSizeNumber = Math.max(1, Math.min(100, Number(pageSize) || 10));
 
-      const query: Record<string, any> = {};
+    const query = {};
 
-      if (companyName) {
-        query.company = { $regex: companyName, $options: 'i' };
-      }
-      if (email) {
-        query.email = { $regex: email, $options: 'i' };
-      }
-      if (city) {
-        query.city = { $regex: city, $options: 'i' };
-      }
-      if (status) {
-        query.status = status;
-      }
-      if (state) {
-        query['step1.province'] = { $regex: state, $options: 'i' };
-      }
-      if (msicCode) {
-        query['step1.businessCode'] = { $regex: msicCode, $options: 'i' };
-      }
-      if (businessNature) {
-        query['step1.businessActivity'] = {
-          $regex: businessNature,
-          $options: 'i',
-        };
-      }
-
-      const [items, total] = await Promise.all([
-        Client.find(query)
-          .sort({ company: 1 })
-          .skip((pageNumber - 1) * pageSizeNumber)
-          .limit(pageSizeNumber)
-          .lean(),
-        Client.countDocuments(query),
-      ]);
-
-      const enhancedItems = items.map(transformClientToEnhancedResponse);
-      res.json({ items: enhancedItems, total });
-    } catch (error) {
-      next(error);
+    if (companyName) {
+      query.company = { $regex: companyName, $options: 'i' };
     }
-  },
-);
+    if (email) {
+      query.email = { $regex: email, $options: 'i' };
+    }
+    if (city) {
+      query.city = { $regex: city, $options: 'i' };
+    }
+    if (status) {
+      query.status = status;
+    }
+    if (state) {
+      query['step1.province'] = { $regex: state, $options: 'i' };
+    }
+    if (msicCode) {
+      query['step1.businessCode'] = { $regex: msicCode, $options: 'i' };
+    }
+    if (businessNature) {
+      query['step1.businessActivity'] = {
+        $regex: businessNature,
+        $options: 'i',
+      };
+    }
+
+    const [items, total] = await Promise.all([
+      Client.find(query)
+        .sort({ company: 1 })
+        .skip((pageNumber - 1) * pageSizeNumber)
+        .limit(pageSizeNumber)
+        .lean(),
+      Client.countDocuments(query),
+    ]);
+
+    const enhancedItems = items.map(transformClientToEnhancedResponse);
+    res.json({ items: enhancedItems, total });
+  } catch (error) {
+    next(error);
+  }
+});
 
 /**
  * GET /api/clients/:id
  * Get a single client by ID
  */
-router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
+router.get('/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
     if (!id) {
@@ -293,7 +284,7 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
  * POST /api/clients
  * Create a new client
  */
-router.post('/', async (req: Request, res: Response, next: NextFunction) => {
+router.post('/', async (req, res, next) => {
   try {
     const client = await createClient(req.body);
     res.status(201).json(transformClientToResponse(client));
@@ -306,7 +297,7 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
  * PUT /api/clients/:id
  * Update an existing client
  */
-router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
+router.put('/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
     if (!id) {
@@ -327,20 +318,19 @@ router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
  * DELETE /api/clients/:id
  * Delete a client
  */
-router.delete(
-  '/:id',
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const { id } = req.params;
-      if (!id) {
-        return res.status(400).json({ error: 'Client ID is required' });
-      }
-      await deleteClient(id);
-      res.status(204).send();
-    } catch (error) {
-      next(error);
+router.delete('/:id', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ error: 'Client ID is required' });
     }
-  },
-);
+    await deleteClient(id);
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+});
 
 export default router;
+
+

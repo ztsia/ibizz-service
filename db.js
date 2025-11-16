@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
-import { logger } from './logger';
-import { config } from './config';
+import { logger } from './logger.js';
+import { config } from './config.js';
 
 let isConnected = false;
 
@@ -16,14 +16,16 @@ export async function connectWithRetry(maxRetries = 10) {
         serverSelectionTimeoutMS: 5000,
         socketTimeoutMS: 45_000,
         dbName: 'iblizztax',
-      } as any);
+      });
       isConnected = true;
       logger.info('MongoDB connected.');
       break;
     } catch (error) {
       const delay = Math.min(maxDelay, baseDelay * 2 ** attempt);
       logger.warn(
-        `MongoDB connection failed (attempt ${attempt + 1}): ${(error as Error).message}. Retrying in ${delay}ms`,
+        `MongoDB connection failed (attempt ${attempt + 1}): ${
+          error?.message
+        }. Retrying in ${delay}ms`,
       );
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
@@ -46,3 +48,5 @@ export async function disconnect() {
     logger.error('MongoDB disconnect error', { error });
   }
 }
+
+

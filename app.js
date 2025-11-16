@@ -3,10 +3,10 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import mongoSanitize from 'express-mongo-sanitize';
 import cors from 'cors';
-import { errorHandler } from './middleware/error';
-import taxFilingRoutes from './routes/taxFiling';
-import workflowRoutes from './routes/workflow';
-import clientsRoutes from './routes/clients';
+import { errorHandler } from './middleware/error.js';
+import taxFilingRoutes from './routes/taxFiling.js';
+import workflowRoutes from './routes/workflow.js';
+import clientsRoutes from './routes/clients.js';
 import { register } from 'prom-client';
 
 export function createApp() {
@@ -34,3 +34,5 @@ export function createApp() {
   app.use(errorHandler);
   return app;
 }
+
+

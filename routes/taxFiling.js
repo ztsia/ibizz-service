@@ -1,20 +1,19 @@
 import express from 'express';
-import type { Request, Response, NextFunction } from 'express';
 import {
   createTaxFiling,
   deleteTaxFiling,
   getTaxFilingById,
   listTaxFilings,
   updateTaxFiling,
-} from '../repository/TaxFilingRepository';
+} from '../repository/TaxFilingRepository.js';
 import Joi from 'joi';
 
 const router = express.Router();
 
 // Simple RBAC: roles provided via header `x-user-roles` as comma list
-function requireRoles(roles: string[]) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    const header = (req.headers['x-user-roles'] as string) || '';
+function requireRoles(roles) {
+  return (req, res, next) => {
+    const header = req.headers['x-user-roles'] || '';
     const userRoles = new Set(
       header
         .split(',')
@@ -47,7 +46,7 @@ function requireRoles(roles: string[]) {
  */
 router.get('/', async (req, res, next) => {
   try {
-    const criteria: any = {};
+    const criteria = {};
     if (req.query.clientId) criteria.clientId = String(req.query.clientId);
     if (req.query.year) criteria.year = Number(req.query.year);
     const list = await listTaxFilings(criteria);
@@ -103,7 +102,15 @@ router.get('/:id', async (req, res, next) => {
  */
 router.post('/', requireRoles(['admin', 'editor']), async (req, res, next) => {
   try {
-    const doc = await createTaxFiling(req.body);
+    const body = req.body || {};
+    const payload = {
+      clientId: body.clientId,
+      year: body.taxYear ?? body.year ?? new Date().getFullYear(),
+      status: body.status ?? 'draft',
+      financials: body.financials ?? {},
+      notes: body.notes,
+    };
+    const doc = await createTaxFiling(payload);
     res.status(201).json({ id: doc._id, version: doc.version });
   } catch (error) {
     next(error);
@@ -191,3 +198,5 @@ router.delete('/:id', requireRoles(['admin']), async (req, res, next) => {
 });
 
 export default router;
+
+

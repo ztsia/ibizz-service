@@ -2,12 +2,12 @@ import express from 'express';
 import {
   getTaxFilingById,
   updateTaxFiling,
-} from '../repository/TaxFilingRepository';
+} from '../repository/TaxFilingRepository.js';
 
 const router = express.Router();
 
-function hasWriteAccess(req: express.Request) {
-  const rolesHeader = (req.headers['x-user-roles'] as string) || '';
+function hasWriteAccess(req) {
+  const rolesHeader = req.headers['x-user-roles'] || '';
   const roles = new Set(
     rolesHeader.split(',').map((r) => r.trim().toLowerCase()),
   );
@@ -26,13 +26,13 @@ router.put('/workflow-data/:id', async (req, res, next) => {
       return res.status(404).json({ error: 'Not Found' });
     }
     const payload = req.body?.data ?? req.body ?? {};
-    const current = existing.data as any;
+    const current = existing.data || {};
     const fin = {
-      ...current.financials,
+      ...(current.financials || {}),
       workflowData: payload,
       updatedAt: new Date().toISOString(),
     };
-    const patch = { financials: fin } as any;
+    const patch = { financials: fin };
     const saved = await updateTaxFiling(id, patch, existing.meta.version);
     return res.json({ success: true, data: { id, version: saved.version } });
   } catch (error) {
@@ -52,13 +52,13 @@ router.put('/extracted-data/:id', async (req, res, next) => {
       return res.status(404).json({ error: 'Not Found' });
     }
     const payload = req.body?.data ?? req.body ?? {};
-    const current = existing.data as any;
+    const current = existing.data || {};
     const fin = {
-      ...current.financials,
+      ...(current.financials || {}),
       extractedData: payload,
       updatedAt: new Date().toISOString(),
     };
-    const patch = { financials: fin } as any;
+    const patch = { financials: fin };
     const saved = await updateTaxFiling(id, patch, existing.meta.version);
     return res.json({ success: true, data: { id, version: saved.version } });
   } catch (error) {
@@ -67,3 +67,5 @@ router.put('/extracted-data/:id', async (req, res, next) => {
 });
 
 export default router;
+
+

@@ -1,9 +1,8 @@
 import mongoose from 'mongoose';
 import Joi from 'joi';
-import { Client } from '../models/Client';
-import type { ClientDoc } from '../models/Client';
-import { logger } from '../logger';
-import { dbOpHistogram } from '../metrics';
+import { Client } from '../models/Client.js';
+import { logger } from '../logger.js';
+import { dbOpHistogram } from '../metrics.js';
 
 // Validation schemas for each step
 const step1Schema = Joi.object({
@@ -111,43 +110,10 @@ export const clientSchema = Joi.object({
   transferPricingPolicy: Joi.string().allow('').optional(),
 }).unknown(true); // Allow unknown fields from UI
 
-export interface CreateClientData {
-  // List view fields
-  name?: string;
-  email?: string;
-  contactNumber?: string;
-  company?: string;
-  industry?: string;
-  website?: string;
-  address?: string;
-  city?: string;
-  country?: string;
-  description?: string;
-  status?: 'ACTIVE' | 'INACTIVE';
-  image?: string;
-  lastContactTime?: Date;
-
-  // UI form fields (flat structure from form)
-  [key: string]: any;
-}
-
-export interface ListClientsFilters {
-  name?: string;
-  company?: string;
-  email?: string;
-  city?: string;
-  country?: string;
-  status?: string;
-  industry?: string;
-  page?: number;
-  pageSize?: number;
-}
-
 /**
  * Transform UI form data to database structure
  */
-function transformFormData(data: any): any {
-  // Extract step 1 fields
+function transformFormData(data) {
   const step1Fields = [
     'companyName',
     'companyRegistrationNumber',
@@ -195,14 +161,14 @@ function transformFormData(data: any): any {
     'transferPricingPolicy',
   ];
 
-  const result: any = {
+  const result = {
     status: data.status || 'ACTIVE',
     image: data.image,
     lastContactTime: data.lastContactTime,
   };
 
   // Build step1 object if any step1 field exists
-  const step1Data: any = {};
+  const step1Data = {};
   let hasStep1Data = false;
   step1Fields.forEach((field) => {
     if (data[field] !== undefined) {
@@ -239,7 +205,7 @@ function transformFormData(data: any): any {
   result.description = data.description;
 
   // Build step2 object if any step2 field exists
-  const step2Data: any = {};
+  const step2Data = {};
   let hasStep2Data = false;
   step2Fields.forEach((field) => {
     if (data[field] !== undefined) {
@@ -250,7 +216,7 @@ function transformFormData(data: any): any {
   if (hasStep2Data) result.step2 = step2Data;
 
   // Build step3 object if any step3 field exists
-  const step3Data: any = {};
+  const step3Data = {};
   let hasStep3Data = false;
   step3Fields.forEach((field) => {
     if (data[field] !== undefined) {
@@ -261,7 +227,7 @@ function transformFormData(data: any): any {
   if (hasStep3Data) result.step3 = step3Data;
 
   // Build step4 object if any step4 field exists
-  const step4Data: any = {};
+  const step4Data = {};
   let hasStep4Data = false;
   step4Fields.forEach((field) => {
     if (data[field] !== undefined) {
@@ -277,7 +243,7 @@ function transformFormData(data: any): any {
 /**
  * Create a client document.
  */
-export async function createClient(data: CreateClientData): Promise<ClientDoc> {
+export async function createClient(data) {
   const { error } = clientSchema.validate(data);
   if (error) {
     throw Object.assign(new Error('Validation failed'), {
@@ -300,7 +266,7 @@ export async function createClient(data: CreateClientData): Promise<ClientDoc> {
         clientId: doc[0]._id,
         companyName: doc[0].company || 'Unknown',
       });
-      return doc[0] as ClientDoc;
+      return doc[0];
     });
     end();
     if (!result) {
@@ -315,23 +281,20 @@ export async function createClient(data: CreateClientData): Promise<ClientDoc> {
 /**
  * Read a client document by id.
  */
-export async function getClientById(id: string): Promise<ClientDoc | null> {
+export async function getClientById(id) {
   const end = dbOpHistogram.startTimer();
   const doc = await Client.findById(id).lean();
   end();
-  return doc as ClientDoc | null;
+  return doc || null;
 }
 
 /**
  * List clients with filtering and pagination.
  */
-export async function listClients(
-  filters: ListClientsFilters = {},
-): Promise<{ items: ClientDoc[]; total: number }> {
+export async function listClients(filters = {}) {
   const end = dbOpHistogram.startTimer();
 
-  // Build query
-  const query: any = {};
+  const query = {};
 
   if (filters.name) {
     query.name = { $regex: filters.name, $options: 'i' };
@@ -361,28 +324,23 @@ export async function listClients(
     query.industry = { $regex: filters.industry, $options: 'i' };
   }
 
-  // Pagination
   const page = Math.max(1, filters.page || 1);
   const pageSize = Math.max(1, Math.min(100, filters.pageSize || 10));
   const skip = (page - 1) * pageSize;
 
-  // Execute query
   const [items, total] = await Promise.all([
     Client.find(query).sort({ company: 1 }).skip(skip).limit(pageSize).lean(),
     Client.countDocuments(query),
   ]);
 
   end();
-  return { items: items as unknown as ClientDoc[], total };
+  return { items, total };
 }
 
 /**
  * Update a client document.
  */
-export async function updateClient(
-  id: string,
-  data: Partial<CreateClientData>,
-): Promise<ClientDoc | null> {
+export async function updateClient(id, data) {
   const session = await mongoose.startSession();
   try {
     const end = dbOpHistogram.startTimer();
@@ -394,12 +352,11 @@ export async function updateClient(
 
       const transformedData = transformFormData(data);
 
-      // Update fields
       Object.assign(existing, transformedData);
 
       const saved = await existing.save({ session });
       logger.info('Client updated', { id });
-      return saved as ClientDoc;
+      return saved;
     });
     end();
     return result || null;
@@ -411,7 +368,7 @@ export async function updateClient(
 /**
  * Delete a client document by id.
  */
-export async function deleteClient(id: string): Promise<boolean> {
+export async function deleteClient(id) {
   const session = await mongoose.startSession();
   try {
     const end = dbOpHistogram.startTimer();
@@ -429,3 +386,5 @@ export async function deleteClient(id: string): Promise<boolean> {
     await session.endSession();
   }
 }
+
+

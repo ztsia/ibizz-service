@@ -20,5 +20,7 @@ export const swaggerSpec = swaggerJSDoc({
     },
     security: [{ RolesHeader: [] }],
   },
-  apis: ['./routes/*.ts', './dist/routes/*.js'],
+  apis: ['./routes/*.js'],
 });
+
+

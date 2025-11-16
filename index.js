@@ -1,7 +1,7 @@
-import { createApp } from './app';
-import { config } from './config';
-import { connectWithRetry, disconnect } from './db';
-import { logger } from './logger';
+import { createApp } from './app.js';
+import { config } from './config.js';
+import { connectWithRetry, disconnect } from './db.js';
+import { logger } from './logger.js';
 
 async function bootstrap() {
   try {
@@ -22,9 +22,11 @@ async function bootstrap() {
     process.on('SIGINT', shutdown);
     process.on('SIGTERM', shutdown);
   } catch (error) {
-    logger.error('Failed to start server', { error: (error as Error).message });
+    logger.error('Failed to start server', { error: error?.message });
     process.exit(1);
   }
 }
 
 bootstrap();
+
+
