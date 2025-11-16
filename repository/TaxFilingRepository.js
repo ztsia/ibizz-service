@@ -5,8 +5,30 @@ import { Client } from '../models/Client.js';
 import { encryptObject, tryDecryptObject } from '../crypto.js';
 import { logger } from '../logger.js';
 import { dbOpHistogram } from '../metrics.js';
-import { getAdjustmentsByTaxFilingId, deleteAdjustmentsByTaxFilingId } from './TaxFilingAdjustmentsRepository.js';
-import { getDividendsByTaxFilingId, deleteDividendsByTaxFilingId } from './TaxFilingDividendsRepository.js';
+import {
+  getAdjustmentsByTaxFilingId,
+  deleteAdjustmentsByTaxFilingId,
+} from './TaxFilingAdjustmentsRepository.js';
+import {
+  getDividendsByTaxFilingId,
+  deleteDividendsByTaxFilingId,
+} from './TaxFilingDividendsRepository.js';
+import {
+  getFinancialItemsByTaxFilingId,
+  deleteFinancialItemsByTaxFilingId,
+} from './TaxFillingFinancialItemRepository.js';
+import {
+  getCapitalAllowanceByTaxFilingId,
+  deleteCapitalAllowanceByTaxFilingId,
+} from './CapitalAllowanceRepository.js';
+import {
+  getInterestIncomeByTaxFilingId,
+  deleteInterestIncomeByTaxFilingId,
+} from './InterestIncomeRepository.js';
+import {
+  getRentalIncomeByTaxFilingId,
+  deleteRentalIncomeByTaxFilingId,
+} from './RentalIncomeRepository.js';
 
 // Require clientId to be a valid Mongo ObjectId string
 export const taxFilingSchema = Joi.object({
@@ -102,9 +124,20 @@ export async function getTaxFilingById(id) {
   const payload = res.value;
 
   // Fetch related sub-collections in parallel for aggregation
-  const [adjustments, dividends] = await Promise.all([
+  const [
+    adjustments,
+    dividends,
+    financialItems,
+    capitalAllowance,
+    interestIncome,
+    rentalIncome,
+  ] = await Promise.all([
     getAdjustmentsByTaxFilingId(doc._id),
     getDividendsByTaxFilingId(doc._id),
+    getFinancialItemsByTaxFilingId(doc._id),
+    getCapitalAllowanceByTaxFilingId(doc._id),
+    getInterestIncomeByTaxFilingId(doc._id),
+    getRentalIncomeByTaxFilingId(doc._id),
   ]);
 
   if (!payload.financials) {
@@ -120,6 +153,22 @@ export async function getTaxFilingById(id) {
 
   if (dividends) {
     payload.financials.dividendIncomeItems = dividends.items || [];
+  }
+
+  if (financialItems) {
+    payload.financials.financialItems = financialItems.items || [];
+  }
+
+  if (capitalAllowance) {
+    payload.financials.capitalAllowanceItems = capitalAllowance.assets || [];
+  }
+
+  if (interestIncome) {
+    payload.financials.interestIncomeItems = interestIncome.items || [];
+  }
+
+  if (rentalIncome) {
+    payload.financials.rentalIncomeItems = rentalIncome.items || [];
   }
 
   let client = null;
@@ -258,6 +307,10 @@ export async function deleteTaxFiling(id) {
       await Promise.all([
         deleteAdjustmentsByTaxFilingId(id, session),
         deleteDividendsByTaxFilingId(id, session),
+        deleteFinancialItemsByTaxFilingId(id, session),
+        deleteCapitalAllowanceByTaxFilingId(id, session),
+        deleteInterestIncomeByTaxFilingId(id, session),
+        deleteRentalIncomeByTaxFilingId(id, session),
       ]);
       logger.info('TaxFiling deleted', { id });
       return true;

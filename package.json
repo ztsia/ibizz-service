@@ -17,7 +17,7 @@
     "start": "node index.js",
     "start:dev": "NODE_ENV=development node index.js",
     "start:prod": "NODE_ENV=production node index.js",
-    "seed:users": "node ./scripts/seed-users.js"
+    "seed:tax-filings": "node ./scripts/seed-tax-filings.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

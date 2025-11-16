@@ -15,6 +15,14 @@ const UserSchema = new Schema(
     },
     passwordHash: { type: String, required: true },
     lastLoginTime: { type: Date },
+    // Credit and account fields (from ERD)
+    creditBalance: { type: Number, default: 0 },
+    creditStatus: {
+      type: String,
+      enum: ['active', 'suspended', 'frozen'],
+      default: 'active',
+    },
+    lastCreditUpdate: { type: Date },
   },
   { timestamps: true, versionKey: false },
 );

@@ -7,6 +7,7 @@ import {
   deleteClient,
 } from '../repository/ClientRepository.js';
 import { Client } from '../models/Client.js';
+import { listClientHistory } from '../repository/ClientHistoryRepository.js';
 
 const router = express.Router();
 
@@ -254,6 +255,23 @@ router.get('/enhanced', async (req, res, next) => {
 
     const enhancedItems = items.map(transformClientToEnhancedResponse);
     res.json({ items: enhancedItems, total });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * GET /api/clients/:id/history
+ * Get a single client's history entries
+ */
+router.get('/:id/history', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ error: 'Client ID is required' });
+    }
+    const items = await listClientHistory(id, { limit: 100 });
+    res.json(items);
   } catch (error) {
     next(error);
   }

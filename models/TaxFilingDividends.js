@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 
 const DividendIncomeItemSchema = new mongoose.Schema(
   {
+    id: { type: String, required: true },
     nameOfCorporation: { type: String },
     warrantNo: { type: String },
     date: { type: String },
