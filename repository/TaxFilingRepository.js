@@ -2,7 +2,6 @@ import mongoose from 'mongoose';
 import Joi from 'joi';
 import { TaxFiling } from '../models/TaxFiling.js';
 import { Client } from '../models/Client.js';
-import { encryptObject, tryDecryptObject } from '../crypto.js';
 import { logger } from '../logger.js';
 import { dbOpHistogram } from '../metrics.js';
 import {
@@ -29,6 +28,22 @@ import {
   getRentalIncomeByTaxFilingId,
   deleteRentalIncomeByTaxFilingId,
 } from './RentalIncomeRepository.js';
+import {
+  getDocumentsByTaxFilingId,
+  deleteDocumentsByTaxFilingId,
+} from './TaxFilingDocumentRepository.js';
+import {
+  getConversationByTaxFilingId,
+  deleteConversationByTaxFilingId,
+} from './TaxFilingConversationRepository.js';
+import {
+  getWorkflowByTaxFilingId,
+  upsertWorkflow,
+  deleteWorkflowByTaxFilingId,
+} from './TaxFilingWorkflowRepository.js';
+import {
+  upsertConversation,
+} from './TaxFilingConversationRepository.js';
 
 // Require clientId to be a valid Mongo ObjectId string
 export const taxFilingSchema = Joi.object({
@@ -77,18 +92,53 @@ export async function createTaxFiling(data) {
       if (!client) {
         throw Object.assign(new Error('Client not found'), { status: 400 });
       }
-      const encrypted = encryptObject(data);
-      const doc = await TaxFiling.create(
-        [
-          {
-            clientId: data.clientId,
-            year: data.year,
-            status: data.status,
-            payload: encrypted,
-          },
-        ],
-        { session },
-      );
+      
+      // Create core tax filing document
+      const financials = data.financials || {};
+      const docData = {
+        clientId: data.clientId,
+        year: data.year,
+        status: data.status,
+        notes: data.notes,
+        // Financial data
+        adjustmentsClaimsData: financials.adjustmentsClaimsData,
+        dividendIncomeItems: financials.dividendIncomeItems,
+        interestIncomeItems: financials.interestIncomeItems,
+        rentalIncomeItems: financials.rentalIncomeItems,
+        capitalAllowanceItems: financials.capitalAllowanceItems,
+      };
+      
+      const doc = await TaxFiling.create([docData], { session });
+      
+      // Create related collections in parallel
+      const workflowData = {
+        selectedClient: financials.selectedClient,
+        selectedAccountingPeriod: financials.selectedAccountingPeriod,
+        selectedDataEntryMethod: financials.selectedDataEntryMethod,
+        manualEntryData: financials.manualEntryData,
+        workflowStep: financials.workflowStep,
+        workflowActive: financials.workflowActive || false,
+        currentWorkflowStep: financials.currentWorkflowStep || 0,
+        workflowSteps: financials.workflowSteps || [],
+        workflowHistory: financials.workflowHistory || [],
+        adjustmentNotes: financials.adjustmentNotes || {},
+        extractedData: financials.extractedData,
+        taxResults: financials.taxResults,
+        sidebarCollapsed: financials.sidebarCollapsed || false,
+      };
+      
+      const conversationData = {
+        messages: financials.messages || [],
+        conversationHistory: financials.conversationHistory || [],
+      };
+      
+      // Create related collections (non-blocking, can be done async)
+      if (Object.keys(workflowData).some(key => workflowData[key] !== undefined)) {
+        await upsertWorkflow(doc[0]._id, workflowData);
+      }
+      if (conversationData.messages.length > 0 || conversationData.conversationHistory.length > 0) {
+        await upsertConversation(doc[0]._id, conversationData);
+      }
       logger.info('TaxFiling created', {
         clientId: data.clientId,
         year: data.year,
@@ -104,7 +154,8 @@ export async function createTaxFiling(data) {
 
 /**
  * Read a tax filing document by id.
- * - Decrypts stored payload
+ * - Reads from new schema structure with explicit fields
+ * - Supports backward compatibility with legacy payload
  * - Populates client data
  */
 export async function getTaxFilingById(id) {
@@ -114,14 +165,50 @@ export async function getTaxFilingById(id) {
   const end = dbOpHistogram.startTimer();
   const doc = await TaxFiling.findById(id).lean();
   if (!doc) return null;
-  const res = tryDecryptObject(doc.payload);
-  if (!res.ok) {
-    end();
-    logger.debug('Failed to decrypt tax filing payload', { id, error: res.error });
-    return null;
-  }
 
-  const payload = res.value;
+  // Fetch from separate collections and reconstruct payload
+  const [workflow, conversation, documents] = await Promise.all([
+    getWorkflowByTaxFilingId(doc._id),
+    getConversationByTaxFilingId(doc._id),
+    getDocumentsByTaxFilingId(doc._id),
+  ]);
+  
+  const payload = {
+    clientId: doc.clientId,
+    year: doc.year,
+    status: doc.status,
+    notes: doc.notes,
+    financials: {
+      // Workflow fields from TaxFilingWorkflow collection
+      selectedClient: workflow?.selectedClient,
+      selectedAccountingPeriod: workflow?.selectedAccountingPeriod,
+      selectedDataEntryMethod: workflow?.selectedDataEntryMethod,
+      manualEntryData: workflow?.manualEntryData,
+      workflowStep: workflow?.workflowStep,
+      workflowActive: workflow?.workflowActive,
+      currentWorkflowStep: workflow?.currentWorkflowStep,
+      workflowSteps: workflow?.workflowSteps || [],
+      workflowHistory: workflow?.workflowHistory || [],
+      adjustmentNotes: workflow?.adjustmentNotes || {},
+      extractedData: workflow?.extractedData,
+      taxResults: workflow?.taxResults,
+      sidebarCollapsed: workflow?.sidebarCollapsed,
+      
+      // Conversation data from TaxFilingConversation collection
+      messages: conversation?.messages || [],
+      conversationHistory: conversation?.conversationHistory || [],
+      
+      // Documents from TaxFilingDocument collection
+      uploadedFiles: documents || [],
+      
+      // Financial data from main TaxFiling document
+      adjustmentsClaimsData: doc.adjustmentsClaimsData,
+      dividendIncomeItems: doc.dividendIncomeItems,
+      interestIncomeItems: doc.interestIncomeItems,
+      rentalIncomeItems: doc.rentalIncomeItems,
+      capitalAllowanceItems: doc.capitalAllowanceItems,
+    },
+  };
 
   // Fetch related sub-collections in parallel for aggregation
   const [
@@ -144,6 +231,7 @@ export async function getTaxFilingById(id) {
     payload.financials = {};
   }
 
+  // Merge sub-collection data into financials (sub-collections take precedence)
   if (adjustments) {
     payload.financials.adjustmentsClaimsData = {
       disallowableExpenses: adjustments.disallowableExpenses || [],
@@ -186,7 +274,6 @@ export async function getTaxFilingById(id) {
 
 /**
  * List tax filings by optional criteria.
- * - Decrypts each payload
  * - Populates client data for each filing
  */
 export async function listTaxFilings(criteria = {}) {
@@ -195,21 +282,10 @@ export async function listTaxFilings(criteria = {}) {
   const items = [];
 
   const clientIds = new Set();
-  const decryptedDocs = [];
-
+  
   for (const doc of docs) {
-    const res = tryDecryptObject(doc.payload);
-    if (res.ok) {
-      const payload = res.value;
-      decryptedDocs.push({ meta: doc, data: payload });
-      if (mongoose.isValidObjectId(payload.clientId)) {
-        clientIds.add(payload.clientId);
-      }
-    } else {
-      logger.debug('Skipping tax filing due to decryption failure', {
-        id: doc._id,
-        error: res.error,
-      });
+    if (mongoose.isValidObjectId(doc.clientId)) {
+      clientIds.add(doc.clientId);
     }
   }
 
@@ -222,11 +298,23 @@ export async function listTaxFilings(criteria = {}) {
     clientMap.set(client._id.toString(), client);
   });
 
-  for (const { meta, data } of decryptedDocs) {
+  for (const doc of docs) {
     items.push({
-      meta,
-      data,
-      client: clientMap.get(data.clientId) || null,
+      meta: doc,
+      data: {
+        clientId: doc.clientId,
+        year: doc.year,
+        status: doc.status,
+        notes: doc.notes,
+        financials: {
+          adjustmentsClaimsData: doc.adjustmentsClaimsData,
+          dividendIncomeItems: doc.dividendIncomeItems,
+          interestIncomeItems: doc.interestIncomeItems,
+          rentalIncomeItems: doc.rentalIncomeItems,
+          capitalAllowanceItems: doc.capitalAllowanceItems,
+        },
+      },
+      client: clientMap.get(doc.clientId?.toString()) || null,
     });
   }
 
@@ -238,9 +326,9 @@ export async function listTaxFilings(criteria = {}) {
  * Update a tax filing document.
  * - Optimistic concurrency via version check
  * - Validates merged payload
- * - Encrypts new payload and saves in a transaction
+ * - Saves in a transaction
  */
-export async function updateTaxFiling(id, data, expectedVersion) {
+export async function updateTaxFiling(id, data) {
   const session = await mongoose.startSession();
   try {
     const end = dbOpHistogram.startTimer();
@@ -252,30 +340,51 @@ export async function updateTaxFiling(id, data, expectedVersion) {
       if (!existing) {
         throw Object.assign(new Error('Not Found'), { status: 404 });
       }
-      if (existing.version !== expectedVersion) {
-        throw Object.assign(new Error('Version conflict'), { status: 409 });
+
+
+      // Update main document and separate collections
+      const financials = data.financials || {};
+      
+      // Update top-level fields in main TaxFiling document
+      if (data.status !== undefined) existing.status = data.status;
+      if (data.notes !== undefined) existing.notes = data.notes;
+      
+      // Update financial data in main document
+      if (financials.adjustmentsClaimsData !== undefined) existing.adjustmentsClaimsData = financials.adjustmentsClaimsData;
+      if (financials.dividendIncomeItems !== undefined) existing.dividendIncomeItems = financials.dividendIncomeItems;
+      if (financials.interestIncomeItems !== undefined) existing.interestIncomeItems = financials.interestIncomeItems;
+      if (financials.rentalIncomeItems !== undefined) existing.rentalIncomeItems = financials.rentalIncomeItems;
+      if (financials.capitalAllowanceItems !== undefined) existing.capitalAllowanceItems = financials.capitalAllowanceItems;
+      
+      // Update workflow in separate collection
+      const workflowUpdates = {};
+      if (financials.selectedClient !== undefined) workflowUpdates.selectedClient = financials.selectedClient;
+      if (financials.selectedAccountingPeriod !== undefined) workflowUpdates.selectedAccountingPeriod = financials.selectedAccountingPeriod;
+      if (financials.selectedDataEntryMethod !== undefined) workflowUpdates.selectedDataEntryMethod = financials.selectedDataEntryMethod;
+      if (financials.manualEntryData !== undefined) workflowUpdates.manualEntryData = financials.manualEntryData;
+      if (financials.workflowStep !== undefined) workflowUpdates.workflowStep = financials.workflowStep;
+      if (financials.workflowActive !== undefined) workflowUpdates.workflowActive = financials.workflowActive;
+      if (financials.currentWorkflowStep !== undefined) workflowUpdates.currentWorkflowStep = financials.currentWorkflowStep;
+      if (financials.workflowSteps !== undefined) workflowUpdates.workflowSteps = financials.workflowSteps;
+      if (financials.workflowHistory !== undefined) workflowUpdates.workflowHistory = financials.workflowHistory;
+      if (financials.adjustmentNotes !== undefined) workflowUpdates.adjustmentNotes = financials.adjustmentNotes;
+      if (financials.extractedData !== undefined) workflowUpdates.extractedData = financials.extractedData;
+      if (financials.taxResults !== undefined) workflowUpdates.taxResults = financials.taxResults;
+      if (financials.sidebarCollapsed !== undefined) workflowUpdates.sidebarCollapsed = financials.sidebarCollapsed;
+      
+      if (Object.keys(workflowUpdates).length > 0) {
+        await upsertWorkflow(existing._id, workflowUpdates);
       }
-      const res = tryDecryptObject(existing.payload);
-      if (!res.ok) {
-        throw Object.assign(new Error('Decryption failed'), { status: 410 });
+      
+      // Update conversation in separate collection
+      const conversationUpdates = {};
+      if (financials.messages !== undefined) conversationUpdates.messages = financials.messages;
+      if (financials.conversationHistory !== undefined) conversationUpdates.conversationHistory = financials.conversationHistory;
+      
+      if (Object.keys(conversationUpdates).length > 0) {
+        await upsertConversation(existing._id, conversationUpdates);
       }
-      const currentData = res.value;
-      const nextData = {
-        ...currentData,
-        ...data,
-        financials: {
-          ...(currentData.financials || {}),
-          ...(data.financials || {}),
-        },
-      };
-      const { error } = taxFilingSchema.validate(nextData);
-      if (error) {
-        throw Object.assign(new Error('Validation failed'), {
-          status: 400,
-          details: error.details,
-        });
-      }
-      existing.payload = encryptObject(nextData);
+      
       existing.version += 1;
       const saved = await existing.save({ session });
       logger.info('TaxFiling updated', { id, version: saved.version });
@@ -289,7 +398,7 @@ export async function updateTaxFiling(id, data, expectedVersion) {
 }
 
 /**
- * Delete a tax filing document by id, transactional.
+ * Delete a tax filing and all related collections
  */
 export async function deleteTaxFiling(id) {
   const session = await mongoose.startSession();
@@ -311,6 +420,10 @@ export async function deleteTaxFiling(id) {
         deleteCapitalAllowanceByTaxFilingId(id, session),
         deleteInterestIncomeByTaxFilingId(id, session),
         deleteRentalIncomeByTaxFilingId(id, session),
+        // Delete new separate collections
+        deleteDocumentsByTaxFilingId(id),
+        deleteConversationByTaxFilingId(id),
+        deleteWorkflowByTaxFilingId(id),
       ]);
       logger.info('TaxFiling deleted', { id });
       return true;

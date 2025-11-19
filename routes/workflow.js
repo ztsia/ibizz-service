@@ -14,7 +14,9 @@ function hasWriteAccess(req) {
   return roles.has('admin') || roles.has('editor');
 }
 
-// Update workflow data for a tax filing
+// Update individual workflow fields in financials
+// Merges fields directly into financials (e.g., selectedAccountingPeriod, selectedClient)
+// No workflowData structure - fields are stored at the financials level
 router.put('/workflow-data/:id', async (req, res, next) => {
   try {
     if (!hasWriteAccess(req)) {
@@ -27,9 +29,10 @@ router.put('/workflow-data/:id', async (req, res, next) => {
     }
     const payload = req.body?.data ?? req.body ?? {};
     const current = existing.data || {};
+    // Merge individual fields directly into financials
     const fin = {
       ...(current.financials || {}),
-      workflowData: payload,
+      ...payload, // Merge fields directly (e.g., selectedAccountingPeriod, selectedClient, etc.)
       updatedAt: new Date().toISOString(),
     };
     const patch = { financials: fin };

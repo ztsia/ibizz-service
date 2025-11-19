@@ -119,7 +119,6 @@ router.post('/', requireRoles(['admin', 'editor']), async (req, res, next) => {
 
 const updateSchema = Joi.object({
   data: Joi.object().unknown(true).required(),
-  expectedVersion: Joi.number().integer().required(),
 });
 
 /**
@@ -157,8 +156,7 @@ router.put(
           .json({ message: 'Validation failed', details: error.details });
       const saved = await updateTaxFiling(
         req.params.id,
-        req.body.data,
-        req.body.expectedVersion,
+        req.body.data
       );
       res.json({ id: saved._id, version: saved.version });
     } catch (error) {
