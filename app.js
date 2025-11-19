@@ -13,6 +13,7 @@ import capitalAllowanceRoutes from './routes/capitalAllowance.js';
 import interestIncomeRoutes from './routes/interestIncome.js';
 import rentalIncomeRoutes from './routes/rentalIncome.js';
 import dividendIncomeRoutes from './routes/dividendIncome.js';
+import interestRestrictionRoutes from './routes/interestRestriction.js';
 import { attachCurrentUser } from './middleware/authUser.js';
 import { register } from 'prom-client';
 
@@ -40,6 +41,7 @@ export function createApp() {
   app.use('/api/interest-income', interestIncomeRoutes);
   app.use('/api/rental-income', rentalIncomeRoutes);
   app.use('/api/dividend-income', dividendIncomeRoutes);
+  app.use('/api/interest-restriction', interestRestrictionRoutes);
 
   app.get('/metrics', async (_req, res) => {
     res.set('Content-Type', register.contentType);
