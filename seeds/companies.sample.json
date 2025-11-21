@@ -1,0 +1,33 @@
+[
+  {
+    "_id": {"$oid": "66f000000000000000000012"},
+    "clientId": {"$oid": "66f000000000000000000011"},
+    "companyName": "EduTech Innovations Sdn Bhd",
+    "registrationNumber": "201901001234",
+    "incorporationDate": {"$date": "2019-01-01T00:00:00.000Z"},
+    "companyType": "private_limited",
+    "businessNature": "Education",
+    "registeredAddress": {
+      "street": "Unit 5-3, Menara Education",
+      "city": "Johor Bahru",
+      "state": "Johor",
+      "postcode": "80000",
+      "country": "Malaysia"
+    },
+    "businessAddress": {
+      "street": "Unit 5-3, Menara Education",
+      "city": "Johor Bahru",
+      "state": "Johor",
+      "postcode": "80000",
+      "country": "Malaysia"
+    },
+    "authorizedCapital": 1000000,
+    "paidUpCapital": 500000,
+    "numberOfShares": 1000000,
+    "parValuePerShare": 1,
+    "financialYearEnd": "31/12",
+    "taxNumber": "test1321",
+    "gstNumber": "",
+    "isActive": true
+  }
+]

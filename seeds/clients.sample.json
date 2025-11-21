@@ -1,0 +1,18 @@
+[
+  {
+    "_id": {"$oid": "66f000000000000000000011"},
+    "name": "David Rodriguez",
+    "contactEmail": "david.rodriguez@edutech.com.my",
+    "contactPhone": "+60371234567",
+    "contactPerson": "David Rodriguez",
+    "website": "https://www.edutech.com.my",
+    "isActive": false,
+    "address": {
+      "street": "Unit 5-3, Menara Education",
+      "city": "Johor Bahru",
+      "state": "Johor",
+      "postcode": "80000",
+      "country": "Malaysia"
+    }
+  }
+]
