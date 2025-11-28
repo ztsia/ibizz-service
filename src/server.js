@@ -367,6 +367,14 @@ try {
   console.error('❌ Error loading client history routes:', error.message);
 }
 
+try {
+  const lookupRoutes = require('./routes/lookupRoutes');
+  app.use('/api/lookup', lookupRoutes);
+  console.log('✅ Lookup routes loaded');
+} catch (error) {
+  console.error('❌ Error loading lookup routes:', error.message);
+}
+
 console.log('✅ All routes configured');
 
 // Error handling middleware

@@ -13,7 +13,8 @@
     "generate-migrations": "node scripts/generate-migrations.js",
     "migrate:up": "node migrations/run-migrations.js up",
     "migrate:down": "node migrations/run-migrations.js down",
-    "migrate:status": "node migrations/run-migrations.js status"
+    "migrate:status": "node migrations/run-migrations.js status",
+    "seed:lookups": "node scripts/seed-lookups.js --file ../docs/lookup_module_backend/lookup_data.json"
   },
   "keywords": [
     "nodejs",
