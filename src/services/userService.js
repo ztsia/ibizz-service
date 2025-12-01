@@ -49,15 +49,34 @@ class UserService {
    * Login user
    */
   static async loginUser(email, password) {
-    // Check for user
+    // Check for user (prefer mongoose doc for update/token; fetch raw if legacy)
     const user = await User.findOne({ email }).select('+password');
     if (!user) {
       throw new Error('INVALID_CREDENTIALS');
     }
 
-    // Check if password matches
-    const isMatch = await user.matchPassword(password);
-    if (!isMatch) {
+    // Attempt bcrypt compare if new field exists; otherwise fallback to legacy hash
+    let authenticated = false;
+    if (typeof user.password === 'string' && user.password.length > 0) {
+      authenticated = await user.matchPassword(password);
+    } else {
+      // Legacy path: read raw document's passwordHash and compare using static-salt SHA-256
+      const raw = await User.collection.findOne(
+        { _id: user._id },
+        { projection: { passwordHash: 1 } },
+      );
+      const legacyHash = raw?.passwordHash;
+      if (typeof legacyHash === 'string' && legacyHash.length > 0) {
+        const crypto = require('crypto');
+        const salt = 'ibizztax-static-salt';
+        const computed = crypto
+          .createHash('sha256')
+          .update(String(password) + salt)
+          .digest('hex');
+        authenticated = computed === legacyHash;
+      }
+    }
+    if (!authenticated) {
       throw new Error('INVALID_CREDENTIALS');
     }
 
@@ -66,9 +85,7 @@ class UserService {
       throw new Error('ACCOUNT_DISABLED');
     }
 
-    // Update last login
-    user.lastLogin = new Date();
-    await user.save();
+    await User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } });
 
     // Generate token
     const token = user.getSignedJwtToken();
@@ -146,9 +163,29 @@ class UserService {
       throw new Error('USER_NOT_FOUND');
     }
 
-    // Check current password
-    const isMatch = await user.matchPassword(currentPassword);
-    if (!isMatch) {
+    // Check current password (support legacy and new)
+    let ok = false;
+    if (typeof user.password === 'string' && user.password.length > 0) {
+      ok = await user.matchPassword(currentPassword);
+    }
+    if (!ok) {
+      // Fallback to legacy SHA-256 passwordHash
+      const raw = await User.collection.findOne(
+        { _id: user._id },
+        { projection: { passwordHash: 1 } },
+      );
+      const legacyHash = raw?.passwordHash;
+      if (typeof legacyHash === 'string' && legacyHash.length > 0) {
+        const crypto = require('crypto');
+        const salt = 'ibizztax-static-salt';
+        const computed = crypto
+          .createHash('sha256')
+          .update(String(currentPassword) + salt)
+          .digest('hex');
+        ok = computed === legacyHash;
+      }
+    }
+    if (!ok) {
       throw new Error('INVALID_CURRENT_PASSWORD');
     }
 
