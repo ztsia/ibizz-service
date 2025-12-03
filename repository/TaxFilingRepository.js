@@ -243,9 +243,7 @@ export async function getTaxFilingById(id) {
     payload.financials.dividendIncomeItems = dividends.items || [];
   }
 
-  if (financialItems) {
-    payload.financials.financialItems = financialItems.items || [];
-  }
+  payload.financials.financialItems = (financialItems?.items ?? []);
 
   if (capitalAllowance) {
     payload.financials.capitalAllowanceItems = capitalAllowance.assets || [];
