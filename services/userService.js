@@ -109,7 +109,8 @@ class UserService {
    * Get user by ID
    */
   static async getUserById(userId) {
-    const user = await User.findById(userId);
+    // Use lean() for read-only operations unless we need Mongoose document methods
+    const user = await User.findById(userId).lean();
     
     if (!user) {
       throw new Error('USER_NOT_FOUND');
@@ -218,11 +219,15 @@ class UserService {
       ];
     }
 
-    const total = await User.countDocuments(query);
-    const users = await User.find(query)
-      .sort({ createdAt: -1 })
-      .skip(startIndex)
-      .limit(limit);
+    // Use Promise.all for parallel execution and lean() for better performance
+    const [total, users] = await Promise.all([
+      User.countDocuments(query),
+      User.find(query)
+        .sort({ createdAt: -1 })
+        .skip(startIndex)
+        .limit(limit)
+        .lean() // Use lean() for read-only operations
+    ]);
 
     const paginationResult = {
       page,
@@ -303,7 +308,8 @@ class UserService {
    * Get user credit history
    */
   static async getCreditHistory(userId, limit = 20, skip = 0) {
-    const user = await User.findById(userId);
+    // Check if user exists (use lean for read-only check)
+    const user = await User.findById(userId).select('_id').lean();
     
     if (!user) {
       throw new Error('USER_NOT_FOUND');
@@ -317,16 +323,22 @@ class UserService {
    * Get user credit balance
    */
   static async getCreditBalance(userId) {
-    const user = await User.findById(userId);
+    // Select only needed fields for better performance
+    const user = await User.findById(userId)
+      .select('creditBalance creditStatus lastCreditUpdate')
+      .lean();
     
     if (!user) {
       throw new Error('USER_NOT_FOUND');
     }
 
+    // Calculate available credit (user.getAvailableCredit() logic)
+    const availableCredit = user.creditStatus === 'active' ? user.creditBalance : 0;
+
     return {
       creditBalance: user.creditBalance,
       creditStatus: user.creditStatus,
-      availableCredit: user.getAvailableCredit(),
+      availableCredit: availableCredit,
       lastCreditUpdate: user.lastCreditUpdate
     };
   }

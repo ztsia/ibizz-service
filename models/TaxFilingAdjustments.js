@@ -19,6 +19,13 @@ const TaxFilingAdjustmentsSchema = new mongoose.Schema({
     unique: true,
     index: true,
   },
+  // Adjustment notes (stored as Map or array)
+  adjustmentNotes: { type: Map, of: mongoose.Schema.Types.Mixed, default: {} },
+  // Adjustments and claims data
+  adjustmentsClaimsData: { type: mongoose.Schema.Types.Mixed },
+  // Group relief items
+  groupReliefItems: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  // Legacy fields for backward compatibility
   disallowableExpenses: { type: [DeductionItemSchema], default: [] },
   claimOnDeduction: { type: [DeductionItemSchema], default: [] },
   updatedAt: { type: Date, default: Date.now },

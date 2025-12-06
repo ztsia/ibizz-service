@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const FinancialItemSchema = new mongoose.Schema({
   itemId: { type: String },
+  id: { type: String }, // Alternative ID field
   description: { type: String },
   amount: { type: Number },
   sheetSource: { type: String },
@@ -12,6 +13,8 @@ const FinancialItemSchema = new mongoose.Schema({
     required: true,
   },
   editable: { type: Boolean },
+  category: { type: String },
+  accountCode: { type: String },
 }, { _id: false });
 
 const TaxFillingFinancialItemSchema = new mongoose.Schema({
@@ -22,6 +25,17 @@ const TaxFillingFinancialItemSchema = new mongoose.Schema({
     unique: true,
     index: true,
   },
+  // P&L Items
+  pLItems: { type: [FinancialItemSchema], default: [] },
+  // Balance Sheet Items
+  bSItems: { type: [FinancialItemSchema], default: [] },
+  // P&L Statement Items (alternative format)
+  pAndLStatementItems: { type: [FinancialItemSchema], default: [] },
+  // Balance Sheet Items (alternative format)
+  balanceSheetItems: { type: [FinancialItemSchema], default: [] },
+  // Sheet mapping data
+  sheetMapping: { type: mongoose.Schema.Types.Mixed },
+  // Legacy items field for backward compatibility
   items: { type: [FinancialItemSchema], default: [] },
   updatedAt: { type: Date, default: Date.now },
 }, { timestamps: true });

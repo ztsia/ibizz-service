@@ -22,6 +22,9 @@ const TaxFilingDocumentRepository = require('./TaxFilingDocumentRepository');
 const TaxFilingAdjustmentsRepository = require('./TaxFilingAdjustmentsRepository');
 const TaxFilingDividendsRepository = require('./TaxFilingDividendsRepository');
 const TaxFillingFinancialItemRepository = require('./TaxFillingFinancialItemRepository');
+const TaxFilingTaxResultsRepository = require('./TaxFilingTaxResultsRepository');
+const TaxFilingManualEntryRepository = require('./TaxFilingManualEntryRepository');
+const TaxFilingReviewStatusesRepository = require('./TaxFilingReviewStatusesRepository');
 
 // AI Integration - commented out (files not found)
 // const AiWorkflowStateRepository = require('./AiWorkflowStateRepository');
@@ -88,6 +91,9 @@ module.exports = {
   TaxFilingAdjustmentsRepository,
   TaxFilingDividendsRepository,
   TaxFillingFinancialItemRepository,
+  TaxFilingTaxResultsRepository,
+  TaxFilingManualEntryRepository,
+  TaxFilingReviewStatusesRepository,
   
   // AI Integration - commented out (files not found)
   // AiWorkflowStateRepository,

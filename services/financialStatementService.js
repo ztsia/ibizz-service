@@ -84,7 +84,16 @@ class FinancialStatementService {
       const result = await FinancialStatementRepository.findWithPagination(queryFilters, pagination);
       return result;
     } catch (error) {
-      console.error('Error in getFinancialStatements:', error);
+      // Initialize logger
+      const logger = (() => {
+        try {
+          const loggerModule = require('../logger.js');
+          return loggerModule.logger || loggerModule.default?.logger || console;
+        } catch (e) {
+          return console;
+        }
+      })();
+      logger.error('Error in getFinancialStatements:', error);
       throw error;
     }
   }

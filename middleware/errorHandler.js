@@ -1,11 +1,21 @@
 const ApiResponse = require('../utils/apiResponse');
 const { ERROR_CODES } = require('../utils/errorCodes');
 
+// Initialize logger
+let logger;
+try {
+  const loggerModule = require('../logger.js');
+  logger = loggerModule.logger || loggerModule.default?.logger || console;
+} catch (e) {
+  logger = console;
+}
+
 const errorHandler = (err, req, res, next) => {
   // Log error with request ID for better tracking
-  console.error(`[${req.requestId || 'NO-REQUEST-ID'}] Error:`, {
+  const requestId = req.requestId || req.id || 'NO-REQUEST-ID';
+  logger.error(`[${requestId}] Error:`, {
     message: err.message,
-    stack: err.stack,
+    stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
     url: req.url,
     method: req.method,
     ip: req.ip,

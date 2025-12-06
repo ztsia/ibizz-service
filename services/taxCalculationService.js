@@ -75,7 +75,16 @@ class TaxCalculationService {
       const result = await TaxCalculationRepository.findWithPagination(queryFilters, pagination);
       return result;
     } catch (error) {
-      console.error('Error in getCalculations:', error);
+      // Initialize logger
+      const logger = (() => {
+        try {
+          const loggerModule = require('../logger.js');
+          return loggerModule.logger || loggerModule.default?.logger || console;
+        } catch (e) {
+          return console;
+        }
+      })();
+      logger.error('Error in getCalculations:', error);
       throw error;
     }
   }

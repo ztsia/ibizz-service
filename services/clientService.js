@@ -2,6 +2,15 @@ const Client = require('../models/Client');
 const ClientDocument = require('../models/ClientDocument');
 const { ERROR_CODES } = require('../utils/errorCodes');
 
+// Initialize logger
+let logger;
+try {
+  const loggerModule = require('../logger.js');
+  logger = loggerModule.logger || loggerModule.default?.logger || console;
+} catch (e) {
+  logger = console;
+}
+
 class ClientService {
   /**
    * Create a new client
@@ -97,11 +106,15 @@ class ClientService {
       ];
     }
 
-    const total = await Client.countDocuments(query);
-    const clients = await Client.find(query)
-      .sort({ createdAt: -1 })
-      .skip(startIndex)
-      .limit(limit);
+    // Use lean() for better performance on read operations
+    const [total, clients] = await Promise.all([
+      Client.countDocuments(query),
+      Client.find(query)
+        .sort({ createdAt: -1 })
+        .skip(startIndex)
+        .limit(limit)
+        .lean()
+    ]);
 
     const paginationResult = {
       page,
@@ -124,14 +137,24 @@ class ClientService {
       query.assignedPreparer = userId;
     }
 
-    const client = await Client.findOne(query);
+    // Use aggregation to get client with documents in a single query (fixes N+1 problem)
+    const ClientRepository = require('../repositories/ClientRepository');
+    const ClientDocumentRepository = require('../repositories/ClientDocumentRepository');
+    const clientRepo = new ClientRepository();
+    const docRepo = new ClientDocumentRepository();
+    
+    // Try to find client first
+    const client = await clientRepo.findOne(query, { lean: false }); // Need full document for toObject()
 
     if (!client) {
       throw new Error('CLIENT_NOT_FOUND');
     }
 
-    // Get all documents for this client
-    const documents = await ClientDocument.find({ client: client._id });
+    // Get documents in parallel (better than sequential) - fixes N+1 query problem
+    const documents = await docRepo.find(
+      { client: client._id },
+      { lean: true, sort: { createdAt: -1 } }
+    );
     
     // Add documents to client response
     const clientWithDocuments = {

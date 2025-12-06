@@ -47,12 +47,16 @@ class BaseRepository {
   /**
    * Find a document by ID
    * @param {string|ObjectId} id - The document ID
-   * @param {Object} options - Query options (select, populate, etc.)
+   * @param {Object} options - Query options (select, populate, lean, etc.)
+   * @param {boolean} options.lean - Use lean() for better performance (default: true for read operations)
    * @returns {Promise<Object|null>} The found document or null
    * @throws {Error} If query fails
    */
   async findById(id, options = {}) {
     try {
+      // Default to lean() for read operations unless explicitly disabled
+      const useLean = options.lean !== false;
+      
       let query = this.model.findById(id);
       
       if (options.select) {
@@ -63,7 +67,7 @@ class BaseRepository {
         query = query.populate(options.populate);
       }
       
-      if (options.lean) {
+      if (useLean) {
         query = query.lean();
       }
       
@@ -76,12 +80,16 @@ class BaseRepository {
   /**
    * Find one document by query
    * @param {Object} query - The query object
-   * @param {Object} options - Query options (select, populate, etc.)
+   * @param {Object} options - Query options (select, populate, lean, etc.)
+   * @param {boolean} options.lean - Use lean() for better performance (default: true for read operations)
    * @returns {Promise<Object|null>} The found document or null
    * @throws {Error} If query fails
    */
   async findOne(query = {}, options = {}) {
     try {
+      // Default to lean() for read operations unless explicitly disabled
+      const useLean = options.lean !== false;
+      
       let mongoQuery = this.model.findOne(query);
       
       if (options.select) {
@@ -96,7 +104,7 @@ class BaseRepository {
         mongoQuery = mongoQuery.sort(options.sort);
       }
       
-      if (options.lean) {
+      if (useLean) {
         mongoQuery = mongoQuery.lean();
       }
       
@@ -109,12 +117,16 @@ class BaseRepository {
   /**
    * Find multiple documents
    * @param {Object} query - The query object
-   * @param {Object} options - Query options (select, populate, sort, limit, skip, etc.)
+   * @param {Object} options - Query options (select, populate, sort, limit, skip, lean, etc.)
+   * @param {boolean} options.lean - Use lean() for better performance (default: true for read operations)
    * @returns {Promise<Array<Object>>} Array of found documents
    * @throws {Error} If query fails
    */
   async find(query = {}, options = {}) {
     try {
+      // Default to lean() for read operations unless explicitly disabled
+      const useLean = options.lean !== false;
+      
       let mongoQuery = this.model.find(query);
       
       if (options.select) {
@@ -137,7 +149,7 @@ class BaseRepository {
         mongoQuery = mongoQuery.skip(options.skip);
       }
       
-      if (options.lean) {
+      if (useLean) {
         mongoQuery = mongoQuery.lean();
       }
       

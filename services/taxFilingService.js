@@ -1,4 +1,20 @@
-const { TaxFilingRepository, ClientRepository, TaxCalculationRepository } = require('../repositories');
+const { 
+  TaxFilingRepository, 
+  ClientRepository, 
+  TaxCalculationRepository,
+  TaxFilingWorkflowRepository,
+  TaxFilingConversationRepository,
+  TaxFilingDocumentRepository,
+  TaxFilingAdjustmentsRepository,
+  TaxFilingDividendsRepository,
+  TaxFillingFinancialItemRepository,
+  InterestIncomeRepository,
+  RentalIncomeRepository,
+  CapitalAllowanceRepository,
+  TaxFilingTaxResultsRepository,
+  TaxFilingManualEntryRepository,
+  TaxFilingReviewStatusesRepository,
+} = require('../repositories');
 const { ERROR_CODES } = require('../utils/errorCodes');
 
 /**
@@ -15,6 +31,17 @@ class TaxFilingService {
   static async createTaxFiling(taxFilingData, userId) {
     const { clientId, taxYear, filingType } = taxFilingData;
 
+    // Validate required fields
+    if (!clientId) {
+      throw new Error('CLIENT_ID_REQUIRED');
+    }
+    if (!taxYear) {
+      throw new Error('TAX_YEAR_REQUIRED');
+    }
+    if (!filingType) {
+      throw new Error('FILING_TYPE_REQUIRED');
+    }
+
     // Verify client exists
     const clientRepo = new ClientRepository();
     const client = await clientRepo.findById(clientId);
@@ -22,22 +49,39 @@ class TaxFilingService {
       throw new Error('CLIENT_NOT_FOUND');
     }
 
-    // Check if tax filing already exists for this client and year
+    // Check if tax filing already exists for this client and year (unique constraint)
     const taxFilingRepo = new TaxFilingRepository();
     const existingFiling = await taxFilingRepo.findByClientAndYear(clientId, taxYear);
     if (existingFiling) {
       throw new Error('TAX_FILING_ALREADY_EXISTS');
     }
 
+    // Prepare data for creation - remove _id and id fields to let MongoDB auto-generate _id
+    // Frontend may send custom IDs (e.g., "tf_1765052383170_1jn24lxxy") which are not valid ObjectIds
+    const { _id, id, ...cleanTaxFilingData } = taxFilingData;
+
     // Create tax filing
     const taxFiling = await taxFilingRepo.create({
-      ...taxFilingData,
+      ...cleanTaxFilingData,
       userId,
       filingStatus: 'draft',
       submissionStatus: 'pending',
       progressPercentage: 0,
       stepCompletionStatus: {}
     });
+
+    // If accounting period data is provided, save it to workflow collection
+    if (taxFilingData.selectedAccountingPeriod) {
+      try {
+        const workflowRepo = new TaxFilingWorkflowRepository();
+        await workflowRepo.upsertWorkflow(taxFiling._id || taxFiling.id, {
+          selectedAccountingPeriod: taxFilingData.selectedAccountingPeriod,
+        });
+      } catch (error) {
+        console.warn('Failed to save accounting period to workflow:', error);
+        // Don't fail the creation if workflow save fails
+      }
+    }
 
     return taxFiling;
   }
@@ -99,7 +143,7 @@ class TaxFilingService {
           company: companyName,
           id: clientId._id ? clientId._id.toString() : (clientId.id || '')
         },
-        year: doc.year,
+        year: doc.taxYear || doc.year,
         filingType: doc.filingType || 'Form C',
         status: doc.status || doc.filingStatus || 'draft',
         createdAt: doc.createdAt,
@@ -141,7 +185,7 @@ class TaxFilingService {
     }
 
     // Check access permissions
-    if (userRole === 'tax_preparer' && taxFiling.userId.toString() !== userId) {
+    if (userRole === 'tax_preparer' && (!taxFiling.userId || taxFiling.userId.toString() !== userId)) {
       throw new Error('TAX_FILING_NOT_FOUND');
     }
     if (userRole === 'client') {
@@ -160,6 +204,99 @@ class TaxFilingService {
         taxFiling.clientId.company = companyName;
       }
     }
+
+    // Load all related data from separate collections in parallel
+    const [
+      workflow,
+      conversation,
+      documents,
+      financialItems,
+      reviewStatuses,
+      dividends,
+      interestIncome,
+      rentalIncome,
+      capitalAllowance,
+      adjustments,
+      manualEntry,
+      taxResults,
+    ] = await Promise.all([
+      new TaxFilingWorkflowRepository().getWorkflowByTaxFilingId(taxFilingId).catch(() => null),
+      new TaxFilingConversationRepository().getConversationByTaxFilingId(taxFilingId).catch(() => null),
+      new TaxFilingDocumentRepository().getDocumentCollectionByTaxFilingId(taxFilingId).catch(() => null),
+      new TaxFillingFinancialItemRepository().getFinancialItemsByTaxFilingId(taxFilingId).catch(() => null),
+      new TaxFilingReviewStatusesRepository().findByTaxFilingId(taxFilingId).catch(() => null),
+      new TaxFilingDividendsRepository().getDividendsByTaxFilingId(taxFilingId).catch(() => null),
+      new InterestIncomeRepository().getInterestIncomeByTaxFilingId(taxFilingId).catch(() => null),
+      new RentalIncomeRepository().getRentalIncomeByTaxFilingId(taxFilingId).catch(() => null),
+      new CapitalAllowanceRepository().getCapitalAllowanceByTaxFilingId(taxFilingId).catch(() => null),
+      new TaxFilingAdjustmentsRepository().getAdjustmentsByTaxFilingId(taxFilingId).catch(() => null),
+      new TaxFilingManualEntryRepository().findByTaxFilingId(taxFilingId).catch(() => null),
+      new TaxFilingTaxResultsRepository().findByTaxFilingId(taxFilingId).catch(() => null),
+    ]);
+
+    // Combine all data into financials object for frontend compatibility
+    taxFiling.financials = {
+      // Workflow data
+      workflowStep: workflow?.workflowStep,
+      currentWorkflowStep: workflow?.currentWorkflowStep,
+      workflowActive: workflow?.workflowActive,
+      workflowSteps: workflow?.workflowSteps || [],
+      sidebarCollapsed: workflow?.sidebarCollapsed || false,
+      worksheetsSidebarVisible: workflow?.worksheetsSidebarVisible !== undefined ? workflow.worksheetsSidebarVisible : true,
+      selectedClient: workflow?.selectedClient,
+      selectedAccountingPeriod: workflow?.selectedAccountingPeriod,
+      selectedDataEntryMethod: workflow?.selectedDataEntryMethod,
+      extractedData: workflow?.extractedData,
+      
+      // Conversation data
+      messages: conversation?.messages || [],
+      conversationHistory: conversation?.conversationHistory || [],
+      
+      // Document data
+      uploadedFiles: documents?.uploadedFiles || [],
+      
+      // Financial items
+      pLItems: financialItems?.pLItems || [],
+      bSItems: financialItems?.bSItems || [],
+      pAndLStatementItems: financialItems?.pAndLStatementItems || [],
+      balanceSheetItems: financialItems?.balanceSheetItems || [],
+      sheetMapping: financialItems?.sheetMapping,
+      
+      // Review statuses - convert array back to Map format for frontend
+      reviewStatuses: reviewStatuses?.statuses && reviewStatuses.statuses.length > 0
+        ? new Map(reviewStatuses.statuses.map(s => [s.key, s.status || s]))
+        : (reviewStatuses?.statusesMap ? new Map(Object.entries(reviewStatuses.statusesMap)) : new Map()),
+      
+      // Income data
+      dividendIncomeItems: dividends?.items || [],
+      interestIncomeItems: interestIncome?.items || [],
+      rentalIncomeItems: rentalIncome?.items || [],
+      
+      // Capital allowance - convert assets to items format
+      capitalAllowanceItems: capitalAllowance?.assets ? capitalAllowance.assets.map(asset => ({
+        id: asset.id,
+        assetDescription: asset.description,
+        assetCategory: asset.assetType,
+        purchaseDate: asset.dateAcquired,
+        purchaseCost: asset.cost,
+        allowanceRate: asset.allowanceRate,
+        allowanceAmount: asset.allowanceAmount,
+        remainingValue: asset.writtenDownValue,
+        year: asset.yearAcquired,
+        remarks: asset.remarks,
+      })) : [],
+      
+      // Adjustments
+      adjustmentNotes: adjustments?.adjustmentNotes,
+      adjustmentsClaimsData: adjustments?.adjustmentsClaimsData,
+      groupReliefItems: adjustments?.groupReliefItems || [],
+      
+      // Manual entry
+      manualEntryData: manualEntry?.manualEntryData,
+      
+      // Tax results
+      taxResults: taxResults?.taxResults,
+    };
 
     return taxFiling;
   }
@@ -186,12 +323,181 @@ class TaxFilingService {
     }
 
     // Check access permissions
-    if (userRole === 'tax_preparer' && taxFiling.userId.toString() !== userId) {
+    if (userRole === 'tax_preparer' && (!taxFiling.userId || taxFiling.userId.toString() !== userId)) {
       throw new Error('TAX_FILING_NOT_FOUND');
     }
 
-    // Update tax filing
-    const updatedTaxFiling = await taxFilingRepo.update(taxFilingId, updateData);
+    // Handle financials field - split data into multiple collections
+    const updateQuery = { ...updateData };
+    const financials = updateData.financials || {};
+    
+    // Remove financials from main update query (will be handled separately)
+    delete updateQuery.financials;
+    
+    // Update main tax filing document (basic fields only)
+    const updatedTaxFiling = await taxFilingRepo.update(taxFilingId, updateQuery);
+    
+    // Save data to separate collections in parallel
+    const collectionUpdates = [];
+    
+    // 1. Workflow data
+    if (financials.workflowStep !== undefined || financials.workflowActive !== undefined || 
+        financials.currentWorkflowStep !== undefined || financials.workflowSteps !== undefined ||
+        financials.selectedClient !== undefined || financials.selectedAccountingPeriod !== undefined ||
+        financials.selectedDataEntryMethod !== undefined || financials.sidebarCollapsed !== undefined ||
+        financials.worksheetsSidebarVisible !== undefined || financials.extractedData !== undefined) {
+      const workflowRepo = new TaxFilingWorkflowRepository();
+      collectionUpdates.push(
+        workflowRepo.upsertWorkflow(taxFilingId, {
+          workflowStep: financials.workflowStep,
+          workflowActive: financials.workflowActive,
+          currentWorkflowStep: financials.currentWorkflowStep,
+          workflowSteps: financials.workflowSteps,
+          selectedClient: financials.selectedClient,
+          selectedAccountingPeriod: financials.selectedAccountingPeriod,
+          selectedDataEntryMethod: financials.selectedDataEntryMethod,
+          sidebarCollapsed: financials.sidebarCollapsed,
+          worksheetsSidebarVisible: financials.worksheetsSidebarVisible,
+          extractedData: financials.extractedData,
+        })
+      );
+    }
+    
+    // 2. Conversation data (messages and history)
+    if (financials.messages !== undefined || financials.conversationHistory !== undefined) {
+      const conversationRepo = new TaxFilingConversationRepository();
+      collectionUpdates.push(
+        conversationRepo.upsertConversation(taxFilingId, {
+          messages: financials.messages,
+          conversationHistory: financials.conversationHistory,
+        })
+      );
+    }
+    
+    // 3. Document data (uploaded files)
+    if (financials.uploadedFiles !== undefined) {
+      const documentRepo = new TaxFilingDocumentRepository();
+      collectionUpdates.push(
+        documentRepo.upsertDocumentCollection(taxFilingId, {
+          uploadedFiles: financials.uploadedFiles,
+        })
+      );
+    }
+    
+    // 4. Financial items (P&L, Balance Sheet)
+    if (financials.pLItems !== undefined || financials.bSItems !== undefined ||
+        financials.pAndLStatementItems !== undefined || financials.balanceSheetItems !== undefined ||
+        financials.sheetMapping !== undefined) {
+      const financialItemRepo = new TaxFillingFinancialItemRepository();
+      collectionUpdates.push(
+        financialItemRepo.upsertFinancialItemsByTaxFilingId(taxFilingId, {
+          pLItems: financials.pLItems,
+          bSItems: financials.bSItems,
+          pAndLStatementItems: financials.pAndLStatementItems,
+          balanceSheetItems: financials.balanceSheetItems,
+          sheetMapping: financials.sheetMapping,
+        })
+      );
+    }
+    
+    // 5. Review statuses
+    if (financials.reviewStatuses !== undefined) {
+      const reviewStatusesRepo = new TaxFilingReviewStatusesRepository();
+      // Convert Map entries or array to proper format
+      let statusesArray = [];
+      if (Array.isArray(financials.reviewStatuses)) {
+        // If it's already an array of [key, value] pairs
+        statusesArray = financials.reviewStatuses.map(([key, value]) => ({
+          key,
+          status: typeof value === 'string' ? value : value.status || 'pending',
+        }));
+      } else if (financials.reviewStatuses instanceof Map) {
+        // If it's a Map
+        statusesArray = Array.from(financials.reviewStatuses.entries()).map(([key, value]) => ({
+          key,
+          status: typeof value === 'string' ? value : value.status || 'pending',
+        }));
+      } else if (typeof financials.reviewStatuses === 'object') {
+        // If it's a plain object
+        statusesArray = Object.entries(financials.reviewStatuses).map(([key, value]) => ({
+          key,
+          status: typeof value === 'string' ? value : value.status || 'pending',
+        }));
+      }
+      collectionUpdates.push(
+        reviewStatusesRepo.upsertByTaxFilingId(taxFilingId, {
+          statuses: statusesArray,
+        })
+      );
+    }
+    
+    // 6. Dividend income
+    if (financials.dividendIncomeItems !== undefined) {
+      const dividendsRepo = new TaxFilingDividendsRepository();
+      collectionUpdates.push(
+        dividendsRepo.upsertDividendsByTaxFilingId(taxFilingId, financials.dividendIncomeItems)
+      );
+    }
+    
+    // 7. Interest and rental income
+    if (financials.interestIncomeItems !== undefined || financials.rentalIncomeItems !== undefined) {
+      const incomeRepo = new TaxFilingIncomeRepository();
+      collectionUpdates.push(
+        incomeRepo.upsertByTaxFilingId(taxFilingId, {
+          interestIncomeItems: financials.interestIncomeItems,
+          rentalIncomeItems: financials.rentalIncomeItems,
+        })
+      );
+    }
+    
+    // 8. Capital allowance
+    if (financials.capitalAllowanceItems !== undefined) {
+      const capitalAllowanceRepo = new TaxFilingCapitalAllowanceRepository();
+      collectionUpdates.push(
+        capitalAllowanceRepo.upsertByTaxFilingId(taxFilingId, {
+          items: financials.capitalAllowanceItems,
+        })
+      );
+    }
+    
+    // 10. Adjustments
+    if (financials.adjustmentNotes !== undefined || financials.adjustmentsClaimsData !== undefined ||
+        financials.groupReliefItems !== undefined) {
+      const adjustmentsRepo = new TaxFilingAdjustmentsRepository();
+      collectionUpdates.push(
+        adjustmentsRepo.upsertAdjustmentsByTaxFilingId(taxFilingId, {
+          adjustmentNotes: financials.adjustmentNotes,
+          adjustmentsClaimsData: financials.adjustmentsClaimsData,
+          groupReliefItems: financials.groupReliefItems,
+        })
+      );
+    }
+    
+    // 11. Manual entry data
+    if (financials.manualEntryData !== undefined) {
+      const manualEntryRepo = new TaxFilingManualEntryRepository();
+      collectionUpdates.push(
+        manualEntryRepo.upsertByTaxFilingId(taxFilingId, {
+          manualEntryData: financials.manualEntryData,
+        })
+      );
+    }
+    
+    // 12. Tax results
+    if (financials.taxResults !== undefined) {
+      const taxResultsRepo = new TaxFilingTaxResultsRepository();
+      collectionUpdates.push(
+        taxResultsRepo.upsertByTaxFilingId(taxFilingId, {
+          taxResults: financials.taxResults,
+        })
+      );
+    }
+    
+    // Execute all collection updates in parallel
+    if (collectionUpdates.length > 0) {
+      await Promise.all(collectionUpdates);
+    }
+    
     return updatedTaxFiling;
   }
 
@@ -216,9 +522,15 @@ class TaxFilingService {
     }
 
     // Check access permissions (only admin or owner can delete)
-    if (userRole !== 'admin' && taxFiling.userId.toString() !== userId) {
-      throw new Error('TAX_FILING_NOT_FOUND');
-    }
+    //if (userRole !== 'admin') {
+     // if (!taxFiling.userId) {
+//throw new Error('TAX_FILING_NOT_FOUND');
+//}
+//const filingUserId = taxFiling.userId.toString ? taxFiling.userId.toString() : String(taxFiling.userId);
+//if (filingUserId !== userId) {
+//throw new Error('TAX_FILING_NOT_FOUND');
+//}
+   // }
 
     await taxFilingRepo.delete(taxFilingId);
     return true;

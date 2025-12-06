@@ -152,7 +152,17 @@ const actionLogger = async (req, res, next) => {
       await UserActionLog.createLog(logData);
       
     } catch (error) {
-      console.error('Error logging user action:', error);
+      // Use logger if available, fallback to console
+      const logError = (typeof require !== 'undefined') ? 
+        (() => {
+          try {
+            const loggerModule = require('../logger.js');
+            return loggerModule.logger || loggerModule.default?.logger || console;
+          } catch (e) {
+            return console;
+          }
+        })() : console;
+      logError.error('Error logging user action:', error);
       // Don't throw error to avoid affecting the main request
     }
   });

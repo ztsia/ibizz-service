@@ -11,26 +11,133 @@ require('dotenv').config();
 
 const errorHandler = require('../middleware/errorHandler');
 const notFound = require('../middleware/notFound');
+const sanitizeInput = require('../middleware/sanitize');
 const ApiResponse = require('../utils/apiResponse');
 
-console.log('🚀 Starting iBizzTax server...');
+// Initialize logger - handle both ES6 and CommonJS
+let logger;
+try {
+  const loggerModule = require('../logger.js');
+  logger = loggerModule.logger || loggerModule.default?.logger || console;
+} catch (e) {
+  logger = console;
+}
+
+// Configuration from environment variables
+const config = {
+  port: Number(process.env.SERVER_PORT || process.env.PORT || 3005),
+  mongodbUri: process.env.MONGODB_URI || '',
+  mongodbOptions: {
+    maxPoolSize: Number(process.env.MONGODB_MAX_POOL_SIZE || 10),
+    minPoolSize: Number(process.env.MONGODB_MIN_POOL_SIZE || 2),
+    serverSelectionTimeoutMS: Number(process.env.MONGODB_SERVER_SELECTION_TIMEOUT || 5000),
+    socketTimeoutMS: Number(process.env.MONGODB_SOCKET_TIMEOUT || 45000),
+    connectTimeoutMS: Number(process.env.MONGODB_CONNECT_TIMEOUT || 10000),
+  },
+  corsOrigin: process.env.CORS_ORIGIN || '*',
+  trustProxy: process.env.TRUST_PROXY === 'true',
+  rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS || 15 * 60 * 1000),
+  rateLimitMax: Number(process.env.RATE_LIMIT_MAX || 100),
+};
+
+// Validate required environment variables
+if (!config.mongodbUri && process.env.NODE_ENV === 'production') {
+  logger.error('❌ MONGODB_URI is required in production');
+  process.exit(1);
+}
+
+if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
+  logger.error('❌ JWT_SECRET is required in production');
+  process.exit(1);
+}
+
+logger.info('🚀 Starting iBizzTax server...');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = config.port;
 
-console.log('✅ Express app created, PORT:', PORT);
+logger.info(`✅ Express app created, PORT: ${PORT}`);
 
+// Trust proxy if configured
+if (config.trustProxy) {
+  app.set('trust proxy', 1);
+}
 
+// Security middleware - Helmet with custom configuration
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrc: ["'self'"],
+      imgSrc: ["'self'", "data:", "https:"],
+    },
+  },
+  crossOriginEmbedderPolicy: false, // Adjust based on your needs
+}));
 
-// Middleware
-app.use(helmet());
-app.use(cors());
+// CORS configuration
+const corsOptions = {
+  origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(','),
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'x-user-roles'],
+};
+
+app.use(cors(corsOptions));
+
+// Compression middleware
 app.use(compression());
-app.use(morgan('combined'));
-app.use(express.json({ limit: '10mb' }));
+
+// Logging middleware - use winston logger in production, morgan in development
+if (process.env.NODE_ENV === 'production') {
+  app.use(morgan('combined', {
+    stream: {
+      write: (message) => logger.info(message.trim())
+    }
+  }));
+} else {
+  app.use(morgan('dev'));
+}
+
+// Body parsing middleware with size limits
+app.use(express.json({ 
+  limit: '10mb',
+  verify: (req, res, buf) => {
+    try {
+      JSON.parse(buf);
+    } catch (e) {
+      res.status(400).json({ success: false, error: 'Invalid JSON payload' });
+      throw new Error('Invalid JSON');
+    }
+  }
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-console.log('✅ Middleware configured');
+// Input sanitization middleware (after body parsing)
+app.use(sanitizeInput);
+
+
+// Stricter rate limiter for authentication endpoints
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // 5 requests per window
+  message: {
+    success: false,
+    error: {
+      code: 1801,
+      message: 'Too many authentication attempts, please try again later.',
+    }
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.use('/api/users/login', authLimiter);
+app.use('/api/users/register', authLimiter);
+
+
+logger.info('✅ Middleware configured');
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -58,7 +165,10 @@ function loadRoutes() {
     'clientDocumentRoutes': '/api/documents',
     'formCRoutes': '/api/form-c',
     'eInvoiceRoutes': '/api/e-invoices',
-    'taxFilingRoutes': '/api/tax-filings'
+    'taxFilingRoutes': '/api/tax-filings',
+    'clientRoutes': '/api/clients',
+    'aiAnalysisRoutes': '/api/ai/analysis',
+    'aiDocumentRoutes': '/api/ai/documents'
   };
 
   // Convert camelCase to kebab-case
@@ -94,16 +204,16 @@ function loadRoutes() {
       const routeModule = require(path.join(routesPath, file));
       
       app.use(routePath, routeModule);
-      console.log(`✅ Routes loaded: ${routePath} (from ${file})`);
+      logger.info(`✅ Routes loaded: ${routePath} (from ${file})`);
       loadedCount++;
     } catch (error) {
-      console.error(`❌ Error loading routes from ${file}:`, error.message);
+      logger.error(`❌ Error loading routes from ${file}:`, error.message);
       errorCount++;
     }
   });
 
-  console.log(`\n📊 Route loading summary: ${loadedCount} loaded, ${errorCount} errors`);
-  console.log('✅ All routes configured');
+  logger.info(`\n📊 Route loading summary: ${loadedCount} loaded, ${errorCount} errors`);
+  logger.info('✅ All routes configured');
 }
 
 // Load all routes dynamically
@@ -113,54 +223,119 @@ loadRoutes();
 app.use(notFound);
 app.use(errorHandler);
 
-console.log('✅ Error handling configured');
+logger.info('✅ Error handling configured');
 
-// MongoDB connection
-console.log('🔗 Setting up MongoDB connection...');
-console.log('MongoDB URI:', process.env.MONGODB_URI ? 'Set' : 'Not set');
+// MongoDB connection with proper error handling
+logger.info('🔗 Setting up MongoDB connection...');
 
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/iblizztax', {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-})
-.then(() => {
-  console.log('✅ Connected to MongoDB successfully');
-  
-  app.listen(PORT, () => {
-    console.log(`🚀 Server is running on port ${PORT}`);
-    console.log(`🌐 Health check: http://localhost:${PORT}/health`);
-    console.log('🎯 Ready for 100% API success rate testing!');
-  });
-})
-.catch((error) => {
-  console.error('❌ MongoDB connection error:', error);
-  
-  // Start server without MongoDB for testing
-  console.log('⚠️ Starting server without MongoDB...');
-  app.listen(PORT, () => {
-    console.log(`🚀 Server running on port ${PORT} (no DB)`);
-    console.log(`🌐 Health check: http://localhost:${PORT}/health`);
-    console.log('🎯 Ready for API testing!');
-  });
+if (!config.mongodbUri) {
+  logger.error('❌ MONGODB_URI is not configured');
+  if (process.env.NODE_ENV === 'production') {
+    process.exit(1);
+  }
+  logger.warn('⚠️ Starting server without MongoDB (development mode only)');
+  startServer();
+} else {
+  const mongooseOptions = {
+    ...config.mongodbOptions,
+    useNewUrlParser: true,
+    useUnifiedTopology: true,
+  };
+
+  mongoose.connect(config.mongodbUri, mongooseOptions)
+    .then(() => {
+      logger.info('✅ Connected to MongoDB successfully');
+      startServer();
+    })
+    .catch((error) => {
+      logger.error('❌ MongoDB connection error:', error);
+      
+      if (process.env.NODE_ENV === 'production') {
+        logger.error('❌ Cannot start server without database connection in production');
+        process.exit(1);
+      }
+      
+      // Only allow starting without DB in development
+      logger.warn('⚠️ Starting server without MongoDB (development mode only)');
+      startServer();
+    });
+}
+
+// MongoDB connection event handlers
+mongoose.connection.on('error', (err) => {
+  logger.error('MongoDB connection error:', err);
 });
+
+mongoose.connection.on('disconnected', () => {
+  logger.warn('MongoDB disconnected');
+});
+
+mongoose.connection.on('reconnected', () => {
+  logger.info('MongoDB reconnected');
+});
+
+let server;
+
+function startServer() {
+  server = app.listen(PORT, () => {
+    logger.info(`🚀 Server is running on port ${PORT}`);
+    logger.info(`🌐 Health check: http://localhost:${PORT}/health`);
+    logger.info(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
+    logger.info('🎯 Server ready!');
+  });
+}
 
 // Graceful shutdown
-process.on('SIGTERM', () => {
-  console.log('SIGTERM received, shutting down gracefully');
+const gracefulShutdown = (signal) => {
+  logger.info(`${signal} received, shutting down gracefully`);
   
-  mongoose.connection.close(() => {
-    console.log('MongoDB connection closed');
-    process.exit(0);
-  });
+  if (server) {
+    server.close(() => {
+      logger.info('HTTP server closed');
+      
+      if (mongoose.connection.readyState === 1) {
+        mongoose.connection.close(false, () => {
+          logger.info('MongoDB connection closed');
+          process.exit(0);
+        });
+      } else {
+        process.exit(0);
+      }
+    });
+  } else {
+    // Server not started yet, just close DB connection
+    if (mongoose.connection.readyState === 1) {
+      mongoose.connection.close(false, () => {
+        logger.info('MongoDB connection closed');
+        process.exit(0);
+      });
+    } else {
+      process.exit(0);
+    }
+  }
+  
+  // Force shutdown after 10 seconds
+  setTimeout(() => {
+    logger.error('Forced shutdown after timeout');
+    process.exit(1);
+  }, 10000);
+};
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+// Handle unhandled promise rejections
+process.on('unhandledRejection', (err) => {
+  logger.error('Unhandled Promise Rejection:', err);
+  if (process.env.NODE_ENV === 'production') {
+    gracefulShutdown('unhandledRejection');
+  }
 });
 
-process.on('SIGINT', () => {
-  console.log('SIGINT received, shutting down gracefully');
-  
-  mongoose.connection.close(() => {
-    console.log('MongoDB connection closed');
-    process.exit(0);
-  });
+// Handle uncaught exceptions
+process.on('uncaughtException', (err) => {
+  logger.error('Uncaught Exception:', err);
+  gracefulShutdown('uncaughtException');
 });
 
 module.exports = app;

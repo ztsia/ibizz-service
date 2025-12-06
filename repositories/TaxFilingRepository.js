@@ -209,7 +209,8 @@ class TaxFilingRepository extends BaseRepository {
               _id: '$clientId_populated._id',
               company: '$clientId_populated.company'
             },
-            year: 1,
+            taxYear: 1,
+            year:1 ,
             filingType: 1,
             status: { $ifNull: ['$status', '$filingStatus', 'draft'] },
             filingStatus: 1,

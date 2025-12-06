@@ -27,16 +27,16 @@ class TaxFillingFinancialItemRepository extends BaseRepository {
   /**
    * Create or update financial items for a tax filing
    * @param {string} taxFilingId - Tax filing ID
-   * @param {Array} items - Financial items array
+   * @param {Object} financialData - Financial items data (pLItems, bSItems, etc.)
    * @returns {Promise<Object>} Created or updated financial items
    */
-  async upsertFinancialItemsByTaxFilingId(taxFilingId, items) {
+  async upsertFinancialItemsByTaxFilingId(taxFilingId, financialData) {
     try {
       return await this.updateOne(
         { taxFilingId },
         {
           taxFilingId,
-          items,
+          ...financialData,
           updatedAt: new Date(),
         },
         {

@@ -21,11 +21,12 @@ const taxFilingSchema = new mongoose.Schema({
   },
   taxYear: {
     type: Number,
-    required: true
+    required: true,
+    index: true
   },
   filingType: {
     type: String,
-    enum: ['corporate', 'individual', 'partnership'],
+    enum: ['Form C', 'individual', 'partnership', 'corporate'],
     required: true
   },
   filingStatus: {
@@ -77,6 +78,13 @@ const taxFilingSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.Mixed,
     default: {}
   },
+  // Legacy financials field - kept for backward compatibility
+  // Note: Data is now stored in separate collections (TaxFilingWorkflow, TaxFilingConversation, etc.)
+  // This field may still be used for quick access to summary data
+  financials: {
+    type: mongoose.Schema.Types.Mixed,
+    default: {}
+  },
   previewGenerated: {
     type: Boolean,
     default: false
@@ -115,7 +123,8 @@ const taxFilingSchema = new mongoose.Schema({
 });
 
 // Indexes for better query performance
-taxFilingSchema.index({ clientId: 1, taxYear: -1 });
+// Unique index to prevent duplicate tax filings for the same client and year
+taxFilingSchema.index({ clientId: 1, taxYear: 1 }, { unique: true });
 taxFilingSchema.index({ userId: 1 });
 taxFilingSchema.index({ filingStatus: 1 });
 taxFilingSchema.index({ submissionStatus: 1 });

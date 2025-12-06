@@ -32,6 +32,44 @@ class TaxFilingDocumentRepository extends BaseRepository {
   }
 
   /**
+   * Get or create document collection for a tax filing (returns single document with uploadedFiles array)
+   * @param {string} taxFilingId - Tax filing ID
+   * @returns {Promise<Object|null>} Document collection or null
+   */
+  async getDocumentCollectionByTaxFilingId(taxFilingId) {
+    try {
+      return await this.findOne({ taxFilingId }, { lean: true });
+    } catch (error) {
+      throw new Error(`Failed to get document collection by tax filing ID: ${error.message}`);
+    }
+  }
+
+  /**
+   * Upsert document collection for a tax filing (stores uploadedFiles array)
+   * @param {string} taxFilingId - Tax filing ID
+   * @param {Object} documentData - Document data with uploadedFiles array
+   * @returns {Promise<Object>} Saved document collection
+   */
+  async upsertDocumentCollection(taxFilingId, documentData) {
+    try {
+      return await this.updateOne(
+        { taxFilingId },
+        {
+          ...documentData,
+          taxFilingId,
+          updatedAt: new Date(),
+        },
+        {
+          upsert: true,
+          new: true,
+        }
+      );
+    } catch (error) {
+      throw new Error(`Failed to upsert document collection: ${error.message}`);
+    }
+  }
+
+  /**
    * Create a document for a tax filing
    * @param {string} taxFilingId - Tax filing ID
    * @param {Object} documentData - Document data

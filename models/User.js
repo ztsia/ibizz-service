@@ -221,7 +221,20 @@ userSchema.methods.activateCredit = async function(reason = 'Credit activated') 
 
 // Virtual for credit balance display
 userSchema.virtual('formattedCreditBalance').get(function() {
+  if (this.creditBalance == null) {
+    return '0.00';
+  }
   return this.creditBalance.toFixed(2);
 });
+
+// Indexes for better query performance
+userSchema.index({ email: 1 }, { unique: true });
+userSchema.index({ role: 1 });
+userSchema.index({ isActive: 1 });
+userSchema.index({ creditStatus: 1 });
+userSchema.index({ createdAt: -1 });
+// Compound indexes for common queries
+userSchema.index({ role: 1, isActive: 1 });
+userSchema.index({ email: 1, isActive: 1 });
 
 module.exports = mongoose.model('User', userSchema);

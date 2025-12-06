@@ -65,7 +65,17 @@ userActionLogSchema.statics.createLog = async function(logData) {
     await log.save();
     return log;
   } catch (error) {
-    console.error('Error creating action log:', error);
+    // Use logger if available, fallback to console
+    const logError = (typeof require !== 'undefined') ? 
+      (() => {
+        try {
+          const loggerModule = require('../logger.js');
+          return loggerModule.logger || loggerModule.default?.logger || console;
+        } catch (e) {
+          return console;
+        }
+      })() : console;
+    logError.error('Error creating action log:', error);
     throw error;
   }
 };

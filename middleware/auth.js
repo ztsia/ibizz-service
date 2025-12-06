@@ -1,45 +1,71 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const ApiResponse = require('../utils/apiResponse');
+const { ERROR_CODES } = require('../utils/errorCodes');
 
 const auth = async (req, res, next) => {
   try {
-    const token = req.header('Authorization')?.replace('Bearer ', '');
-
-    if (!token) {
-      return res.status(401).json({
-        success: false,
-        error: 'No token, authorization denied'
-      });
+    // Validate JWT_SECRET is set
+    if (!process.env.JWT_SECRET) {
+      return ApiResponse.error(res, ERROR_CODES.INTERNAL_SERVER_ERROR, 'Server configuration error');
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const authHeader = req.header('Authorization');
+    
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return ApiResponse.unauthorized(res, 'No token provided, authorization denied');
+    }
+
+    const token = authHeader.replace('Bearer ', '').trim();
+
+    if (!token) {
+      return ApiResponse.unauthorized(res, 'No token provided, authorization denied');
+    }
+
+    // Verify token
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch (jwtError) {
+      if (jwtError.name === 'TokenExpiredError') {
+        return ApiResponse.error(res, ERROR_CODES.TOKEN_EXPIRED);
+      }
+      if (jwtError.name === 'JsonWebTokenError') {
+        return ApiResponse.error(res, ERROR_CODES.TOKEN_INVALID);
+      }
+      return ApiResponse.error(res, ERROR_CODES.TOKEN_INVALID);
+    }
+
+    // Check if user exists and is active
     const user = await User.findById(decoded.id).select('-password');
 
     if (!user) {
-      return res.status(401).json({
-        success: false,
-        error: 'Token is not valid'
-      });
+      return ApiResponse.error(res, ERROR_CODES.USER_NOT_FOUND);
+    }
+
+    if (!user.isActive) {
+      return ApiResponse.error(res, ERROR_CODES.ACCOUNT_DISABLED);
     }
 
     req.user = user;
     next();
   } catch (error) {
-    res.status(401).json({
-      success: false,
-      error: 'Token is not valid'
-    });
+    return ApiResponse.error(res, ERROR_CODES.INTERNAL_SERVER_ERROR, 'Authentication error');
   }
 };
 
 // Role-based authorization middleware
 const authorize = (...roles) => {
   return (req, res, next) => {
-    if (!roles.map(r => r.toLowerCase()).includes(req.user.role.toLowerCase())) {
-      return res.status(403).json({
-        success: false,
-        error: `User role ${req.user.role.toLowerCase()} is not authorized to access this route`
-      });
+    if (!req.user) {
+      return ApiResponse.unauthorized(res, 'Authentication required');
+    }
+
+    const userRole = req.user.role?.toLowerCase();
+    const allowedRoles = roles.map(r => r.toLowerCase());
+
+    if (!allowedRoles.includes(userRole)) {
+      return ApiResponse.forbidden(res, `User role '${userRole}' is not authorized to access this route`);
     }
     next();
   };

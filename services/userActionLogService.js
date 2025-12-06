@@ -55,7 +55,17 @@ class UserActionLogService {
       const actionLog = await UserActionLogRepository.create(logData);
       return actionLog;
     } catch (error) {
-      console.error('Error in logAction:', error);
+      // Use logger if available, fallback to console
+      const logError = (typeof require !== 'undefined') ? 
+        (() => {
+          try {
+            const loggerModule = require('../logger.js');
+            return loggerModule.logger || loggerModule.default?.logger || console;
+          } catch (e) {
+            return console;
+          }
+        })() : console;
+      logError.error('Error in logAction:', error);
       // Don't throw error for logging failures to avoid breaking main operations
       return null;
     }

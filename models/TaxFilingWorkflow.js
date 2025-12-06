@@ -62,6 +62,7 @@ const TaxFilingWorkflowSchema = new mongoose.Schema({
   
   // UI state
   sidebarCollapsed: { type: Boolean, default: false },
+  worksheetsSidebarVisible: { type: Boolean, default: true },
 }, { timestamps: true });
 
 TaxFilingWorkflowSchema.index({ taxFilingId: 1 });
