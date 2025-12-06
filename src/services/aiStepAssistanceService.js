@@ -1,7 +1,7 @@
 const AiStepAssistanceRepository = require('../repositories/AiStepAssistanceRepository');
 const UserRepository = require('../repositories/UserRepository');
-const WorkflowInstanceRepository = require('../repositories/WorkflowInstanceRepository');
-const WorkflowStepDefinitionRepository = require('../repositories/WorkflowStepDefinitionRepository');
+// const WorkflowInstanceRepository = require('../repositories/WorkflowInstanceRepository'); // Commented out - repository not found
+// const WorkflowStepDefinitionRepository = require('../repositories/WorkflowStepDefinitionRepository'); // Commented out - repository not found
 const AuditLogRepository = require('../repositories/AuditLogRepository');
 
 /**
@@ -12,8 +12,8 @@ class AiStepAssistanceService {
   constructor() {
     this.aiStepAssistanceRepository = new AiStepAssistanceRepository();
     this.userRepository = new UserRepository();
-    this.workflowInstanceRepository = new WorkflowInstanceRepository();
-    this.workflowStepDefinitionRepository = new WorkflowStepDefinitionRepository();
+    // this.workflowInstanceRepository = new WorkflowInstanceRepository(); // Commented out - repository not found
+    // this.workflowStepDefinitionRepository = new WorkflowStepDefinitionRepository(); // Commented out - repository not found
     this.auditLogRepository = new AuditLogRepository();
   }
 

@@ -189,13 +189,6 @@ try {
   console.error('❌ Error loading tax calculation routes:', error.message);
 }
 
-try {
-  const workflowApprovalRoutes = require('./routes/workflowApprovalRoutes');
-  app.use('/api/workflow-approvals', workflowApprovalRoutes);
-  console.log('✅ Workflow approval routes loaded');
-} catch (error) {
-  console.error('❌ Error loading workflow approval routes:', error.message);
-}
 
 try {
   const userActionLogRoutes = require('./routes/userActionLogRoutes');
@@ -205,77 +198,50 @@ try {
   console.error('❌ Error loading user action log routes:', error.message);
 }
 
-try {
-  const workflowDefinitionRoutes = require('./routes/workflowDefinitionRoutes');
-  app.use('/api/workflow-definitions', workflowDefinitionRoutes);
-  console.log('✅ Workflow definition routes loaded');
-} catch (error) {
-  console.error('❌ Error loading workflow definition routes:', error.message);
-}
+// Workflow routes commented out - files not found
+// try {
+//   const workflowDefinitionRoutes = require('./routes/workflowDefinitionRoutes');
+//   app.use('/api/workflow-definitions', workflowDefinitionRoutes);
+//   console.log('✅ Workflow definition routes loaded');
+// } catch (error) {
+//   console.error('❌ Error loading workflow definition routes:', error.message);
+// }
 
-try {
-  const workflowInstanceRoutes = require('./routes/workflowInstanceRoutes');
-  app.use('/api/workflow-instances', workflowInstanceRoutes);
-  console.log('✅ Workflow instance routes loaded');
-} catch (error) {
-  console.error('❌ Error loading workflow instance routes:', error.message);
-}
+// try {
+//   const workflowInstanceRoutes = require('./routes/workflowInstanceRoutes');
+//   app.use('/api/workflow-instances', workflowInstanceRoutes);
+//   console.log('✅ Workflow instance routes loaded');
+// } catch (error) {
+//   console.error('❌ Error loading workflow instance routes:', error.message);
+// }
 
-try {
-  const workflowStepExecutionRoutes = require('./routes/workflowStepExecutionRoutes');
-  app.use('/api/workflow-step-executions', workflowStepExecutionRoutes);
-  console.log('✅ Workflow step execution routes loaded');
-} catch (error) {
-  console.error('❌ Error loading workflow step execution routes:', error.message);
-}
+// try {
+//   const workflowStepExecutionRoutes = require('./routes/workflowStepExecutionRoutes');
+//   app.use('/api/workflow-step-executions', workflowStepExecutionRoutes);
+//   console.log('✅ Workflow step execution routes loaded');
+// } catch (error) {
+//   console.error('❌ Error loading workflow step execution routes:', error.message);
+// }
 
-try {
-  const workflowStepDefinitionRoutes = require('./routes/workflowStepDefinitionRoutes');
-  app.use('/api/workflow-step-definitions', workflowStepDefinitionRoutes);
-  console.log('✅ Workflow step definition routes loaded');
-} catch (error) {
-  console.error('❌ Error loading workflow step definition routes:', error.message);
-}
+// try {
+//   const workflowStepDefinitionRoutes = require('./routes/workflowStepDefinitionRoutes');
+//   app.use('/api/workflow-step-definitions', workflowStepDefinitionRoutes);
+//   console.log('✅ Workflow step definition routes loaded');
+// } catch (error) {
+//   console.error('❌ Error loading workflow step definition routes:', error.message);
+// }
 
-try {
-  const workflowNotificationRoutes = require('./routes/workflowNotificationRoutes');
-  app.use('/api/workflow-notifications', workflowNotificationRoutes);
-  console.log('✅ Workflow notification routes loaded');
-} catch (error) {
-  console.error('❌ Error loading workflow notification routes:', error.message);
-}
+// try {
+//   const workflowNotificationRoutes = require('./routes/workflowNotificationRoutes');
+//   app.use('/api/workflow-notifications', workflowNotificationRoutes);
+//   console.log('✅ Workflow notification routes loaded');
+// } catch (error) {
+//   console.error('❌ Error loading workflow notification routes:', error.message);
+// }
 
-try {
-  const aiInteractionLogRoutes = require('./routes/aiInteractionLogRoutes');
-  app.use('/api/ai-interaction-logs', aiInteractionLogRoutes);
-  console.log('✅ AI interaction log routes loaded');
-} catch (error) {
-  console.error('❌ Error loading AI interaction log routes:', error.message);
-}
 
-try {
-  const aiDocumentAnalysisRoutes = require('./routes/aiDocumentAnalysisRoutes');
-  app.use('/api/ai-document-analysis', aiDocumentAnalysisRoutes);
-  console.log('✅ AI document analysis routes loaded');
-} catch (error) {
-  console.error('❌ Error loading AI document analysis routes:', error.message);
-}
 
-try {
-  const aiWorkflowStateRoutes = require('./routes/aiWorkflowStateRoutes');
-  app.use('/api/ai-workflow-states', aiWorkflowStateRoutes);
-  console.log('✅ AI workflow state routes loaded');
-} catch (error) {
-  console.error('❌ Error loading AI workflow state routes:', error.message);
-}
 
-try {
-  const aiStepAssistanceRoutes = require('./routes/aiStepAssistanceRoutes');
-  app.use('/api/ai-step-assistance', aiStepAssistanceRoutes);
-  console.log('✅ AI step assistance routes loaded');
-} catch (error) {
-  console.error('❌ Error loading AI step assistance routes:', error.message);
-}
 
 try {
   const taxFormRoutes = require('./routes/taxFormRoutes');

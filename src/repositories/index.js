@@ -16,18 +16,18 @@ const UserCreditHistoryRepository = require('./UserCreditHistoryRepository');
 
 // Tax Filing and Workflow
 const TaxFilingRepository = require('./TaxFilingRepository');
-const WorkflowDefinitionRepository = require('./WorkflowDefinitionRepository');
-const WorkflowStepDefinitionRepository = require('./WorkflowStepDefinitionRepository');
-const WorkflowInstanceRepository = require('./WorkflowInstanceRepository');
-const WorkflowStepExecutionRepository = require('./WorkflowStepExecutionRepository');
-const WorkflowApprovalRepository = require('./WorkflowApprovalRepository');
-const WorkflowNotificationRepository = require('./WorkflowNotificationRepository');
+const TaxFilingWorkflowRepository = require('./TaxFilingWorkflowRepository');
+const TaxFilingConversationRepository = require('./TaxFilingConversationRepository');
+const TaxFilingDocumentRepository = require('./TaxFilingDocumentRepository');
+const TaxFilingAdjustmentsRepository = require('./TaxFilingAdjustmentsRepository');
+const TaxFilingDividendsRepository = require('./TaxFilingDividendsRepository');
+const TaxFillingFinancialItemRepository = require('./TaxFillingFinancialItemRepository');
 
-// AI Integration
-const AiWorkflowStateRepository = require('./AiWorkflowStateRepository');
-const AiStepAssistanceRepository = require('./AiStepAssistanceRepository');
-const AiInteractionLogRepository = require('./AiInteractionLogRepository');
-const AiDocumentAnalysisRepository = require('./AiDocumentAnalysisRepository');
+// AI Integration - commented out (files not found)
+// const AiWorkflowStateRepository = require('./AiWorkflowStateRepository');
+// const AiStepAssistanceRepository = require('./AiStepAssistanceRepository');
+// const AiInteractionLogRepository = require('./AiInteractionLogRepository');
+// const AiDocumentAnalysisRepository = require('./AiDocumentAnalysisRepository');
 
 // Tax Forms and Rules
 const TaxFormRepository = require('./TaxFormRepository');
@@ -41,6 +41,10 @@ const IncomeRepository = require('./IncomeRepository');
 const DeductionRepository = require('./DeductionRepository');
 const AssetRepository = require('./AssetRepository');
 const DependentRepository = require('./DependentRepository');
+const InterestIncomeRepository = require('./InterestIncomeRepository');
+const InterestRestrictionRepository = require('./InterestRestrictionRepository');
+const RentalIncomeRepository = require('./RentalIncomeRepository');
+const CapitalAllowanceRepository = require('./CapitalAllowanceRepository');
 
 // Business Entities
 const CompanyRepository = require('./CompanyRepository');
@@ -78,18 +82,18 @@ module.exports = {
   
   // Tax Filing and Workflow
   TaxFilingRepository,
-  WorkflowDefinitionRepository,
-  WorkflowStepDefinitionRepository,
-  WorkflowInstanceRepository,
-  WorkflowStepExecutionRepository,
-  WorkflowApprovalRepository,
-  WorkflowNotificationRepository,
+  TaxFilingWorkflowRepository,
+  TaxFilingConversationRepository,
+  TaxFilingDocumentRepository,
+  TaxFilingAdjustmentsRepository,
+  TaxFilingDividendsRepository,
+  TaxFillingFinancialItemRepository,
   
-  // AI Integration
-  AiWorkflowStateRepository,
-  AiStepAssistanceRepository,
-  AiInteractionLogRepository,
-  AiDocumentAnalysisRepository,
+  // AI Integration - commented out (files not found)
+  // AiWorkflowStateRepository,
+  // AiStepAssistanceRepository,
+  // AiInteractionLogRepository,
+  // AiDocumentAnalysisRepository,
   
   // Tax Forms and Rules
   TaxFormRepository,
@@ -103,6 +107,10 @@ module.exports = {
   DeductionRepository,
   AssetRepository,
   DependentRepository,
+  InterestIncomeRepository,
+  InterestRestrictionRepository,
+  RentalIncomeRepository,
+  CapitalAllowanceRepository,
   
   // Business Entities
   CompanyRepository,
@@ -133,12 +141,20 @@ module.exports = {
   createUserActionLogRepository: () => new UserActionLogRepository(),
   createUserCreditHistoryRepository: () => new UserCreditHistoryRepository(),
   createTaxFilingRepository: () => new TaxFilingRepository(),
+  createTaxFilingWorkflowRepository: () => new TaxFilingWorkflowRepository(),
+  createTaxFilingConversationRepository: () => new TaxFilingConversationRepository(),
+  createTaxFilingDocumentRepository: () => new TaxFilingDocumentRepository(),
+  createTaxFilingAdjustmentsRepository: () => new TaxFilingAdjustmentsRepository(),
+  createTaxFilingDividendsRepository: () => new TaxFilingDividendsRepository(),
+  createTaxFillingFinancialItemRepository: () => new TaxFillingFinancialItemRepository(),
+  createInterestIncomeRepository: () => new InterestIncomeRepository(),
+  createInterestRestrictionRepository: () => new InterestRestrictionRepository(),
+  createRentalIncomeRepository: () => new RentalIncomeRepository(),
+  createCapitalAllowanceRepository: () => new CapitalAllowanceRepository(),
   createTaxFormRepository: () => new TaxFormRepository(),
   createFormFieldRepository: () => new FormFieldRepository(),
   createFormCRepository: () => new FormCRepository(),
-  createTaxCalculationRepository: () => new TaxCalculationRepository(),
-  createWorkflowDefinitionRepository: () => new WorkflowDefinitionRepository(),
-  createWorkflowInstanceRepository: () => new WorkflowInstanceRepository()
+  createTaxCalculationRepository: () => new TaxCalculationRepository()
 };
 
 /**
@@ -181,12 +197,20 @@ class RepositoryManager {
       'UserActionLog': UserActionLogRepository,
       'UserCreditHistory': UserCreditHistoryRepository,
       'TaxFiling': TaxFilingRepository,
+      'TaxFilingWorkflow': TaxFilingWorkflowRepository,
+      'TaxFilingConversation': TaxFilingConversationRepository,
+      'TaxFilingDocument': TaxFilingDocumentRepository,
+      'TaxFilingAdjustments': TaxFilingAdjustmentsRepository,
+      'TaxFilingDividends': TaxFilingDividendsRepository,
+      'TaxFillingFinancialItem': TaxFillingFinancialItemRepository,
+      'InterestIncome': InterestIncomeRepository,
+      'InterestRestriction': InterestRestrictionRepository,
+      'RentalIncome': RentalIncomeRepository,
+      'CapitalAllowance': CapitalAllowanceRepository,
       'TaxForm': TaxFormRepository,
       'FormField': FormFieldRepository,
       'FormC': FormCRepository,
-      'TaxCalculation': TaxCalculationRepository,
-      'WorkflowDefinition': WorkflowDefinitionRepository,
-      'WorkflowInstance': WorkflowInstanceRepository
+      'TaxCalculation': TaxCalculationRepository
     };
     
     return repositories[repositoryName];
@@ -205,12 +229,20 @@ class RepositoryManager {
       'UserActionLog',
       'UserCreditHistory',
       'TaxFiling',
+      'TaxFilingWorkflow',
+      'TaxFilingConversation',
+      'TaxFilingDocument',
+      'TaxFilingAdjustments',
+      'TaxFilingDividends',
+      'TaxFillingFinancialItem',
+      'InterestIncome',
+      'InterestRestriction',
+      'RentalIncome',
+      'CapitalAllowance',
       'TaxForm',
       'FormField',
       'FormC',
-      'TaxCalculation',
-      'WorkflowDefinition',
-      'WorkflowInstance'
+      'TaxCalculation'
     ];
   }
 
@@ -309,21 +341,6 @@ class RepositoryManager {
     return this.getRepository('TaxCalculation');
   }
 
-  /**
-   * Get workflow definition repository
-   * @returns {WorkflowDefinitionRepository} Workflow definition repository instance
-   */
-  get workflowDefinitions() {
-    return this.getRepository('WorkflowDefinition');
-  }
-
-  /**
-   * Get workflow instance repository
-   * @returns {WorkflowInstanceRepository} Workflow instance repository instance
-   */
-  get workflowInstances() {
-    return this.getRepository('WorkflowInstance');
-  }
 }
 
 // Export singleton instance
