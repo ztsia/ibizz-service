@@ -1,6 +1,6 @@
 // const WorkflowApprovalRepository = require('../repositories/WorkflowApprovalRepository'); // Commented out - repository not found
 // const WorkflowInstanceRepository = require('../repositories/WorkflowInstanceRepository'); // Commented out - repository not found
-const WorkflowStepExecutionRepository = require('../repositories/WorkflowStepExecutionRepository');
+const WorkflowStepExecutionRepository = require('../../repositories/WorkflowStepExecutionRepository');
 const UserRepository = require('../repositories/UserRepository');
 const { AppError } = require('../utils/AppError');
 
