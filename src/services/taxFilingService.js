@@ -79,18 +79,36 @@ class TaxFilingService {
     if (filters.submissionStatus) query.submissionStatus = filters.submissionStatus;
 
     const taxFilingRepo = new TaxFilingRepository();
-    const result = await taxFilingRepo.paginate(query, {
+    const result = await taxFilingRepo.paginateWithClient(query, {
       page,
       limit,
-      sort: { createdAt: -1 },
-      populate: [
-        { path: 'clientId', select: 'name contactEmail' },
-        { path: 'userId', select: 'firstName lastName email' }
-      ]
+      sort: { createdAt: -1 }
+    });
+
+    // Transform to list view format - use company as the primary name field
+    const taxFilings = result.docs.map(doc => {
+      const clientId = doc.clientId || {};
+      const companyName = clientId.company || '';
+      return {
+        _id: doc._id,
+        id: doc._id.toString(),
+        clientId: {
+          _id: clientId._id || clientId.id,
+          name: companyName,
+          displayName: companyName,
+          company: companyName,
+          id: clientId._id ? clientId._id.toString() : (clientId.id || '')
+        },
+        year: doc.year,
+        filingType: doc.filingType || 'Form C',
+        status: doc.status || doc.filingStatus || 'draft',
+        createdAt: doc.createdAt,
+        updatedAt: doc.updatedAt
+      };
     });
 
     return {
-      taxFilings: result.docs,
+      taxFilings,
       pagination: {
         page: result.page,
         limit: result.limit,
@@ -111,7 +129,7 @@ class TaxFilingService {
     const taxFilingRepo = new TaxFilingRepository();
     const taxFiling = await taxFilingRepo.findById(taxFilingId, {
       populate: [
-        { path: 'clientId', select: 'name contactEmail companyRegistrationNumber' },
+        { path: 'clientId', select: 'company name email contactEmail companyRegistrationNumber' },
         { path: 'userId', select: 'firstName lastName email' },
         { path: 'taxFormId', select: 'formName formCode formVersion' },
         { path: 'workflowInstanceId', select: 'status progressPercentage currentStepId' }
@@ -131,6 +149,15 @@ class TaxFilingService {
       const client = await clientRepo.findById(taxFiling.clientId._id);
       if (!client || client.assignedPreparer.toString() !== userId) {
         throw new Error('TAX_FILING_NOT_FOUND');
+      }
+    }
+
+    // Transform clientId to use company as the primary name field
+    if (taxFiling.clientId) {
+      const companyName = taxFiling.clientId.company || taxFiling.clientId.name || '';
+      taxFiling.clientId.name = companyName;
+      if (!taxFiling.clientId.company) {
+        taxFiling.clientId.company = companyName;
       }
     }
 

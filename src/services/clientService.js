@@ -7,14 +7,27 @@ class ClientService {
    * Create a new client
    */
   static async createClient(clientData, userId, userRole) {
-    // Check if client with same name and contact email already exists
+    // Check if client with same name and email already exists
     const existingClient = await Client.findOne({ 
-      name: clientData.name,
-      contactEmail: clientData.contactEmail 
+      $or: [
+        { name: clientData.name, email: clientData.email },
+        { email: clientData.email }
+      ]
     });
     
     if (existingClient) {
       throw new Error('CLIENT_ALREADY_EXISTS');
+    }
+
+    // Ensure status is set (default to ACTIVE if not provided)
+    if (!clientData.status) {
+      clientData.status = 'ACTIVE';
+    }
+    // Sync isActive with status for backward compatibility
+    if (clientData.status === 'ACTIVE') {
+      clientData.isActive = true;
+    } else if (clientData.status === 'INACTIVE') {
+      clientData.isActive = false;
     }
 
     const finalClientData = {
@@ -40,26 +53,47 @@ class ClientService {
     let query = {};
     
     // If user is not admin, only show their assigned clients
-    if (userRole !== 'admin') {
+    if (userRole.toLowerCase() !== 'admin') {
       query.assignedPreparer = userId;
     }
 
     // Apply filters
-    if (filters.clientType) {
-      query.clientType = filters.clientType;
+    // Status filter takes precedence over isActive
+    if (filters.status) {
+      query.status = filters.status;
+      // Sync isActive for backward compatibility
+      query.isActive = filters.status === 'ACTIVE';
+    } else if (filters.isActive !== undefined) {
+      // Legacy support: if isActive is provided, sync with status
+      const isActiveValue = filters.isActive === 'true' || filters.isActive === true;
+      query.isActive = isActiveValue;
+      query.status = isActiveValue ? 'ACTIVE' : 'INACTIVE';
     }
-    if (filters.isActive !== undefined) {
-      query.isActive = filters.isActive === 'true';
+    if (filters.industry) {
+      query.industry = filters.industry;
+    }
+    if (filters.company) {
+      query.company = { $regex: filters.company, $options: 'i' };
+    }
+    if (filters.city) {
+      query.city = { $regex: filters.city, $options: 'i' };
+    }
+    if (filters.country) {
+      query.country = { $regex: filters.country, $options: 'i' };
     }
     if (filters.assignedPreparer) {
       query.assignedPreparer = filters.assignedPreparer;
     }
     if (filters.search) {
       query.$or = [
-        { businessName: { $regex: filters.search, $options: 'i' } },
-        { taxId: { $regex: filters.search, $options: 'i' } },
+        { name: { $regex: filters.search, $options: 'i' } },
+        { email: { $regex: filters.search, $options: 'i' } },
+        { company: { $regex: filters.search, $options: 'i' } },
+        { industry: { $regex: filters.search, $options: 'i' } },
+        { contactNumber: { $regex: filters.search, $options: 'i' } },
         { contactEmail: { $regex: filters.search, $options: 'i' } },
-        { contactPerson: { $regex: filters.search, $options: 'i' } }
+        { contactPerson: { $regex: filters.search, $options: 'i' } },
+        { companyRegistrationNumber: { $regex: filters.search, $options: 'i' } }
       ];
     }
 
@@ -125,6 +159,18 @@ class ClientService {
       throw new Error('CLIENT_NOT_FOUND');
     }
 
+    // Sync status and isActive for backward compatibility
+    if (updateData.status) {
+      if (updateData.status === 'ACTIVE') {
+        updateData.isActive = true;
+      } else if (updateData.status === 'INACTIVE') {
+        updateData.isActive = false;
+      }
+    } else if (updateData.isActive !== undefined) {
+      // Legacy support: if isActive is provided, sync with status
+      updateData.status = updateData.isActive ? 'ACTIVE' : 'INACTIVE';
+    }
+
     // Set the user who is making the update for history tracking
     Object.assign(client, updateData);
     client.setUpdatedBy(userId);
@@ -143,7 +189,8 @@ class ClientService {
       throw new Error('CLIENT_NOT_FOUND');
     }
 
-    // Soft delete by setting isActive to false
+    // Soft delete by setting status to INACTIVE and isActive to false
+    client.status = 'INACTIVE';
     client.isActive = false;
     client.setUpdatedBy(userId);
     await client.save();

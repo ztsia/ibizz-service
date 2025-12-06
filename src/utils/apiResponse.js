@@ -17,7 +17,7 @@ class ApiResponse {
     const response = {
       success: true,
       message,
-      data,
+      items: data,
       timestamp: new Date().toISOString(),
       requestId: res.locals.requestId || null
     };

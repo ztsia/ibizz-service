@@ -292,6 +292,58 @@ class NotificationController {
       });
     }
   }
+
+  /**
+   * Create notification for current user (for background tasks)
+   * Allows users to create notifications for themselves
+   */
+  static async createSelfNotification(req, res) {
+    try {
+      const userId = req.user.id;
+      const { title, message, notificationType, category, priority, relatedEntity, content, sourceId, customData } = req.body;
+
+      // Validation
+      if (!title || !message) {
+        return res.status(400).json({
+          success: false,
+          message: 'Title and message are required'
+        });
+      }
+
+      // Ensure user can only create notifications for themselves
+      const notification = await NotificationService.createBackgroundTaskNotification({
+        userId,
+        title: title.trim(),
+        message: message.trim(),
+        notificationType: notificationType || 'system',
+        category: category || 'info',
+        priority: priority || 'medium',
+        relatedEntity,
+        content,
+        sourceId: sourceId || 'background-task',
+        customData
+      });
+
+      res.status(201).json({
+        success: true,
+        data: notification
+      });
+    } catch (error) {
+      console.error('Create self notification error:', error);
+      
+      if (error.message === 'USER_NOT_FOUND') {
+        return res.status(404).json({
+          success: false,
+          message: 'User not found'
+        });
+      }
+
+      res.status(500).json({
+        success: false,
+        message: 'Failed to create notification'
+      });
+    }
+  }
 }
 
 

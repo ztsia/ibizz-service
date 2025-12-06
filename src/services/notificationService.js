@@ -267,6 +267,74 @@ class NotificationService {
 
     return await Notification.insertMany(notifications);
   }
+
+  /**
+   * Create notification for background task completion/failure
+   * Allows users to create notifications for themselves
+   */
+  static async createBackgroundTaskNotification(notificationData) {
+    const userExists = await User.findById(notificationData.userId);
+    if (!userExists) {
+      throw new Error('USER_NOT_FOUND');
+    }
+
+    // Enhanced notification data for background tasks
+    const enhancedNotificationData = {
+      userId: notificationData.userId,
+      notificationType: notificationData.notificationType || 'system',
+      category: notificationData.category || 'info',
+      priority: notificationData.priority || 'medium',
+      title: notificationData.title,
+      message: notificationData.message,
+      shortMessage: notificationData.shortMessage || notificationData.message.substring(0, 100),
+      content: {
+        text: notificationData.message,
+        html: notificationData.html || notificationData.message,
+        ...(notificationData.content || {})
+      },
+      channels: {
+        inApp: {
+          enabled: true,
+          read: false
+        },
+        email: {
+          enabled: notificationData.sendEmail || false,
+          emailAddress: userExists.email
+        },
+        sms: {
+          enabled: notificationData.sendSms || false,
+          phoneNumber: userExists.phone
+        },
+        push: {
+          enabled: notificationData.sendPush || false
+        }
+      },
+      relatedEntity: notificationData.relatedEntity || undefined,
+      metadata: {
+        source: 'system',
+        sourceId: notificationData.sourceId || 'background-task',
+        tags: ['background-task', notificationData.category || 'info'],
+        customData: notificationData.customData || {}
+      },
+      lifecycle: {
+        autoDelete: true,
+        autoDeleteAfterDays: 7, // Auto-delete after 7 days
+        isDismissible: true,
+        isPersistent: false
+      },
+      status: 'sent',
+      deliveryStatus: 'delivered'
+    };
+
+    const notification = await Notification.create(enhancedNotificationData);
+    
+    // Mark in-app as delivered immediately
+    notification.channels.inApp.delivered = true;
+    notification.channels.inApp.deliveredAt = new Date();
+    await notification.save();
+
+    return notification;
+  }
 }
 
 module.exports = NotificationService;

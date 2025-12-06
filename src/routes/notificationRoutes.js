@@ -19,6 +19,14 @@ const notificationValidation = {
     body('sendPush').optional().isBoolean().withMessage('sendPush must be boolean')
   ],
   
+  createSelf: [
+    body('title').trim().isLength({ min: 1, max: 100 }).withMessage('Title must be between 1 and 100 characters'),
+    body('message').trim().isLength({ min: 1, max: 1000 }).withMessage('Message must be between 1 and 1000 characters'),
+    body('notificationType').optional().isIn(['info', 'warning', 'error', 'success', 'reminder', 'system', 'workflow', 'deadline', 'approval']).withMessage('Invalid notification type'),
+    body('priority').optional().isIn(['low', 'medium', 'high', 'urgent']).withMessage('Invalid priority'),
+    body('category').optional().isIn(['general', 'system', 'workflow', 'tax_filing', 'document', 'deadline', 'approval', 'payment', 'security', 'info', 'error', 'success']).withMessage('Invalid category')
+  ],
+  
   bulk: [
     body('userIds').isArray({ min: 1 }).withMessage('User IDs array is required'),
     body('userIds.*').isMongoId().withMessage('Each user ID must be valid'),
@@ -38,6 +46,9 @@ router.patch('/:id/read', authenticate, NotificationController.markAsRead);
 router.patch('/read-all', authenticate, NotificationController.markAllAsRead);
 router.delete('/:id', authenticate, NotificationController.deleteNotification);
 router.delete('/', authenticate, NotificationController.deleteAllNotifications);
+
+// User can create notifications for themselves (for background tasks)
+router.post('/self', authenticate, notificationValidation.createSelf, NotificationController.createSelfNotification);
 
 // Admin routes
 router.post('/', authenticate, authorize(['admin']), notificationValidation.create, NotificationController.createNotification);

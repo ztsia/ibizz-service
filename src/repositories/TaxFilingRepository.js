@@ -142,6 +142,120 @@ class TaxFilingRepository extends BaseRepository {
   }
 
   /**
+   * Alias for findByClientAndTaxYear for consistency
+   * @param {string} clientId - Client ID
+   * @param {number} taxYear - Tax year
+   * @param {Object} options - Query options
+   * @returns {Promise<Object|null>} Tax filing or null
+   */
+  async findByClientAndYear(clientId, taxYear, options = {}) {
+    return this.findByClientAndTaxYear(clientId, taxYear, options);
+  }
+
+  /**
+   * Paginate tax filings with client population (handles string clientId to ObjectId conversion)
+   * @param {Object} query - Query object
+   * @param {Object} options - Pagination options (page, limit, sort, select)
+   * @returns {Promise<Object>} Pagination result with docs, totalDocs, limit, page, etc.
+   */
+  async paginateWithClient(query = {}, options = {}) {
+    try {
+      const {
+        page = 1,
+        limit = 10,
+        sort = { createdAt: -1 },
+        select = '_id clientId year filingType status createdAt updatedAt'
+      } = options;
+
+      const skip = (page - 1) * limit;
+
+      // Build aggregation pipeline to handle string clientId to ObjectId conversion
+      const pipeline = [
+        // Match stage
+        { $match: query },
+        // Convert string clientId to ObjectId for lookup
+        {
+          $addFields: {
+            clientIdObjectId: {
+              $cond: {
+                if: { $eq: [{ $type: '$clientId' }, 'string'] },
+                then: { $toObjectId: '$clientId' },
+                else: '$clientId'
+              }
+            }
+          }
+        },
+        // Lookup client with only company field
+        {
+          $lookup: {
+            from: 'clients',
+            localField: 'clientIdObjectId',
+            foreignField: '_id',
+            as: 'clientId_populated'
+          }
+        },
+        // Unwind the populated client
+        {
+          $unwind: {
+            path: '$clientId_populated',
+            preserveNullAndEmptyArrays: true
+          }
+        },
+        // Project only needed fields
+        {
+          $project: {
+            _id: 1,
+            clientId: {
+              _id: '$clientId_populated._id',
+              company: '$clientId_populated.company'
+            },
+            year: 1,
+            filingType: 1,
+            status: { $ifNull: ['$status', '$filingStatus', 'draft'] },
+            filingStatus: 1,
+            createdAt: 1,
+            updatedAt: 1
+          }
+        },
+        // Sort
+        { $sort: sort },
+        // Facet for pagination
+        {
+          $facet: {
+            docs: [
+              { $skip: skip },
+              { $limit: limit }
+            ],
+            total: [
+              { $count: 'count' }
+            ]
+          }
+        }
+      ];
+
+      const [result] = await this.aggregate(pipeline);
+      const docs = result?.docs || [];
+      const totalDocs = result?.total?.[0]?.count || 0;
+      const totalPages = Math.ceil(totalDocs / limit);
+
+      return {
+        docs,
+        totalDocs,
+        limit,
+        page,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPrevPage: page > 1,
+        nextPage: page < totalPages ? page + 1 : null,
+        prevPage: page > 1 ? page - 1 : null,
+        pagingCounter: skip + 1
+      };
+    } catch (error) {
+      throw new Error(`Failed to paginate tax filings with client: ${error.message}`);
+    }
+  }
+
+  /**
    * Find tax filings by workflow instance
    * @param {string} workflowInstanceId - Workflow instance ID
    * @param {Object} options - Query options
@@ -319,7 +433,7 @@ class TaxFilingRepository extends BaseRepository {
    * @param {Object} filters - Optional filters (taxYear, filingType, etc.)
    * @returns {Promise<Object>} Tax filing statistics
    */
-  async getTaxFilingStats(filters = {}) {
+  async getStatistics(filters = {}) {
     try {
       const matchStage = { ...filters };
       
@@ -389,6 +503,15 @@ class TaxFilingRepository extends BaseRepository {
   }
 
   /**
+   * Alias for getStatistics (for backward compatibility)
+   * @param {Object} filters - Optional filters (taxYear, filingType, etc.)
+   * @returns {Promise<Object>} Tax filing statistics
+   */
+  async getTaxFilingStats(filters = {}) {
+    return this.getStatistics(filters);
+  }
+
+  /**
    * Get filings by date range
    * @param {Date} startDate - Start date
    * @param {Date} endDate - End date
@@ -424,7 +547,7 @@ class TaxFilingRepository extends BaseRepository {
         ]
       }, {
         populate: [
-          { path: 'clientId', select: 'name contactEmail' },
+          { path: 'clientId', select: 'company name email contactEmail' },
           { path: 'userId', select: 'firstName lastName email' }
         ],
         ...options
@@ -446,7 +569,7 @@ class TaxFilingRepository extends BaseRepository {
         sort: { updatedAt: -1 },
         limit,
         populate: [
-          { path: 'clientId', select: 'name contactEmail' },
+          { path: 'clientId', select: 'company name email contactEmail' },
           { path: 'taxFormId', select: 'formName formCode' }
         ]
       });
