@@ -234,6 +234,26 @@ class TaxFilingService {
       new TaxFilingTaxResultsRepository().findByTaxFilingId(taxFilingId).catch(() => null),
     ]);
 
+    // Process messages to ensure proper structure and restore workflow messages
+    let processedMessages = [];
+    if (conversation?.messages && Array.isArray(conversation.messages)) {
+      processedMessages = conversation.messages.map((msg) => {
+        // Ensure timestamp is a Date object
+        const processedMsg = {
+          ...msg,
+          timestamp: msg.timestamp ? new Date(msg.timestamp) : new Date(),
+        };
+        
+        // For workflow messages, ensure all workflow data is preserved
+        if (msg.type === 'workflow' || msg.component) {
+          processedMsg.type = msg.type || 'workflow';
+          processedMsg.isWorkflowStep = true;
+        }
+        
+        return processedMsg;
+      });
+    }
+
     // Combine all data into financials object for frontend compatibility
     taxFiling.financials = {
       // Workflow data
@@ -248,9 +268,8 @@ class TaxFilingService {
       selectedDataEntryMethod: workflow?.selectedDataEntryMethod,
       extractedData: workflow?.extractedData,
       
-      // Conversation data
-      messages: conversation?.messages || [],
-      conversationHistory: conversation?.conversationHistory || [],
+      // Conversation data - messages include workflow messages with full state
+      messages: processedMessages,
       
       // Document data
       uploadedFiles: documents?.uploadedFiles || [],
@@ -363,13 +382,30 @@ class TaxFilingService {
       );
     }
     
-    // 2. Conversation data (messages and history)
-    if (financials.messages !== undefined || financials.conversationHistory !== undefined) {
+    // 2. Conversation data (messages) - store all message types including workflow
+    if (financials.messages !== undefined) {
       const conversationRepo = new TaxFilingConversationRepository();
+      
+      // Process messages to ensure proper structure before saving
+      const processedMessages = (financials.messages || []).map((msg) => {
+        const processedMsg = {
+          ...msg,
+          // Ensure timestamp is properly formatted
+          timestamp: msg.timestamp ? (msg.timestamp instanceof Date ? msg.timestamp : new Date(msg.timestamp)) : new Date(),
+        };
+        
+        // For workflow messages, ensure type is set correctly
+        if (msg.component || msg.workflowStep) {
+          processedMsg.type = msg.type || 'workflow';
+          processedMsg.isWorkflowStep = true;
+        }
+        
+        return processedMsg;
+      });
+      
       collectionUpdates.push(
         conversationRepo.upsertConversation(taxFilingId, {
-          messages: financials.messages,
-          conversationHistory: financials.conversationHistory,
+          messages: processedMessages,
         })
       );
     }

@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-// Schema for individual messages
+// Schema for individual messages - supports all message types including workflow
 const MessageSchema = new mongoose.Schema({
   id: { type: String, required: true },
   type: {
@@ -8,12 +8,12 @@ const MessageSchema = new mongoose.Schema({
     enum: ['user', 'ai', 'system', 'workflow'],
     required: true,
   },
-  content: { type: String, required: true },
+  content: { type: String, default: '' }, // Allow empty for workflow messages
   timestamp: { type: Date, default: Date.now },
-  // Workflow-specific fields
+  // Workflow-specific fields - store complete workflow state
   workflowStep: { type: String },
   component: { type: String },
-  data: { type: mongoose.Schema.Types.Mixed },
+  data: { type: mongoose.Schema.Types.Mixed }, // Can store workflow step data, step configuration, etc.
   isWorkflowStep: { type: Boolean, default: false },
   // Legacy/alternative fields for compatibility
   role: {
@@ -21,13 +21,26 @@ const MessageSchema = new mongoose.Schema({
     enum: ['user', 'assistant', 'system'],
   },
   metadata: { type: mongoose.Schema.Types.Mixed },
-  // Additional message fields
+  // Additional message fields for AI responses
   agentInfo: { type: mongoose.Schema.Types.Mixed },
   specialistInfo: { type: mongoose.Schema.Types.Mixed },
   actions: { type: [mongoose.Schema.Types.Mixed] },
   workflowSuggestions: { type: [mongoose.Schema.Types.Mixed] },
   intentAnalysis: { type: mongoose.Schema.Types.Mixed },
   workflowNavigation: { type: mongoose.Schema.Types.Mixed },
+  // Store workflow state snapshot with message for restoration
+  workflowStateSnapshot: {
+    workflowActive: { type: Boolean },
+    currentWorkflowStep: { type: Number },
+    workflowSteps: { type: [mongoose.Schema.Types.Mixed] },
+    selectedClient: { type: mongoose.Schema.Types.Mixed },
+    selectedAccountingPeriod: { type: mongoose.Schema.Types.Mixed },
+    selectedDataEntryMethod: { type: mongoose.Schema.Types.Mixed },
+    manualEntryData: { type: mongoose.Schema.Types.Mixed },
+    uploadedFiles: { type: [mongoose.Schema.Types.Mixed] },
+    extractedData: { type: mongoose.Schema.Types.Mixed },
+    taxResults: { type: mongoose.Schema.Types.Mixed },
+  },
 }, { _id: true });
 
 // Schema for conversation history entries
