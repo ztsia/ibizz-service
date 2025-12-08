@@ -1,38 +1,35 @@
-import mongoose from 'mongoose';
+const mongoose = require('mongoose');
 
-const DeductionItemSchema = new mongoose.Schema(
-  {
-    description: { type: String },
-    amount: { type: Number },
-    type: {
-      type: String,
-      enum: ['disallowable', 'claimable'],
-    },
-    section: { type: String },
-    editable: { type: Boolean },
+const DeductionItemSchema = new mongoose.Schema({
+  description: { type: String },
+  amount: { type: Number },
+  type: {
+    type: String,
+    enum: ['disallowable', 'claimable'],
   },
-  { _id: false },
-);
+  section: { type: String },
+  editable: { type: Boolean },
+}, { _id: false });
 
-const TaxFilingAdjustmentsSchema = new mongoose.Schema(
-  {
-    taxFilingId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'TaxFiling',
-      required: true,
-      unique: true,
-      index: true,
-    },
-    disallowableExpenses: { type: [DeductionItemSchema], default: [] },
-    claimOnDeduction: { type: [DeductionItemSchema], default: [] },
-    updatedAt: { type: Date, default: Date.now },
+const TaxFilingAdjustmentsSchema = new mongoose.Schema({
+  taxFilingId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'TaxFiling',
+    required: true,
+    unique: true,
+    index: true,
   },
-  { timestamps: true },
-);
+  // Adjustment notes (stored as Map or array)
+  adjustmentNotes: { type: Map, of: mongoose.Schema.Types.Mixed, default: {} },
+  // Adjustments and claims data
+  adjustmentsClaimsData: { type: mongoose.Schema.Types.Mixed },
+  // Group relief items
+  groupReliefItems: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  // Legacy fields for backward compatibility
+  disallowableExpenses: { type: [DeductionItemSchema], default: [] },
+  claimOnDeduction: { type: [DeductionItemSchema], default: [] },
+  updatedAt: { type: Date, default: Date.now },
+}, { timestamps: true });
 
-export const TaxFilingAdjustments = mongoose.model(
-  'TaxFilingAdjustments',
-  TaxFilingAdjustmentsSchema,
-);
-
+module.exports = mongoose.models.TaxFilingAdjustments || mongoose.model('TaxFilingAdjustments', TaxFilingAdjustmentsSchema);
 

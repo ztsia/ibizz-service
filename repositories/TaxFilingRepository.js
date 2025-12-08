@@ -1,0 +1,583 @@
+const BaseRepository = require('./BaseRepository');
+const TaxFiling = require('../models/TaxFiling');
+
+/**
+ * Tax Filing Repository
+ * Handles all database operations for TaxFiling model
+ */
+class TaxFilingRepository extends BaseRepository {
+  constructor() {
+    super(TaxFiling);
+  }
+
+  /**
+   * Find tax filings by client ID
+   * @param {string} clientId - Client ID
+   * @param {Object} options - Query options
+   * @returns {Promise<Array>} Array of tax filings
+   */
+  async findByClientId(clientId, options = {}) {
+    try {
+      return await this.find({ clientId }, {
+        sort: { taxYear: -1, createdAt: -1 },
+        ...options
+      });
+    } catch (error) {
+      throw new Error(`Failed to find tax filings by client ID: ${error.message}`);
+    }
+  }
+
+  /**
+   * Find tax filings by user ID (preparer)
+   * @param {string} userId - User ID
+   * @param {Object} options - Query options
+   * @returns {Promise<Array>} Array of tax filings
+   */
+  async findByUserId(userId, options = {}) {
+    try {
+      return await this.find({ userId }, {
+        sort: { createdAt: -1 },
+        ...options
+      });
+    } catch (error) {
+      throw new Error(`Failed to find tax filings by user ID: ${error.message}`);
+    }
+  }
+
+  /**
+   * Find tax filings by tax year
+   * @param {number} taxYear - Tax year
+   * @param {Object} options - Query options
+   * @returns {Promise<Array>} Array of tax filings
+   */
+  async findByTaxYear(taxYear, options = {}) {
+    try {
+      return await this.find({ taxYear }, options);
+    } catch (error) {
+      throw new Error(`Failed to find tax filings by tax year: ${error.message}`);
+    }
+  }
+
+  /**
+   * Find tax filings by filing type
+   * @param {string} filingType - Filing type (corporate, individual, partnership)
+   * @param {Object} options - Query options
+   * @returns {Promise<Array>} Array of tax filings
+   */
+  async findByFilingType(filingType, options = {}) {
+    try {
+      return await this.find({ filingType }, options);
+    } catch (error) {
+      throw new Error(`Failed to find tax filings by filing type: ${error.message}`);
+    }
+  }
+
+  /**
+   * Find tax filings by filing status
+   * @param {string} filingStatus - Filing status (draft, in_progress, review, approved, rejected, submitted)
+   * @param {Object} options - Query options
+   * @returns {Promise<Array>} Array of tax filings
+   */
+  async findByFilingStatus(filingStatus, options = {}) {
+    try {
+      return await this.find({ filingStatus }, options);
+    } catch (error) {
+      throw new Error(`Failed to find tax filings by filing status: ${error.message}`);
+    }
+  }
+
+  /**
+   * Find tax filings by submission status
+   * @param {string} submissionStatus - Submission status (pending, submitted, acknowledged, rejected)
+   * @param {Object} options - Query options
+   * @returns {Promise<Array>} Array of tax filings
+   */
+  async findBySubmissionStatus(submissionStatus, options = {}) {
+    try {
+      return await this.find({ submissionStatus }, options);
+    } catch (error) {
+      throw new Error(`Failed to find tax filings by submission status: ${error.message}`);
+    }
+  }
+
+  /**
+   * Find submitted tax filings
+   * @param {Object} options - Query options
+   * @returns {Promise<Array>} Array of submitted tax filings
+   */
+  async findSubmittedFilings(options = {}) {
+    try {
+      return await this.find({ isSubmitted: true }, options);
+    } catch (error) {
+      throw new Error(`Failed to find submitted tax filings: ${error.message}`);
+    }
+  }
+
+  /**
+   * Find LHDN submitted tax filings
+   * @param {Object} options - Query options
+   * @returns {Promise<Array>} Array of LHDN submitted tax filings
+   */
+  async findLhdnSubmittedFilings(options = {}) {
+    try {
+      return await this.find({ isLhdnSubmitted: true }, options);
+    } catch (error) {
+      throw new Error(`Failed to find LHDN submitted tax filings: ${error.message}`);
+    }
+  }
+
+  /**
+   * Find tax filings by client and tax year
+   * @param {string} clientId - Client ID
+   * @param {number} taxYear - Tax year
+   * @param {Object} options - Query options
+   * @returns {Promise<Object|null>} Tax filing or null
+   */
+  async findByClientAndTaxYear(clientId, taxYear, options = {}) {
+    try {
+      return await this.findOne({ clientId, taxYear }, options);
+    } catch (error) {
+      throw new Error(`Failed to find tax filing by client and tax year: ${error.message}`);
+    }
+  }
+
+  /**
+   * Alias for findByClientAndTaxYear for consistency
+   * @param {string} clientId - Client ID
+   * @param {number} taxYear - Tax year
+   * @param {Object} options - Query options
+   * @returns {Promise<Object|null>} Tax filing or null
+   */
+  async findByClientAndYear(clientId, taxYear, options = {}) {
+    return this.findByClientAndTaxYear(clientId, taxYear, options);
+  }
+
+  /**
+   * Paginate tax filings with client population (handles string clientId to ObjectId conversion)
+   * @param {Object} query - Query object
+   * @param {Object} options - Pagination options (page, limit, sort, select)
+   * @returns {Promise<Object>} Pagination result with docs, totalDocs, limit, page, etc.
+   */
+  async paginateWithClient(query = {}, options = {}) {
+    try {
+      const {
+        page = 1,
+        limit = 10,
+        sort = { createdAt: -1 },
+        select = '_id clientId year filingType status createdAt updatedAt'
+      } = options;
+
+      const skip = (page - 1) * limit;
+
+      // Build aggregation pipeline to handle string clientId to ObjectId conversion
+      const pipeline = [
+        // Match stage
+        { $match: query },
+        // Convert string clientId to ObjectId for lookup
+        {
+          $addFields: {
+            clientIdObjectId: {
+              $cond: {
+                if: { $eq: [{ $type: '$clientId' }, 'string'] },
+                then: { $toObjectId: '$clientId' },
+                else: '$clientId'
+              }
+            }
+          }
+        },
+        // Lookup client with only company field
+        {
+          $lookup: {
+            from: 'clients',
+            localField: 'clientIdObjectId',
+            foreignField: '_id',
+            as: 'clientId_populated'
+          }
+        },
+        // Unwind the populated client
+        {
+          $unwind: {
+            path: '$clientId_populated',
+            preserveNullAndEmptyArrays: true
+          }
+        },
+        // Project only needed fields
+        {
+          $project: {
+            _id: 1,
+            clientId: {
+              _id: '$clientId_populated._id',
+              company: '$clientId_populated.company'
+            },
+            taxYear: 1,
+            year:1 ,
+            filingType: 1,
+            status: { $ifNull: ['$status', '$filingStatus', 'draft'] },
+            filingStatus: 1,
+            createdAt: 1,
+            updatedAt: 1
+          }
+        },
+        // Sort
+        { $sort: sort },
+        // Facet for pagination
+        {
+          $facet: {
+            docs: [
+              { $skip: skip },
+              { $limit: limit }
+            ],
+            total: [
+              { $count: 'count' }
+            ]
+          }
+        }
+      ];
+
+      const [result] = await this.aggregate(pipeline);
+      const docs = result?.docs || [];
+      const totalDocs = result?.total?.[0]?.count || 0;
+      const totalPages = Math.ceil(totalDocs / limit);
+
+      return {
+        docs,
+        totalDocs,
+        limit,
+        page,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPrevPage: page > 1,
+        nextPage: page < totalPages ? page + 1 : null,
+        prevPage: page > 1 ? page - 1 : null,
+        pagingCounter: skip + 1
+      };
+    } catch (error) {
+      throw new Error(`Failed to paginate tax filings with client: ${error.message}`);
+    }
+  }
+
+  /**
+   * Find tax filings by workflow instance
+   * @param {string} workflowInstanceId - Workflow instance ID
+   * @param {Object} options - Query options
+   * @returns {Promise<Array>} Array of tax filings
+   */
+  async findByWorkflowInstance(workflowInstanceId, options = {}) {
+    try {
+      return await this.find({ workflowInstanceId }, options);
+    } catch (error) {
+      throw new Error(`Failed to find tax filings by workflow instance: ${error.message}`);
+    }
+  }
+
+  /**
+   * Find tax filings with progress above threshold
+   * @param {number} threshold - Progress threshold (0-100)
+   * @param {Object} options - Query options
+   * @returns {Promise<Array>} Array of tax filings
+   */
+  async findByProgressThreshold(threshold, options = {}) {
+    try {
+      return await this.find({ progressPercentage: { $gte: threshold } }, options);
+    } catch (error) {
+      throw new Error(`Failed to find tax filings by progress threshold: ${error.message}`);
+    }
+  }
+
+  /**
+   * Find overdue tax filings
+   * @param {Object} options - Query options
+   * @returns {Promise<Array>} Array of overdue tax filings
+   */
+  async findOverdueFilings(options = {}) {
+    try {
+      const currentDate = new Date();
+      // Assuming April 30th is the deadline for previous year's filing
+      const currentYear = currentDate.getFullYear();
+      const deadline = new Date(currentYear, 3, 30); // April 30th
+      
+      return await this.find({
+        taxYear: { $lt: currentYear },
+        filingStatus: { $nin: ['submitted', 'approved'] },
+        createdAt: { $lt: deadline }
+      }, options);
+    } catch (error) {
+      throw new Error(`Failed to find overdue tax filings: ${error.message}`);
+    }
+  }
+
+  /**
+   * Find tax filings by LHDN reference number
+   * @param {string} lhdnReferenceNumber - LHDN reference number
+   * @param {Object} options - Query options
+   * @returns {Promise<Object|null>} Tax filing or null
+   */
+  async findByLhdnReference(lhdnReferenceNumber, options = {}) {
+    try {
+      return await this.findOne({ lhdnReferenceNumber }, options);
+    } catch (error) {
+      throw new Error(`Failed to find tax filing by LHDN reference: ${error.message}`);
+    }
+  }
+
+  /**
+   * Update filing status
+   * @param {string} filingId - Tax filing ID
+   * @param {string} status - New filing status
+   * @returns {Promise<Object>} Updated tax filing
+   */
+  async updateFilingStatus(filingId, status) {
+    try {
+      return await this.update(filingId, { filingStatus: status });
+    } catch (error) {
+      throw new Error(`Failed to update filing status: ${error.message}`);
+    }
+  }
+
+  /**
+   * Update submission status
+   * @param {string} filingId - Tax filing ID
+   * @param {string} status - New submission status
+   * @returns {Promise<Object>} Updated tax filing
+   */
+  async updateSubmissionStatus(filingId, status) {
+    try {
+      const updateData = { submissionStatus: status };
+      
+      if (status === 'submitted') {
+        updateData.submissionDate = new Date();
+        updateData.isSubmitted = true;
+      }
+      
+      return await this.update(filingId, updateData);
+    } catch (error) {
+      throw new Error(`Failed to update submission status: ${error.message}`);
+    }
+  }
+
+  /**
+   * Update LHDN submission details
+   * @param {string} filingId - Tax filing ID
+   * @param {string} lhdnReferenceNumber - LHDN reference number
+   * @param {string} status - Submission status
+   * @returns {Promise<Object>} Updated tax filing
+   */
+  async updateLhdnSubmission(filingId, lhdnReferenceNumber, status = 'submitted') {
+    try {
+      return await this.update(filingId, {
+        lhdnReferenceNumber,
+        lhdnSubmissionDate: new Date(),
+        isLhdnSubmitted: true,
+        submissionStatus: status
+      });
+    } catch (error) {
+      throw new Error(`Failed to update LHDN submission: ${error.message}`);
+    }
+  }
+
+  /**
+   * Update progress percentage
+   * @param {string} filingId - Tax filing ID
+   * @param {number} progressPercentage - Progress percentage (0-100)
+   * @returns {Promise<Object>} Updated tax filing
+   */
+  async updateProgress(filingId, progressPercentage) {
+    try {
+      return await this.update(filingId, { progressPercentage });
+    } catch (error) {
+      throw new Error(`Failed to update progress: ${error.message}`);
+    }
+  }
+
+  /**
+   * Update form data
+   * @param {string} filingId - Tax filing ID
+   * @param {Object} formData - Form data to update
+   * @returns {Promise<Object>} Updated tax filing
+   */
+  async updateFormData(filingId, formData) {
+    try {
+      return await this.update(filingId, {
+        $set: { 'formData': { ...formData } }
+      });
+    } catch (error) {
+      throw new Error(`Failed to update form data: ${error.message}`);
+    }
+  }
+
+  /**
+   * Calculate and update tax amounts
+   * @param {string} filingId - Tax filing ID
+   * @returns {Promise<Object>} Updated tax filing with calculated amounts
+   */
+  async calculateTaxAmounts(filingId) {
+    try {
+      const filing = await this.findById(filingId);
+      if (!filing) {
+        throw new Error('Tax filing not found');
+      }
+
+      // Use the model's calculation method
+      const taxLiability = filing.calculateTaxLiability();
+      
+      return await this.update(filingId, {
+        taxLiability,
+        refundAmount: Math.max(0, filing.totalDeductions - taxLiability)
+      });
+    } catch (error) {
+      throw new Error(`Failed to calculate tax amounts: ${error.message}`);
+    }
+  }
+
+  /**
+   * Get tax filing statistics
+   * @param {Object} filters - Optional filters (taxYear, filingType, etc.)
+   * @returns {Promise<Object>} Tax filing statistics
+   */
+  async getStatistics(filters = {}) {
+    try {
+      const matchStage = { ...filters };
+      
+      const stats = await this.aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: null,
+            totalFilings: { $sum: 1 },
+            draftFilings: {
+              $sum: { $cond: [{ $eq: ['$filingStatus', 'draft'] }, 1, 0] }
+            },
+            inProgressFilings: {
+              $sum: { $cond: [{ $eq: ['$filingStatus', 'in_progress'] }, 1, 0] }
+            },
+            submittedFilings: {
+              $sum: { $cond: [{ $eq: ['$filingStatus', 'submitted'] }, 1, 0] }
+            },
+            lhdnSubmittedFilings: {
+              $sum: { $cond: [{ $eq: ['$isLhdnSubmitted', true] }, 1, 0] }
+            },
+            totalTaxLiability: { $sum: '$taxLiability' },
+            totalRefunds: { $sum: '$refundAmount' },
+            avgProgress: { $avg: '$progressPercentage' }
+          }
+        }
+      ]);
+
+      const filingTypeStats = await this.aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: '$filingType',
+            count: { $sum: 1 },
+            avgTaxLiability: { $avg: '$taxLiability' }
+          }
+        }
+      ]);
+
+      const statusStats = await this.aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: '$filingStatus',
+            count: { $sum: 1 }
+          }
+        }
+      ]);
+
+      return {
+        summary: stats[0] || {
+          totalFilings: 0,
+          draftFilings: 0,
+          inProgressFilings: 0,
+          submittedFilings: 0,
+          lhdnSubmittedFilings: 0,
+          totalTaxLiability: 0,
+          totalRefunds: 0,
+          avgProgress: 0
+        },
+        filingTypeDistribution: filingTypeStats,
+        statusDistribution: statusStats
+      };
+    } catch (error) {
+      throw new Error(`Failed to get tax filing statistics: ${error.message}`);
+    }
+  }
+
+  /**
+   * Alias for getStatistics (for backward compatibility)
+   * @param {Object} filters - Optional filters (taxYear, filingType, etc.)
+   * @returns {Promise<Object>} Tax filing statistics
+   */
+  async getTaxFilingStats(filters = {}) {
+    return this.getStatistics(filters);
+  }
+
+  /**
+   * Get filings by date range
+   * @param {Date} startDate - Start date
+   * @param {Date} endDate - End date
+   * @param {Object} options - Query options
+   * @returns {Promise<Array>} Array of tax filings
+   */
+  async findByDateRange(startDate, endDate, options = {}) {
+    try {
+      return await this.find({
+        createdAt: {
+          $gte: startDate,
+          $lte: endDate
+        }
+      }, options);
+    } catch (error) {
+      throw new Error(`Failed to find tax filings by date range: ${error.message}`);
+    }
+  }
+
+  /**
+   * Search tax filings
+   * @param {string} searchTerm - Search term
+   * @param {Object} options - Query options
+   * @returns {Promise<Array>} Array of matching tax filings
+   */
+  async searchFilings(searchTerm, options = {}) {
+    try {
+      const regex = new RegExp(searchTerm, 'i');
+      return await this.find({
+        $or: [
+          { lhdnReferenceNumber: regex },
+          { currentWorkflowStep: regex }
+        ]
+      }, {
+        populate: [
+          { path: 'clientId', select: 'company name email contactEmail' },
+          { path: 'userId', select: 'firstName lastName email' }
+        ],
+        ...options
+      });
+    } catch (error) {
+      throw new Error(`Failed to search tax filings: ${error.message}`);
+    }
+  }
+
+  /**
+   * Get recent filings for a user
+   * @param {string} userId - User ID
+   * @param {number} limit - Number of recent filings to return
+   * @returns {Promise<Array>} Array of recent tax filings
+   */
+  async getRecentFilings(userId, limit = 10) {
+    try {
+      return await this.find({ userId }, {
+        sort: { updatedAt: -1 },
+        limit,
+        populate: [
+          { path: 'clientId', select: 'company name email contactEmail' },
+          { path: 'taxFormId', select: 'formName formCode' }
+        ]
+      });
+    } catch (error) {
+      throw new Error(`Failed to get recent filings: ${error.message}`);
+    }
+  }
+}
+
+module.exports = TaxFilingRepository;

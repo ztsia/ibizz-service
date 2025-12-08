@@ -5,40 +5,139 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const compression = require('compression');
 const rateLimit = require('express-rate-limit');
+const fs = require('fs');
+const path = require('path');
 require('dotenv').config();
 
-const errorHandler = require('./middleware/errorHandler');
-const notFound = require('./middleware/notFound');
-const ApiResponse = require('./utils/apiResponse');
+const errorHandler = require('../middleware/errorHandler');
+const notFound = require('../middleware/notFound');
+const sanitizeInput = require('../middleware/sanitize');
+const ApiResponse = require('../utils/apiResponse');
 
-console.log('🚀 Starting iBizzTax server...');
+// Initialize logger - handle both ES6 and CommonJS
+let logger;
+try {
+  const loggerModule = require('../logger.js');
+  logger = loggerModule.logger || loggerModule.default?.logger || console;
+} catch (e) {
+  logger = console;
+}
+
+// Configuration from environment variables
+const config = {
+  port: Number(process.env.SERVER_PORT || process.env.PORT || 3005),
+  mongodbUri: process.env.MONGODB_URI || '',
+  mongodbOptions: {
+    maxPoolSize: Number(process.env.MONGODB_MAX_POOL_SIZE || 10),
+    minPoolSize: Number(process.env.MONGODB_MIN_POOL_SIZE || 2),
+    serverSelectionTimeoutMS: Number(process.env.MONGODB_SERVER_SELECTION_TIMEOUT || 5000),
+    socketTimeoutMS: Number(process.env.MONGODB_SOCKET_TIMEOUT || 45000),
+    connectTimeoutMS: Number(process.env.MONGODB_CONNECT_TIMEOUT || 10000),
+  },
+  corsOrigin: process.env.CORS_ORIGIN || '*',
+  trustProxy: process.env.TRUST_PROXY === 'true',
+  rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS || 15 * 60 * 1000),
+  rateLimitMax: Number(process.env.RATE_LIMIT_MAX || 100),
+};
+
+// Validate required environment variables
+if (!config.mongodbUri && process.env.NODE_ENV === 'production') {
+  logger.error('❌ MONGODB_URI is required in production');
+  process.exit(1);
+}
+
+if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
+  logger.error('❌ JWT_SECRET is required in production');
+  process.exit(1);
+}
+
+logger.info('🚀 Starting iBizzTax server...');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = config.port;
 
-console.log('✅ Express app created, PORT:', PORT);
+logger.info(`✅ Express app created, PORT: ${PORT}`);
 
-// Rate limiting - More permissive for testing
-const limiter = rateLimit({
-  windowMs: 1 * 60 * 1000, // 1 minute
-  max: 1000, // limit each IP to 1000 requests per minute
-  message: 'Too many requests from this IP, please try again later.',
-  skip: (req) => {
-    // Skip rate limiting for health check and testing
-    return req.path === '/health' || process.env.NODE_ENV === 'test';
-  }
-});
+// Trust proxy if configured
+if (config.trustProxy) {
+  app.set('trust proxy', 1);
+}
 
-// Middleware
-app.use(helmet());
-app.use(cors());
+// Security middleware - Helmet with custom configuration
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrc: ["'self'"],
+      imgSrc: ["'self'", "data:", "https:"],
+    },
+  },
+  crossOriginEmbedderPolicy: false, // Adjust based on your needs
+}));
+
+// CORS configuration
+const corsOptions = {
+  origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(','),
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'x-user-roles'],
+};
+
+app.use(cors(corsOptions));
+
+// Compression middleware
 app.use(compression());
-app.use(morgan('combined'));
-app.use(limiter);
-app.use(express.json({ limit: '10mb' }));
+
+// Logging middleware - use winston logger in production, morgan in development
+if (process.env.NODE_ENV === 'production') {
+  app.use(morgan('combined', {
+    stream: {
+      write: (message) => logger.info(message.trim())
+    }
+  }));
+} else {
+  app.use(morgan('dev'));
+}
+
+// Body parsing middleware with size limits
+app.use(express.json({ 
+  limit: '10mb',
+  verify: (req, res, buf) => {
+    try {
+      JSON.parse(buf);
+    } catch (e) {
+      res.status(400).json({ success: false, error: 'Invalid JSON payload' });
+      throw new Error('Invalid JSON');
+    }
+  }
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-console.log('✅ Middleware configured');
+// Input sanitization middleware (after body parsing)
+app.use(sanitizeInput);
+
+
+// Stricter rate limiter for authentication endpoints
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // 5 requests per window
+  message: {
+    success: false,
+    error: {
+      code: 1801,
+      message: 'Too many authentication attempts, please try again later.',
+    }
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.use('/api/users/login', authLimiter);
+app.use('/api/users/register', authLimiter);
+
+
+logger.info('✅ Middleware configured');
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -54,381 +153,189 @@ app.get('/health', (req, res) => {
 
 console.log('✅ Health endpoint configured');
 
-// Load working routes
-try {
-  const userRoutes = require('./routes/userRoutes');
-  app.use('/api/users', userRoutes);
-  console.log('✅ User routes loaded');
-} catch (error) {
-  console.error('❌ Error loading user routes:', error.message);
+// Dynamic route loading function
+function loadRoutes() {
+  const routesPath = path.join(__dirname, '../routes');
+  const routeFiles = fs.readdirSync(routesPath).filter(file => 
+    file.endsWith('.js') && file.includes('Routes')
+  );
+
+  // Special route path mappings for exceptions
+  const routePathMappings = {
+    'clientDocumentRoutes': '/api/documents',
+    'formCRoutes': '/api/form-c',
+    'eInvoiceRoutes': '/api/e-invoices',
+    'taxFilingRoutes': '/api/tax-filings',
+    'clientRoutes': '/api/clients',
+    'aiAnalysisRoutes': '/api/ai/analysis',
+    'aiDocumentRoutes': '/api/ai/documents'
+  };
+
+  // Convert camelCase to kebab-case
+  function camelToKebab(str) {
+    return str
+      .replace(/([a-z])([A-Z])/g, '$1-$2')
+      .toLowerCase();
+  }
+
+  // Generate route path from filename
+  function getRoutePath(filename) {
+    // Remove .js extension
+    const routeName = filename.replace('.js', '');
+    
+    // Check for special mappings first
+    if (routePathMappings[routeName]) {
+      return routePathMappings[routeName];
+    }
+    
+    // Remove 'Routes' suffix
+    const baseName = routeName.replace(/Routes?$/i, '');
+    
+    // Convert to kebab-case and add /api/ prefix
+    return `/api/${camelToKebab(baseName)}`;
+  }
+
+  let loadedCount = 0;
+  let errorCount = 0;
+
+  routeFiles.forEach(file => {
+    try {
+      const routePath = getRoutePath(file);
+      const routeModule = require(path.join(routesPath, file));
+      
+      app.use(routePath, routeModule);
+      logger.info(`✅ Routes loaded: ${routePath} (from ${file})`);
+      loadedCount++;
+    } catch (error) {
+      logger.error(`❌ Error loading routes from ${file}:`, error.message);
+      errorCount++;
+    }
+  });
+
+  logger.info(`\n📊 Route loading summary: ${loadedCount} loaded, ${errorCount} errors`);
+  logger.info('✅ All routes configured');
 }
 
-try {
-  const clientRoutes = require('./routes/clientRoutes');
-  app.use('/api/clients', clientRoutes);
-  console.log('✅ Client routes loaded');
-} catch (error) {
-  console.error('❌ Error loading client routes:', error.message);
-}
-
-try {
-  const taxFilingRoutes = require('./routes/taxFilingRoutes');
-  app.use('/api/tax-filings', taxFilingRoutes);
-  console.log('✅ Tax filing routes loaded');
-} catch (error) {
-  console.error('❌ Error loading tax filing routes:', error.message);
-}
-
-try {
-  const incomeRoutes = require('./routes/incomeRoutes');
-  app.use('/api/income', incomeRoutes);
-  console.log('✅ Income routes loaded');
-} catch (error) {
-  console.error('❌ Error loading income routes:', error.message);
-}
-
-try {
-  const deductionRoutes = require('./routes/deductionRoutes');
-  app.use('/api/deductions', deductionRoutes);
-  console.log('✅ Deduction routes loaded');
-} catch (error) {
-  console.error('❌ Error loading deduction routes:', error.message);
-}
-
-try {
-  const groupReliefRoutes = require('./routes/groupReliefRoutes');
-  app.use('/api/group-relief', groupReliefRoutes);
-  console.log('✅ Group relief routes loaded');
-} catch (error) {
-  console.error('❌ Error loading group relief routes:', error.message);
-}
-
-try {
-  const assetRoutes = require('./routes/assetRoutes');
-  app.use('/api/assets', assetRoutes);
-  console.log('✅ Asset routes loaded');
-} catch (error) {
-  console.error('❌ Error loading asset routes:', error.message);
-}
-
-try {
-  const dependentRoutes = require('./routes/dependentRoutes');
-  app.use('/api/dependents', dependentRoutes);
-  console.log('✅ Dependent routes loaded');
-} catch (error) {
-  console.error('❌ Error loading dependent routes:', error.message);
-}
-
-try {
-  const companyRoutes = require('./routes/companyRoutes');
-  app.use('/api/companies', companyRoutes);
-  console.log('✅ Company routes loaded');
-} catch (error) {
-  console.error('❌ Error loading company routes:', error.message);
-}
-
-try {
-  const llpRoutes = require('./routes/llpRoutes');
-  app.use('/api/llps', llpRoutes);
-  console.log('✅ LLP routes loaded');
-} catch (error) {
-  console.error('❌ Error loading LLP routes:', error.message);
-}
-
-try {
-  const partnershipRoutes = require('./routes/partnershipRoutes');
-  app.use('/api/partnerships', partnershipRoutes);
-  console.log('✅ Partnership routes loaded');
-} catch (error) {
-  console.error('❌ Error loading partnership routes:', error.message);
-}
-
-try {
-  const lhdnSubmissionRoutes = require('./routes/lhdnSubmissionRoutes');
-  app.use('/api/lhdn-submissions', lhdnSubmissionRoutes);
-  console.log('✅ LHDN submission routes loaded');
-} catch (error) {
-  console.error('❌ Error loading LHDN submission routes:', error.message);
-}
-
-try {
-  const reportRoutes = require('./routes/reportRoutes');
-  app.use('/api/reports', reportRoutes);
-  console.log('✅ Report routes loaded');
-} catch (error) {
-  console.error('❌ Error loading report routes:', error.message);
-}
-
-try {
-  const creditTransactionRoutes = require('./routes/creditTransactionRoutes');
-  app.use('/api/credit-transactions', creditTransactionRoutes);
-  console.log('✅ Credit transaction routes loaded');
-} catch (error) {
-  console.error('❌ Error loading credit transaction routes:', error.message);
-}
-
-try {
-  const notificationRoutes = require('./routes/notificationRoutes');
-  app.use('/api/notifications', notificationRoutes);
-  console.log('✅ Notification routes loaded');
-} catch (error) {
-  console.error('❌ Error loading notification routes:', error.message);
-}
-
-try {
-  const actionLogRoutes = require('./routes/actionLogRoutes');
-  app.use('/api/action-logs', actionLogRoutes);
-  console.log('✅ Action log routes loaded');
-} catch (error) {
-  console.error('❌ Error loading action log routes:', error.message);
-}
-
-try {
-  const auditLogRoutes = require('./routes/auditLogRoutes');
-  app.use('/api/audit-logs', auditLogRoutes);
-  console.log('✅ Audit log routes loaded');
-} catch (error) {
-  console.error('❌ Error loading audit log routes:', error.message);
-}
-
-try {
-  const taxCalculationRoutes = require('./routes/taxCalculationRoutes');
-  app.use('/api/tax-calculations', taxCalculationRoutes);
-  console.log('✅ Tax calculation routes loaded');
-} catch (error) {
-  console.error('❌ Error loading tax calculation routes:', error.message);
-}
-
-try {
-  const workflowApprovalRoutes = require('./routes/workflowApprovalRoutes');
-  app.use('/api/workflow-approvals', workflowApprovalRoutes);
-  console.log('✅ Workflow approval routes loaded');
-} catch (error) {
-  console.error('❌ Error loading workflow approval routes:', error.message);
-}
-
-try {
-  const userActionLogRoutes = require('./routes/userActionLogRoutes');
-  app.use('/api/user-action-logs', userActionLogRoutes);
-  console.log('✅ User action log routes loaded');
-} catch (error) {
-  console.error('❌ Error loading user action log routes:', error.message);
-}
-
-try {
-  const workflowDefinitionRoutes = require('./routes/workflowDefinitionRoutes');
-  app.use('/api/workflow-definitions', workflowDefinitionRoutes);
-  console.log('✅ Workflow definition routes loaded');
-} catch (error) {
-  console.error('❌ Error loading workflow definition routes:', error.message);
-}
-
-try {
-  const workflowInstanceRoutes = require('./routes/workflowInstanceRoutes');
-  app.use('/api/workflow-instances', workflowInstanceRoutes);
-  console.log('✅ Workflow instance routes loaded');
-} catch (error) {
-  console.error('❌ Error loading workflow instance routes:', error.message);
-}
-
-try {
-  const workflowStepExecutionRoutes = require('./routes/workflowStepExecutionRoutes');
-  app.use('/api/workflow-step-executions', workflowStepExecutionRoutes);
-  console.log('✅ Workflow step execution routes loaded');
-} catch (error) {
-  console.error('❌ Error loading workflow step execution routes:', error.message);
-}
-
-try {
-  const workflowStepDefinitionRoutes = require('./routes/workflowStepDefinitionRoutes');
-  app.use('/api/workflow-step-definitions', workflowStepDefinitionRoutes);
-  console.log('✅ Workflow step definition routes loaded');
-} catch (error) {
-  console.error('❌ Error loading workflow step definition routes:', error.message);
-}
-
-try {
-  const workflowNotificationRoutes = require('./routes/workflowNotificationRoutes');
-  app.use('/api/workflow-notifications', workflowNotificationRoutes);
-  console.log('✅ Workflow notification routes loaded');
-} catch (error) {
-  console.error('❌ Error loading workflow notification routes:', error.message);
-}
-
-try {
-  const aiInteractionLogRoutes = require('./routes/aiInteractionLogRoutes');
-  app.use('/api/ai-interaction-logs', aiInteractionLogRoutes);
-  console.log('✅ AI interaction log routes loaded');
-} catch (error) {
-  console.error('❌ Error loading AI interaction log routes:', error.message);
-}
-
-try {
-  const aiDocumentAnalysisRoutes = require('./routes/aiDocumentAnalysisRoutes');
-  app.use('/api/ai-document-analysis', aiDocumentAnalysisRoutes);
-  console.log('✅ AI document analysis routes loaded');
-} catch (error) {
-  console.error('❌ Error loading AI document analysis routes:', error.message);
-}
-
-try {
-  const aiWorkflowStateRoutes = require('./routes/aiWorkflowStateRoutes');
-  app.use('/api/ai-workflow-states', aiWorkflowStateRoutes);
-  console.log('✅ AI workflow state routes loaded');
-} catch (error) {
-  console.error('❌ Error loading AI workflow state routes:', error.message);
-}
-
-try {
-  const aiStepAssistanceRoutes = require('./routes/aiStepAssistanceRoutes');
-  app.use('/api/ai-step-assistance', aiStepAssistanceRoutes);
-  console.log('✅ AI step assistance routes loaded');
-} catch (error) {
-  console.error('❌ Error loading AI step assistance routes:', error.message);
-}
-
-try {
-  const taxFormRoutes = require('./routes/taxFormRoutes');
-  app.use('/api/tax-forms', taxFormRoutes);
-  console.log('✅ Tax form routes loaded');
-} catch (error) {
-  console.error('❌ Error loading tax form routes:', error.message);
-}
-
-try {
-  const formCRoutes = require('./routes/formCRoutes');
-  app.use('/api/form-c', formCRoutes);
-  console.log('✅ Form C routes loaded');
-} catch (error) {
-  console.error('❌ Error loading Form C routes:', error.message);
-}
-
-try {
-  const formFieldRoutes = require('./routes/formFieldRoutes');
-  app.use('/api/form-fields', formFieldRoutes);
-  console.log('✅ Form field routes loaded');
-} catch (error) {
-  console.error('❌ Error loading form field routes:', error.message);
-}
-
-try {
-  const taxRulesRoutes = require('./routes/taxRulesRoutes');
-  app.use('/api/tax-rules', taxRulesRoutes);
-  console.log('✅ Tax rules routes loaded');
-} catch (error) {
-  console.error('❌ Error loading tax rules routes:', error.message);
-}
-
-try {
-  const clientDocumentRoutes = require('./routes/clientDocumentRoutes');
-  app.use('/api/documents', clientDocumentRoutes);
-  console.log('✅ Client document routes loaded');
-} catch (error) {
-  console.error('❌ Error loading client document routes:', error.message);
-}
-
-try {
-  const financialStatementRoutes = require('./routes/financialStatementRoutes');
-  app.use('/api/financial-statements', financialStatementRoutes);
-  console.log('✅ Financial statement routes loaded');
-} catch (error) {
-  console.error('❌ Error loading financial statement routes:', error.message);
-}
-
-try {
-  const ssmDocumentRoutes = require('./routes/ssmDocumentRoutes');
-  app.use('/api/ssm-documents', ssmDocumentRoutes);
-  console.log('✅ SSM document routes loaded');
-} catch (error) {
-  console.error('❌ Error loading SSM document routes:', error.message);
-}
-
-try {
-  const userCreditHistoryRoutes = require('./routes/userCreditHistoryRoutes');
-  app.use('/api/user-credit-history', userCreditHistoryRoutes);
-  console.log('✅ User credit history routes loaded');
-} catch (error) {
-  console.error('❌ Error loading user credit history routes:', error.message);
-}
-
-try {
-  const eInvoiceRoutes = require('./routes/eInvoiceRoutes');
-  app.use('/api/e-invoices', eInvoiceRoutes);
-  console.log('✅ E-invoice routes loaded');
-} catch (error) {
-  console.error('❌ Error loading e-invoice routes:', error.message);
-}
-
-try {
-  const clientHistoryRoutes = require('./routes/clientHistoryRoutes');
-  app.use('/api/client-history', clientHistoryRoutes);
-  console.log('✅ Client history routes loaded');
-} catch (error) {
-  console.error('❌ Error loading client history routes:', error.message);
-}
-
-try {
-  const lookupRoutes = require('./routes/lookupRoutes');
-  app.use('/api/lookup', lookupRoutes);
-  console.log('✅ Lookup routes loaded');
-} catch (error) {
-  console.error('❌ Error loading lookup routes:', error.message);
-}
-
-console.log('✅ All routes configured');
+// Load all routes dynamically
+loadRoutes();
 
 // Error handling middleware
 app.use(notFound);
 app.use(errorHandler);
 
-console.log('✅ Error handling configured');
+logger.info('✅ Error handling configured');
 
-// MongoDB connection
-console.log('🔗 Setting up MongoDB connection...');
-console.log('MongoDB URI:', process.env.MONGODB_URI ? 'Set' : 'Not set');
+// MongoDB connection with proper error handling
+logger.info('🔗 Setting up MongoDB connection...');
 
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/iblizztax', {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-})
-.then(() => {
-  console.log('✅ Connected to MongoDB successfully');
-  
-  app.listen(PORT, () => {
-    console.log(`🚀 Server is running on port ${PORT}`);
-    console.log(`🌐 Health check: http://localhost:${PORT}/health`);
-    console.log('🎯 Ready for 100% API success rate testing!');
-  });
-})
-.catch((error) => {
-  console.error('❌ MongoDB connection error:', error);
-  
-  // Start server without MongoDB for testing
-  console.log('⚠️ Starting server without MongoDB...');
-  app.listen(PORT, () => {
-    console.log(`🚀 Server running on port ${PORT} (no DB)`);
-    console.log(`🌐 Health check: http://localhost:${PORT}/health`);
-    console.log('🎯 Ready for API testing!');
-  });
+if (!config.mongodbUri) {
+  logger.error('❌ MONGODB_URI is not configured');
+  if (process.env.NODE_ENV === 'production') {
+    process.exit(1);
+  }
+  logger.warn('⚠️ Starting server without MongoDB (development mode only)');
+  startServer();
+} else {
+  const mongooseOptions = {
+    ...config.mongodbOptions,
+    useNewUrlParser: true,
+    useUnifiedTopology: true,
+  };
+
+  mongoose.connect(config.mongodbUri, mongooseOptions)
+    .then(() => {
+      logger.info('✅ Connected to MongoDB successfully');
+      startServer();
+    })
+    .catch((error) => {
+      logger.error('❌ MongoDB connection error:', error);
+      
+      if (process.env.NODE_ENV === 'production') {
+        logger.error('❌ Cannot start server without database connection in production');
+        process.exit(1);
+      }
+      
+      // Only allow starting without DB in development
+      logger.warn('⚠️ Starting server without MongoDB (development mode only)');
+      startServer();
+    });
+}
+
+// MongoDB connection event handlers
+mongoose.connection.on('error', (err) => {
+  logger.error('MongoDB connection error:', err);
 });
+
+mongoose.connection.on('disconnected', () => {
+  logger.warn('MongoDB disconnected');
+});
+
+mongoose.connection.on('reconnected', () => {
+  logger.info('MongoDB reconnected');
+});
+
+let server;
+
+function startServer() {
+  server = app.listen(PORT, () => {
+    logger.info(`🚀 Server is running on port ${PORT}`);
+    logger.info(`🌐 Health check: http://localhost:${PORT}/health`);
+    logger.info(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
+    logger.info('🎯 Server ready!');
+  });
+}
 
 // Graceful shutdown
-process.on('SIGTERM', () => {
-  console.log('SIGTERM received, shutting down gracefully');
+const gracefulShutdown = (signal) => {
+  logger.info(`${signal} received, shutting down gracefully`);
   
-  mongoose.connection.close(() => {
-    console.log('MongoDB connection closed');
-    process.exit(0);
-  });
+  if (server) {
+    server.close(() => {
+      logger.info('HTTP server closed');
+      
+      if (mongoose.connection.readyState === 1) {
+        mongoose.connection.close(false, () => {
+          logger.info('MongoDB connection closed');
+          process.exit(0);
+        });
+      } else {
+        process.exit(0);
+      }
+    });
+  } else {
+    // Server not started yet, just close DB connection
+    if (mongoose.connection.readyState === 1) {
+      mongoose.connection.close(false, () => {
+        logger.info('MongoDB connection closed');
+        process.exit(0);
+      });
+    } else {
+      process.exit(0);
+    }
+  }
+  
+  // Force shutdown after 10 seconds
+  setTimeout(() => {
+    logger.error('Forced shutdown after timeout');
+    process.exit(1);
+  }, 10000);
+};
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+// Handle unhandled promise rejections
+process.on('unhandledRejection', (err) => {
+  logger.error('Unhandled Promise Rejection:', err);
+  if (process.env.NODE_ENV === 'production') {
+    gracefulShutdown('unhandledRejection');
+  }
 });
 
-process.on('SIGINT', () => {
-  console.log('SIGINT received, shutting down gracefully');
-  
-  mongoose.connection.close(() => {
-    console.log('MongoDB connection closed');
-    process.exit(0);
-  });
+// Handle uncaught exceptions
+process.on('uncaughtException', (err) => {
+  logger.error('Uncaught Exception:', err);
+  gracefulShutdown('uncaughtException');
 });
 
 module.exports = app;
