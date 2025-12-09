@@ -11,6 +11,179 @@ class TaxFilingRepository extends BaseRepository {
   }
 
   /**
+   * Find a document by ID with aggregation-based client population
+   * @param {string|ObjectId} id - The document ID
+   * @param {Object} options - Query options (select, populate, lean, etc.)
+   * @returns {Promise<Object|null>} The found document or null
+   * @throws {Error} If query fails
+   */
+  async findById(id, options = {}) {
+    try {
+      // Check if clientId needs to be populated using aggregation
+      const needsClientAggregation = options.populate && 
+        options.populate.some(p => 
+          (typeof p === 'object' && p.path === 'clientId') || 
+          (typeof p === 'string' && p === 'clientId')
+        );
+
+      if (needsClientAggregation) {
+        // Use aggregation to handle clientId population with string to ObjectId conversion
+        const mongoose = require('mongoose');
+        const objectId = typeof id === 'string' ? new mongoose.Types.ObjectId(id) : id;
+        
+        // Extract clientId populate options
+        const clientPopulate = options.populate.find(p => 
+          (typeof p === 'object' && p.path === 'clientId') || 
+          (typeof p === 'string' && p === 'clientId')
+        );
+        const clientSelect = typeof clientPopulate === 'object' && clientPopulate.select 
+          ? clientPopulate.select.split(' ').filter(s => s)
+          : ['company'];
+
+        // Build aggregation pipeline
+        const pipeline = [
+          // Match by ID
+          { $match: { _id: objectId } },
+          // Convert string clientId to ObjectId for lookup
+          {
+            $addFields: {
+              clientIdObjectId: {
+                $cond: {
+                  if: { $eq: [{ $type: '$clientId' }, 'string'] },
+                  then: { $toObjectId: '$clientId' },
+                  else: '$clientId'
+                }
+              }
+            }
+          },
+          // Lookup client
+          {
+            $lookup: {
+              from: 'clients',
+              localField: 'clientIdObjectId',
+              foreignField: '_id',
+              as: 'clientId_populated'
+            }
+          },
+          // Unwind the populated client
+          {
+            $unwind: {
+              path: '$clientId_populated',
+              preserveNullAndEmptyArrays: true
+            }
+          }
+        ];
+
+        // Add other populate lookups if needed
+        const otherPopulates = options.populate.filter(p => {
+          const path = typeof p === 'object' ? p.path : p;
+          return path !== 'clientId';
+        });
+
+        otherPopulates.forEach(pop => {
+          const path = typeof pop === 'object' ? pop.path : pop;
+
+          // Determine collection name from path
+          let collectionName = '';
+          if (path === 'userId') collectionName = 'users';
+          else if (path === 'taxFormId') collectionName = 'taxforms';
+          else if (path === 'workflowInstanceId') collectionName = 'workflowinstances';
+          else collectionName = path.toLowerCase() + 's';
+
+          if (collectionName) {
+            pipeline.push({
+              $lookup: {
+                from: collectionName,
+                localField: path,
+                foreignField: '_id',
+                as: `${path}_populated`
+              }
+            });
+            pipeline.push({
+              $unwind: {
+                path: `$${path}_populated`,
+                preserveNullAndEmptyArrays: true
+              }
+            });
+          }
+        });
+
+        // Build projection for clientId
+        const clientProjection = {
+          _id: '$clientId_populated._id'
+        };
+        clientSelect.forEach(field => {
+          clientProjection[field] = `$clientId_populated.${field}`;
+        });
+
+        // Build projection for other populated fields
+        const populatedFields = {
+          clientId: clientProjection
+        };
+
+        otherPopulates.forEach(pop => {
+          const path = typeof pop === 'object' ? pop.path : pop;
+          const select = typeof pop === 'object' && pop.select 
+            ? pop.select.split(' ').filter(s => s)
+            : [];
+          
+          const pathProjection = {
+            _id: `$${path}_populated._id`
+          };
+          
+          if (select.length > 0) {
+            select.forEach(field => {
+              pathProjection[field] = `$${path}_populated.${field}`;
+            });
+          } else {
+            // If no select specified, use the entire populated document
+            Object.keys(pathProjection).forEach(key => delete pathProjection[key]);
+            populatedFields[path] = `$${path}_populated`;
+            return;
+          }
+          
+          populatedFields[path] = pathProjection;
+        });
+
+        // Build exclusion list for temporary fields
+        const excludeFields = {
+          clientIdObjectId: 0,
+          clientId_populated: 0
+        };
+        otherPopulates.forEach(pop => {
+          const path = typeof pop === 'object' ? pop.path : pop;
+          excludeFields[`${path}_populated`] = 0;
+        });
+
+        // Final projection - merge populated fields with all original fields
+        pipeline.push({
+          $replaceRoot: {
+            newRoot: {
+              $mergeObjects: [
+                '$$ROOT',
+                populatedFields
+              ]
+            }
+          }
+        });
+
+        // Remove temporary fields
+        pipeline.push({
+          $project: excludeFields
+        });
+
+        const result = await this.aggregate(pipeline);
+        return result && result.length > 0 ? result[0] : null;
+      } else {
+        // Fall back to base implementation if no clientId population needed
+        return await super.findById(id, options);
+      }
+    } catch (error) {
+      throw new Error(`Failed to find ${this.model.modelName} by ID: ${error.message}`);
+    }
+  }
+
+  /**
    * Find tax filings by client ID
    * @param {string} clientId - Client ID
    * @param {Object} options - Query options
@@ -163,8 +336,7 @@ class TaxFilingRepository extends BaseRepository {
       const {
         page = 1,
         limit = 10,
-        sort = { createdAt: -1 },
-        select = '_id clientId year filingType status createdAt updatedAt'
+        sort = { createdAt: -1 }
       } = options;
 
       const skip = (page - 1) * limit;
