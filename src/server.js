@@ -155,6 +155,7 @@ function loadRoutes() {
   const routePathMappings = {
     'clientDocumentRoutes': '/api/documents',
     'formCRoutes': '/api/form-c',
+    'formRoutes': '/api/forms',
     'eInvoiceRoutes': '/api/e-invoices',
     'taxFilingRoutes': '/api/tax-filings',
     'clientRoutes': '/api/clients',

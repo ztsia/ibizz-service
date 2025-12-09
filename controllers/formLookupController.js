@@ -9,11 +9,12 @@ const { ERROR_CODES } = require('../utils/errorCodes');
  */
 exports.listItems = ApiResponse.asyncHandler(async (req, res, next) => {
     try {
-        const { page = 1, limit = 10, q } = req.query;
+        const { page = 1, limit = 10, perPage, q, soft_delete } = req.query;
         const options = {
             page: parseInt(page),
-            limit: parseInt(limit),
-            q
+            limit: parseInt(perPage || limit), // Support both perPage and limit
+            q,
+            soft_delete
         };
 
         const result = await FormLookupService.listItems(req.params.slug, options);
@@ -53,9 +54,12 @@ exports.getItem = ApiResponse.asyncHandler(async (req, res, next) => {
  */
 exports.createItem = ApiResponse.asyncHandler(async (req, res, next) => {
     try {
+        console.log(`[FormLookupController] createItem request received for slug: ${req.params.slug}`);
+        console.log('[FormLookupController] Request body:', req.body);
         const item = await FormLookupService.createItem(req.params.slug, req.body);
         return ApiResponse.success(res, item, 'Lookup item created successfully', 201);
     } catch (error) {
+        console.error('[FormLookupController] Error in createItem:', error);
         if (error.message === 'LOOKUP_TABLE_NOT_FOUND') {
             return ApiResponse.error(res, ERROR_CODES.RESOURCE_NOT_FOUND, `Lookup table "${req.params.slug}" not found`);
         }

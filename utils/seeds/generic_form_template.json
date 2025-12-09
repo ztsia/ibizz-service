@@ -74,6 +74,7 @@
                                 "id": "claims_table",
                                 "label": "claims",
                                 "inputType": "lookup",
+                                "lookupSlug": "claims",
                                 "addForm": "adjustment_item_form",
                                 "columns": [
                                     {
@@ -4051,6 +4052,7 @@
                                 "id": "provisions_table",
                                 "label": "provisions",
                                 "inputType": "lookup",
+                                "lookupSlug": "provisions",
                                 "addForm": "provisions_add_form",
                                 "displayFormat": "{provision} - {amount}",
                                 "columns": [
@@ -4287,6 +4289,7 @@
                                 "id": "other_income_list",
                                 "label": "other-income",
                                 "inputType": "lookup",
+                                "lookupSlug": "other-income",
                                 "addForm": "other_income_add_form",
                                 "columns": [
                                     {
@@ -4480,6 +4483,7 @@
                                 "id": "drp_list",
                                 "label": "discounts-royalties-premiums",
                                 "inputType": "lookup",
+                                "lookupSlug": "discounts-royalties-premiums",
                                 "addForm": "drp_add_form",
                                 "columns": [
                                     {
@@ -4628,6 +4632,7 @@
         ]
     },
     {
+        "id": "other_particulars", 
         "formName": "Other Particulars",
         "yearOfAssessment": 2025,
         "pages": [
@@ -6278,6 +6283,7 @@
                                 "id": "labuan_subsidiaries",
                                 "label": "labuan-entities",
                                 "inputType": "lookup",
+                                "lookupSlug": "labuan-entities",
                                 "columns": [
                                     {
                                         "key": "name",
@@ -6707,8 +6713,7 @@
                     }
                 ]
             }
-        ],
-        "id": "other_particulars"
+        ]
     },
     {
         "id": "cp204_form",
@@ -8772,6 +8777,7 @@
         ]
     },
     {
+        "id": "foreign_income",
         "formName": "Foreign Business/Partnership Income Received in Malaysia",
         "yearOfAssessment": 2025,
         "pages": [
@@ -8877,7 +8883,6 @@
                     }
                 ]
             }
-        ],
-        "id": "foreign_income"
+        ]
     }
 ]

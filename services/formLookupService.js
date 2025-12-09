@@ -20,13 +20,21 @@ class FormLookupService {
     static async listItems(slug, options = {}) {
         const { page = 1, limit = 10, q, soft_delete } = options;
 
+        console.log(`[FormLookupService] listItems called: slug=${slug}, options:`, options);
+
         const lookupTable = await formLookupTableRepo.findBySlug(slug);
 
         if (!lookupTable) {
+            console.error(`[FormLookupService] Lookup table not found: ${slug}`);
             throw new Error('LOOKUP_TABLE_NOT_FOUND');
         }
 
+        console.log(`[FormLookupService] Found table ${slug} with ${lookupTable.rows?.length || 0} rows`);
+
         let items = lookupTable.rows || [];
+
+        console.log(`[FormLookupService] Before soft_delete filter: ${items.length} items`);
+        console.log(`[FormLookupService] soft_delete option: "${soft_delete}"`);
 
         // Filter by soft_delete status
         // If soft_delete='true': return only deleted items
@@ -37,8 +45,10 @@ class FormLookupService {
             items = items.filter(item => !item.soft_delete);
         }
 
-        // Simple text search if query provided
-        if (q) {
+        console.log(`[FormLookupService] After soft_delete filter: ${items.length} items`);
+
+        // Simple text search if query provided (skip if q is the literal string 'undefined')
+        if (q && q !== 'undefined') {
             const query = q.toLowerCase();
             items = items.filter(item => {
                 return Object.values(item).some(value => {
@@ -82,92 +92,100 @@ class FormLookupService {
     }
 
     /**
-     * Create item in lookup table
+     * Create item in lookup table using atomic $push
      */
     static async createItem(slug, itemData) {
-        const lookupTable = await formLookupTableRepo.findBySlug(slug);
-
-        if (!lookupTable) {
-            throw new Error('LOOKUP_TABLE_NOT_FOUND');
-        }
+        console.log(`[FormLookupService] createItem called for slug: ${slug}`, itemData);
 
         // Generate ID if not provided
         if (!itemData.id) {
             itemData.id = `${slug}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
         }
 
-        lookupTable.rows.push(itemData);
-        await lookupTable.save();
+        console.log(`[FormLookupService] Pushing new item to table ${slug}:`, itemData);
 
+        // Use atomic $push to add item to rows array
+        const result = await formLookupTableRepo.updateBySlug(slug, {
+            $push: { rows: itemData }
+        });
+
+        if (!result) {
+            console.error(`[FormLookupService] Lookup table not found for slug: ${slug}`);
+            throw new Error('LOOKUP_TABLE_NOT_FOUND');
+        }
+
+        console.log(`[FormLookupService] Successfully saved item to table ${slug}`);
         return itemData;
     }
 
     /**
-     * Update item in lookup table
+     * Update item in lookup table using atomic $set
      */
     static async updateItem(slug, itemId, updateData) {
-        const lookupTable = await formLookupTableRepo.findBySlug(slug);
+        // First check if item exists
+        const existingItem = await this.getItem(slug, itemId);
 
-        if (!lookupTable) {
-            throw new Error('LOOKUP_TABLE_NOT_FOUND');
-        }
-
-        const itemIndex = lookupTable.rows.findIndex(row => row.id === itemId);
-
-        if (itemIndex === -1) {
-            throw new Error('LOOKUP_ITEM_NOT_FOUND');
-        }
-
-        // Update item while preserving ID
-        lookupTable.rows[itemIndex] = {
-            ...lookupTable.rows[itemIndex],
+        // Merge existing data with update data, preserving ID
+        const mergedItem = {
+            ...existingItem,
             ...updateData,
             id: itemId
         };
 
-        await lookupTable.save();
+        // Use positional operator $ to update the matched array element
+        const result = await formLookupTableRepo.updateOne(
+            { slug, 'rows.id': itemId },
+            { $set: { 'rows.$': mergedItem } }
+        );
 
-        return lookupTable.rows[itemIndex];
-    }
-
-    /**
-     * Delete item from lookup table
-     */
-    static async deleteItem(slug, itemId) {
-        const lookupTable = await formLookupTableRepo.findBySlug(slug);
-
-        if (!lookupTable) {
+        if (!result) {
             throw new Error('LOOKUP_TABLE_NOT_FOUND');
         }
 
-        const initialLength = lookupTable.rows.length;
-        lookupTable.rows = lookupTable.rows.filter(row => row.id !== itemId);
+        return mergedItem;
+    }
 
-        if (lookupTable.rows.length === initialLength) {
-            throw new Error('LOOKUP_ITEM_NOT_FOUND');
+    /**
+     * Delete item from lookup table using atomic $pull
+     */
+    static async deleteItem(slug, itemId) {
+        // First verify item exists
+        await this.getItem(slug, itemId);
+
+        // Use atomic $pull to remove item from rows array
+        const result = await formLookupTableRepo.updateBySlug(slug, {
+            $pull: { rows: { id: itemId } }
+        });
+
+        if (!result) {
+            throw new Error('LOOKUP_TABLE_NOT_FOUND');
         }
-
-        await lookupTable.save();
 
         return { deleted: true };
     }
 
     /**
-     * Batch delete items from lookup table
+     * Batch delete items from lookup table using atomic $pull
      */
     static async deleteItems(slug, itemIds) {
+        // Verify table exists first
         const lookupTable = await formLookupTableRepo.findBySlug(slug);
 
         if (!lookupTable) {
             throw new Error('LOOKUP_TABLE_NOT_FOUND');
         }
 
-        const initialLength = lookupTable.rows.length;
-        lookupTable.rows = lookupTable.rows.filter(row => !itemIds.includes(row.id));
+        const initialLength = lookupTable.rows.filter(row => !row.soft_delete).length;
 
-        const deletedCount = initialLength - lookupTable.rows.length;
+        // Use atomic $pull with $in to remove multiple items
+        await formLookupTableRepo.updateBySlug(slug, {
+            $pull: { rows: { id: { $in: itemIds } } }
+        });
 
-        await lookupTable.save();
+        // Fetch updated table to get accurate count
+        const updatedTable = await formLookupTableRepo.findBySlug(slug);
+        const finalLength = updatedTable.rows.filter(row => !row.soft_delete).length;
+        const deletedCount = initialLength - finalLength;
 
         return { deleted: deletedCount };
     }

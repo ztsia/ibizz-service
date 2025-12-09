@@ -12,9 +12,22 @@ exports.getFormTemplate = ApiResponse.asyncHandler(async (req, res, next) => {
     try {
         const { year } = req.query;
         const parsedYear = year ? parseInt(year, 10) : undefined;
+
+        console.log('[FormTemplate Controller] Request params:', { id: req.params.id, year: parsedYear });
+
         const template = await FormService.getFormTemplate(req.params.id, parsedYear);
+
+        console.log('[FormTemplate Controller] Template retrieved:', {
+            id: template.id,
+            formName: template.formName,
+            yearOfAssessment: template.yearOfAssessment,
+            pagesCount: template.pages?.length || 0,
+            hasPages: !!template.pages
+        });
+
         return ApiResponse.success(res, template, 'Form template retrieved successfully');
     } catch (error) {
+        console.error('[FormTemplate Controller] Error:', error.message);
         if (error.message === 'FORM_TEMPLATE_NOT_FOUND') {
             return ApiResponse.error(res, ERROR_CODES.RESOURCE_NOT_FOUND, `Form template with ID "${req.params.id}" not found`);
         }
