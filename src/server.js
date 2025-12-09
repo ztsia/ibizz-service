@@ -154,6 +154,7 @@ function loadRoutes() {
   // Special route path mappings for exceptions
   const routePathMappings = {
     'clientDocumentRoutes': '/api/documents',
+    'notificationRoutes': '/api/notifications',
     'formCRoutes': '/api/form-c',
     'eInvoiceRoutes': '/api/e-invoices',
     'taxFilingRoutes': '/api/tax-filings',

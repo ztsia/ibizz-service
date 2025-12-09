@@ -29,14 +29,6 @@ const TaxFillingFinancialItemSchema = new mongoose.Schema({
   pLItems: { type: [FinancialItemSchema], default: [] },
   // Balance Sheet Items
   bSItems: { type: [FinancialItemSchema], default: [] },
-  // P&L Statement Items (alternative format)
-  pAndLStatementItems: { type: [FinancialItemSchema], default: [] },
-  // Balance Sheet Items (alternative format)
-  balanceSheetItems: { type: [FinancialItemSchema], default: [] },
-  // Sheet mapping data
-  sheetMapping: { type: mongoose.Schema.Types.Mixed },
-  // Legacy items field for backward compatibility
-  items: { type: [FinancialItemSchema], default: [] },
   updatedAt: { type: Date, default: Date.now },
 }, { timestamps: true });
 

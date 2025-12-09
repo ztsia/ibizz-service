@@ -283,9 +283,6 @@ class TaxFilingService {
       // Financial items
       pLItems: financialItems?.pLItems || [],
       bSItems: financialItems?.bSItems || [],
-      pAndLStatementItems: financialItems?.pAndLStatementItems || [],
-      balanceSheetItems: financialItems?.balanceSheetItems || [],
-      sheetMapping: financialItems?.sheetMapping,
       
       // Review statuses - convert array back to Map format for frontend
       reviewStatuses: reviewStatuses?.statuses && reviewStatuses.statuses.length > 0
@@ -334,6 +331,38 @@ class TaxFilingService {
    * @param {string} userId - User ID
    * @returns {Promise<Object>} Updated tax filing
    */
+  /**
+   * Update tax filing with financial items from extraction result
+   * Simplified method for extraction job service to update financial items directly
+   * @param {string} taxFilingId - Tax filing ID
+   * @param {Object} financialItems - Financial items data (pLItems, bSItems)
+   * @param {string} userId - User ID (for authorization)
+   * @returns {Promise<Object>} Updated financial items
+   */
+  static async updateTaxFilingFromExtraction(taxFilingId, financialItems) {
+    const taxFilingRepo = new TaxFilingRepository();
+    const taxFiling = await taxFilingRepo.findById(taxFilingId);
+
+    if (!taxFiling) {
+      throw new Error('TAX_FILING_NOT_FOUND');
+    }
+
+
+    // Check if already submitted
+    if (taxFiling.isSubmitted) {
+      throw new Error('TAX_FILING_ALREADY_SUBMITTED');
+    }
+
+    // Update financial items directly
+    const financialItemRepo = new TaxFillingFinancialItemRepository();
+    const result = await financialItemRepo.upsertFinancialItemsByTaxFilingId(taxFilingId, {
+      pLItems: financialItems.pLItems || [],
+      bSItems: financialItems.bSItems || [],
+    });
+
+    return result;
+  }
+
   static async updateTaxFiling(taxFilingId, updateData, userRole, userId) {
     const taxFilingRepo = new TaxFilingRepository();
     const taxFiling = await taxFilingRepo.findById(taxFilingId);
@@ -354,7 +383,7 @@ class TaxFilingService {
 
     // Handle financials field - split data into multiple collections
     const updateQuery = { ...updateData };
-    const financials = updateData.financials || {};
+    const financials = updateData.data.financials || {};
     
     // Remove financials from main update query (will be handled separately)
     delete updateQuery.financials;
@@ -390,15 +419,22 @@ class TaxFilingService {
     
     // 2. Conversation data (messages) - store all message types including workflow
     // All messages (chat + workflow) go to messages array - no conversationHistory
-    if (financials.messages !== undefined) {
+    // Always save messages if provided (even if empty array) to ensure new messages are persisted
+    if (financials.messages !== undefined && financials.messages !== null) {
       const conversationRepo = new TaxFilingConversationRepository();
       
       // Process messages to ensure proper structure before saving
-      const processedMessages = (financials.messages || []).map((msg) => {
+      const processedMessages = (Array.isArray(financials.messages) ? financials.messages : []).map((msg) => {
         const processedMsg = {
           ...msg,
-          // Ensure timestamp is properly formatted
-          timestamp: msg.timestamp ? (msg.timestamp instanceof Date ? msg.timestamp : new Date(msg.timestamp)) : new Date(),
+          // Ensure timestamp is properly formatted (convert to Date object for MongoDB)
+          timestamp: msg.timestamp 
+            ? (msg.timestamp instanceof Date 
+                ? msg.timestamp 
+                : (typeof msg.timestamp === 'string' 
+                    ? new Date(msg.timestamp) 
+                    : new Date(msg.timestamp)))
+            : new Date(),
         };
         
         // For workflow messages, ensure type is set correctly and all fields preserved
@@ -433,17 +469,12 @@ class TaxFilingService {
     }
     
     // 4. Financial items (P&L, Balance Sheet)
-    if (financials.pLItems !== undefined || financials.bSItems !== undefined ||
-        financials.pAndLStatementItems !== undefined || financials.balanceSheetItems !== undefined ||
-        financials.sheetMapping !== undefined) {
+    if (financials.pLItems.length > 0 || financials.bSItems.length > 0) {
       const financialItemRepo = new TaxFillingFinancialItemRepository();
       collectionUpdates.push(
         financialItemRepo.upsertFinancialItemsByTaxFilingId(taxFilingId, {
           pLItems: financials.pLItems,
-          bSItems: financials.bSItems,
-          pAndLStatementItems: financials.pAndLStatementItems,
-          balanceSheetItems: financials.balanceSheetItems,
-          sheetMapping: financials.sheetMapping,
+          bSItems: financials.bSItems
         })
       );
     }
@@ -563,7 +594,12 @@ class TaxFilingService {
     
     // Execute all collection updates in parallel
     if (collectionUpdates.length > 0) {
-      await Promise.all(collectionUpdates);
+      try {
+        await Promise.all(collectionUpdates);
+      } catch (error) {
+        // Re-throw to ensure caller knows about the failure
+        throw new Error(`Failed to save some data to collections: ${error.message}`);
+      }
     }
     
     return updatedTaxFiling;

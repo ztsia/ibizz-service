@@ -19,6 +19,12 @@ const {
   extractDividendIncome,
   extractInterestIncome,
   extractRentalIncome,
+  getExtractionJob,
+  getExtractionJobs,
+  cancelExtractionJob,
+  getActiveJobByTaxFilingId,
+  cancelJobByTaxFilingId,
+  streamJobProgress,
 } = require('../controllers/aiDocumentController');
 const { auth } = require('../middleware/auth');
 
@@ -138,6 +144,48 @@ router.post('/extract-interest-income', auth, upload.single('document'), extract
  * @access  Private
  */
 router.post('/extract-rental-income', auth, upload.single('document'), extractRentalIncome);
+
+/**
+ * @route   GET /api/ai/documents/extraction-jobs
+ * @desc    Get user's extraction jobs
+ * @access  Private
+ */
+router.get('/extraction-jobs', auth, getExtractionJobs);
+
+/**
+ * @route   GET /api/ai/documents/extraction-jobs/tax-filing/:taxFilingId/active
+ * @desc    Get active extraction job by tax filing ID
+ * @access  Private
+ */
+router.get('/extraction-jobs/tax-filing/:taxFilingId/active', auth, getActiveJobByTaxFilingId);
+
+/**
+ * @route   POST /api/ai/documents/extraction-jobs/tax-filing/:taxFilingId/cancel
+ * @desc    Cancel active extraction job by tax filing ID
+ * @access  Private
+ */
+router.post('/extraction-jobs/tax-filing/:taxFilingId/cancel', auth, cancelJobByTaxFilingId);
+
+/**
+ * @route   GET /api/ai/documents/extraction-jobs/:jobId/stream
+ * @desc    Stream extraction job progress via SSE
+ * @access  Private
+ */
+router.get('/extraction-jobs/:jobId/stream', auth, streamJobProgress);
+
+/**
+ * @route   POST /api/ai/documents/extraction-jobs/:jobId/cancel
+ * @desc    Cancel an extraction job
+ * @access  Private
+ */
+router.post('/extraction-jobs/:jobId/cancel', auth, cancelExtractionJob);
+
+/**
+ * @route   GET /api/ai/documents/extraction-jobs/:jobId
+ * @desc    Get extraction job by ID
+ * @access  Private
+ */
+router.get('/extraction-jobs/:jobId', auth, getExtractionJob);
 
 /**
  * @route   GET /api/ai/documents/:documentId
