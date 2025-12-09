@@ -174,3 +174,5 @@ docker-compose.yml
 
 # Azure
 .azure/
+
+src_backup_feat_branch/
