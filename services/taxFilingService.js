@@ -15,7 +15,6 @@ const {
   TaxFilingManualEntryRepository,
   TaxFilingReviewStatusesRepository,
 } = require('../repositories');
-const { ERROR_CODES } = require('../utils/errorCodes');
 
 /**
  * Tax Filing Service
@@ -58,6 +57,7 @@ class TaxFilingService {
 
     // Prepare data for creation - remove _id and id fields to let MongoDB auto-generate _id
     // Frontend may send custom IDs (e.g., "tf_1765052383170_1jn24lxxy") which are not valid ObjectIds
+    // eslint-disable-next-line no-unused-vars
     const { _id, id, ...cleanTaxFilingData } = taxFilingData;
 
     // Create tax filing
@@ -78,6 +78,7 @@ class TaxFilingService {
           selectedAccountingPeriod: taxFilingData.selectedAccountingPeriod,
         });
       } catch (error) {
+        // eslint-disable-next-line no-console
         console.warn('Failed to save accounting period to workflow:', error);
         // Don't fail the creation if workflow save fails
       }
@@ -235,6 +236,7 @@ class TaxFilingService {
     ]);
 
     // Process messages to ensure proper structure and restore workflow messages
+    // All messages (chat + workflow) are stored in messages array - no conversationHistory
     let processedMessages = [];
     if (conversation?.messages && Array.isArray(conversation.messages)) {
       processedMessages = conversation.messages.map((msg) => {
@@ -245,9 +247,13 @@ class TaxFilingService {
         };
         
         // For workflow messages, ensure all workflow data is preserved
-        if (msg.type === 'workflow' || msg.component) {
+        if (msg.type === 'workflow' || msg.component || msg.workflowStep) {
           processedMsg.type = msg.type || 'workflow';
-          processedMsg.isWorkflowStep = true;
+          processedMsg.isWorkflowStep = msg.isWorkflowStep !== undefined ? msg.isWorkflowStep : true;
+          // Preserve all workflow-specific fields
+          if (msg.workflowStep) processedMsg.workflowStep = msg.workflowStep;
+          if (msg.component) processedMsg.component = msg.component;
+          if (msg.data) processedMsg.data = msg.data;
         }
         
         return processedMsg;
@@ -383,6 +389,7 @@ class TaxFilingService {
     }
     
     // 2. Conversation data (messages) - store all message types including workflow
+    // All messages (chat + workflow) go to messages array - no conversationHistory
     if (financials.messages !== undefined) {
       const conversationRepo = new TaxFilingConversationRepository();
       
@@ -394,10 +401,14 @@ class TaxFilingService {
           timestamp: msg.timestamp ? (msg.timestamp instanceof Date ? msg.timestamp : new Date(msg.timestamp)) : new Date(),
         };
         
-        // For workflow messages, ensure type is set correctly
+        // For workflow messages, ensure type is set correctly and all fields preserved
         if (msg.component || msg.workflowStep) {
           processedMsg.type = msg.type || 'workflow';
-          processedMsg.isWorkflowStep = true;
+          processedMsg.isWorkflowStep = msg.isWorkflowStep !== undefined ? msg.isWorkflowStep : true;
+          // Preserve all workflow-specific fields
+          if (msg.workflowStep) processedMsg.workflowStep = msg.workflowStep;
+          if (msg.component) processedMsg.component = msg.component;
+          if (msg.data) processedMsg.data = msg.data;
         }
         
         return processedMsg;
@@ -406,6 +417,7 @@ class TaxFilingService {
       collectionUpdates.push(
         conversationRepo.upsertConversation(taxFilingId, {
           messages: processedMessages,
+          // Don't save conversationHistory - everything is in messages
         })
       );
     }
@@ -476,22 +488,42 @@ class TaxFilingService {
     }
     
     // 7. Interest and rental income
-    if (financials.interestIncomeItems !== undefined || financials.rentalIncomeItems !== undefined) {
-      const incomeRepo = new TaxFilingIncomeRepository();
+    if (financials.interestIncomeItems !== undefined) {
+      const interestIncomeRepo = new InterestIncomeRepository();
       collectionUpdates.push(
-        incomeRepo.upsertByTaxFilingId(taxFilingId, {
-          interestIncomeItems: financials.interestIncomeItems,
-          rentalIncomeItems: financials.rentalIncomeItems,
+        interestIncomeRepo.upsertInterestIncomeByTaxFilingId(taxFilingId, {
+          items: financials.interestIncomeItems,
+        })
+      );
+    }
+    if (financials.rentalIncomeItems !== undefined) {
+      const rentalIncomeRepo = new RentalIncomeRepository();
+      collectionUpdates.push(
+        rentalIncomeRepo.upsertRentalIncomeByTaxFilingId(taxFilingId, {
+          items: financials.rentalIncomeItems,
         })
       );
     }
     
     // 8. Capital allowance
     if (financials.capitalAllowanceItems !== undefined) {
-      const capitalAllowanceRepo = new TaxFilingCapitalAllowanceRepository();
+      const capitalAllowanceRepo = new CapitalAllowanceRepository();
+      // Convert items format to assets format for the repository
+      const assets = financials.capitalAllowanceItems.map(item => ({
+        id: item.id,
+        description: item.assetDescription,
+        assetType: item.assetCategory,
+        yearAcquired: item.year,
+        dateAcquired: item.purchaseDate,
+        cost: item.purchaseCost,
+        allowanceRate: item.allowanceRate,
+        allowanceAmount: item.allowanceAmount,
+        writtenDownValue: item.remainingValue,
+        remarks: item.remarks,
+      }));
       collectionUpdates.push(
-        capitalAllowanceRepo.upsertByTaxFilingId(taxFilingId, {
-          items: financials.capitalAllowanceItems,
+        capitalAllowanceRepo.upsertCapitalAllowanceByTaxFilingId(taxFilingId, {
+          assets,
         })
       );
     }
@@ -544,6 +576,7 @@ class TaxFilingService {
    * @param {string} userId - User ID
    * @returns {Promise<boolean>} Success status
    */
+  // eslint-disable-next-line no-unused-vars
   static async deleteTaxFiling(taxFilingId, userRole, userId) {
     const taxFilingRepo = new TaxFilingRepository();
     const taxFiling = await taxFilingRepo.findById(taxFilingId);
@@ -578,6 +611,7 @@ class TaxFilingService {
    * @param {string} userId - User ID
    * @returns {Promise<Object>} Tax calculation
    */
+  // eslint-disable-next-line no-unused-vars
   static async calculateTaxLiability(taxFilingId, userId) {
     const taxFilingRepo = new TaxFilingRepository();
     const taxFiling = await taxFilingRepo.findById(taxFilingId);
@@ -631,6 +665,7 @@ class TaxFilingService {
    * @param {string} userId - User ID
    * @returns {Promise<Object>} Updated tax filing
    */
+  // eslint-disable-next-line no-unused-vars
   static async submitTaxFiling(taxFilingId, userId) {
     const taxFilingRepo = new TaxFilingRepository();
     const taxFiling = await taxFilingRepo.findById(taxFilingId);

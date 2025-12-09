@@ -4,7 +4,6 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const compression = require('compression');
-const rateLimit = require('express-rate-limit');
 const fs = require('fs');
 const path = require('path');
 require('dotenv').config();
@@ -46,9 +45,18 @@ if (!config.mongodbUri && process.env.NODE_ENV === 'production') {
   process.exit(1);
 }
 
-if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
-  logger.error('❌ JWT_SECRET is required in production');
-  process.exit(1);
+// JWT_SECRET validation - required in all environments
+if (!process.env.JWT_SECRET) {
+  if (process.env.NODE_ENV === 'production') {
+    logger.error('❌ JWT_SECRET is required in production');
+    process.exit(1);
+  } else {
+    // Development fallback - generate a random secret if not set
+    const crypto = require('crypto');
+    process.env.JWT_SECRET = crypto.randomBytes(64).toString('hex');
+    logger.warn('⚠️  JWT_SECRET not set. Generated a temporary secret for development.');
+    logger.warn('⚠️  Please set JWT_SECRET in your .env file for production use.');
+  }
 }
 
 logger.info('🚀 Starting iBizzTax server...');
@@ -118,23 +126,6 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(sanitizeInput);
 
 
-// Stricter rate limiter for authentication endpoints
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // 5 requests per window
-  message: {
-    success: false,
-    error: {
-      code: 1801,
-      message: 'Too many authentication attempts, please try again later.',
-    }
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-app.use('/api/users/login', authLimiter);
-app.use('/api/users/register', authLimiter);
 
 
 logger.info('✅ Middleware configured');
