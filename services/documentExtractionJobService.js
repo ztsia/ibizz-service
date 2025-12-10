@@ -72,13 +72,25 @@ class DocumentExtractionJobService {
         return;
       }
 
+      // Validate buffer exists before marking as processing
+      if (!job.fileBuffer) {
+        // File buffer is missing - mark as failed immediately (don't retry)
+        console.error(`Job ${jobId} cannot be processed: file buffer is missing`);
+        await job.markAsFailed({
+          message: 'File buffer is missing. The file may not have been uploaded correctly.',
+          code: 'FILE_BUFFER_MISSING',
+          details: {
+            fileName: job.fileName,
+            fileSize: job.fileSize,
+            retryCount: job.retryCount
+          }
+        });
+        await this.sendCompletionNotification(job, false);
+        return;
+      }
+
       // Mark as processing
       await job.markAsProcessing();
-
-      // Validate buffer integrity before transmission
-      if (!job.fileBuffer) {
-        throw new Error('FILE_BUFFER_MISSING');
-      }
 
       // Check buffer size matches expected file size (with small tolerance for MongoDB storage)
       const bufferSize = Buffer.isBuffer(job.fileBuffer) ? job.fileBuffer.length : 0;
@@ -137,11 +149,45 @@ class DocumentExtractionJobService {
       console.error(`Error processing job ${jobId}:`, error);
       
       try {
-        // Note: Don't need fileBuffer for retry check, just status
-        const job = await DocumentExtractionJob.findById(jobId);
+        // Check if this is a non-retryable error (file buffer missing/empty/corrupted)
+        const isNonRetryableError = 
+          error.message === 'FILE_BUFFER_MISSING' || 
+          error.message === 'FILE_BUFFER_EMPTY' || 
+          error.message === 'FILE_BUFFER_CORRUPTED';
+        
+        const job = await DocumentExtractionJob.findById(jobId).select('+fileBuffer');
         if (job) {
-          // Check if we should retry
-          if (job.retryCount < job.maxRetries) {
+          // If file buffer is missing and this is a retryable error, check if buffer exists before retrying
+          const shouldCheckBuffer = !isNonRetryableError && job.retryCount < job.maxRetries;
+          
+          if (shouldCheckBuffer && (!job.fileBuffer || job.fileBuffer.length === 0)) {
+            // File buffer is missing/empty, mark as failed immediately (non-retryable)
+            console.error(`Job ${jobId} cannot be retried: file buffer is missing or empty`);
+            await job.markAsFailed({
+              message: 'File buffer is missing or empty. Cannot retry job.',
+              code: 'FILE_BUFFER_MISSING',
+              details: {
+                retryCount: job.retryCount,
+                maxRetries: job.maxRetries,
+                originalError: error.message
+              }
+            });
+            await this.sendCompletionNotification(job, false);
+          } else if (isNonRetryableError || job.retryCount >= job.maxRetries) {
+            // Non-retryable error or max retries reached, mark as failed
+            await job.markAsFailed({
+              message: error.message || 'Extraction failed after retries',
+              code: error.code || (isNonRetryableError ? error.message : 'EXTRACTION_ERROR'),
+              details: {
+                response: error.response?.data,
+                status: error.response?.status,
+                retryCount: job.retryCount,
+                maxRetries: job.maxRetries
+              }
+            });
+            await this.sendCompletionNotification(job, false);
+          } else {
+            // Retryable error with buffer available, retry
             job.retryCount += 1;
             job.status = 'pending';
             job.progressMessage = `Retrying... (${job.retryCount}/${job.maxRetries})`;
@@ -153,19 +199,6 @@ class DocumentExtractionJobService {
                 console.error(`Error retrying job ${jobId}:`, err);
               });
             }, 5000 * job.retryCount); // Exponential backoff
-          } else {
-            // Max retries reached, mark as failed
-            await job.markAsFailed({
-              message: error.message || 'Extraction failed after retries',
-              code: error.code || 'EXTRACTION_ERROR',
-              details: {
-                response: error.response?.data,
-                status: error.response?.status
-              }
-            });
-
-            // Send failure notification
-            await this.sendCompletionNotification(job, false);
           }
         }
       } catch (saveError) {
