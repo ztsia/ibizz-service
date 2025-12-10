@@ -28,13 +28,15 @@ class TaxFilingService {
    * @returns {Promise<Object>} Created tax filing
    */
   static async createTaxFiling(taxFilingData, userId) {
-    const { clientId, taxYear, filingType } = taxFilingData;
+    // Normalize field names: support both 'year' and 'taxYear' from frontend
+    const normalizedTaxYear = taxFilingData.taxYear || taxFilingData.year;
+    const { clientId, filingType } = taxFilingData;
 
     // Validate required fields
     if (!clientId) {
       throw new Error('CLIENT_ID_REQUIRED');
     }
-    if (!taxYear) {
+    if (!normalizedTaxYear) {
       throw new Error('TAX_YEAR_REQUIRED');
     }
     if (!filingType) {
@@ -48,21 +50,24 @@ class TaxFilingService {
       throw new Error('CLIENT_NOT_FOUND');
     }
 
-    // Check if tax filing already exists for this client and year (unique constraint)
+    // Check if tax filing already exists for this client and tax year
+    // This validation prevents database constraint errors and provides user-friendly error messages
     const taxFilingRepo = new TaxFilingRepository();
-    const existingFiling = await taxFilingRepo.findByClientAndYear(clientId, taxYear);
+    const existingFiling = await taxFilingRepo.findByClientAndYear(clientId, normalizedTaxYear);
     if (existingFiling) {
       throw new Error('TAX_FILING_ALREADY_EXISTS');
     }
 
-    // Prepare data for creation - remove _id and id fields to let MongoDB auto-generate _id
+    // Prepare data for creation - remove _id, id, and year fields to let MongoDB auto-generate _id
     // Frontend may send custom IDs (e.g., "tf_1765052383170_1jn24lxxy") which are not valid ObjectIds
+    // Also remove 'year' field to prevent conflicts with old index on 'year' field
     // eslint-disable-next-line no-unused-vars
-    const { _id, id, ...cleanTaxFilingData } = taxFilingData;
+    const { _id, id, year, ...cleanTaxFilingData } = taxFilingData;
 
-    // Create tax filing
+    // Create tax filing - ensure taxYear is always set (not year)
     const taxFiling = await taxFilingRepo.create({
       ...cleanTaxFilingData,
+      taxYear: normalizedTaxYear, // Always use taxYear, not year
       userId,
       filingStatus: 'draft',
       submissionStatus: 'pending',

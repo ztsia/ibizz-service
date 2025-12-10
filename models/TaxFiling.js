@@ -124,7 +124,8 @@ const taxFilingSchema = new mongoose.Schema({
 
 // Indexes for better query performance
 // Unique index to prevent duplicate tax filings for the same client and year
-taxFilingSchema.index({ clientId: 1, taxYear: 1 }, { unique: true });
+// Sparse index allows null values to be ignored (multiple nulls won't violate uniqueness)
+taxFilingSchema.index({ clientId: 1, taxYear: 1 }, { unique: true, sparse: true });
 taxFilingSchema.index({ userId: 1 });
 taxFilingSchema.index({ filingStatus: 1 });
 taxFilingSchema.index({ submissionStatus: 1 });
