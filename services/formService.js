@@ -140,6 +140,11 @@ class FormService {
             }
         }
 
+        // Generate submissionId for new submission if not provided
+        if (!submissionData.submissionId) {
+            submissionData.submissionId = `${submissionData.templateId}_${submissionData.year}_${Date.now()}`;
+        }
+
         // Create new submission
         return await formSubmissionRepo.create(submissionData);
     }
