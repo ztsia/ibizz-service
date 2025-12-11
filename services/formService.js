@@ -100,13 +100,20 @@ class FormService {
      * Sanitizes data before saving:
      * - Filters out soft_delete items from array fields
      * - Removes _data suffix fields (used for formula calculations, not for persistence)
+     * 
+     * Logic:
+     * 1. If submissionId is provided and exists, update it.
+     * 2. If submissionId is not provided (or not found), check if a submission for the same templateId + year exists.
+     *    - If yes, update that existing submission.
+     *    - If no, create a new submission.
      */
     static async saveFormSubmission(submissionData) {
-        const { submissionId, data } = submissionData;
+        const { submissionId, templateId, year, data } = submissionData;
 
         // Sanitize the submission data
+        let sanitizedData = data;
         if (data && typeof data === 'object') {
-            const sanitizedData = {};
+            sanitizedData = {};
 
             for (const [key, value] of Object.entries(data)) {
                 // Skip _data suffix fields (used for formula calculations, not for persistence)
@@ -127,26 +134,62 @@ class FormService {
                     sanitizedData[key] = value;
                 }
             }
-
-            submissionData.data = sanitizedData;
         }
 
-        if (submissionId) {
-            // Try to update existing submission
-            const existingSubmission = await formSubmissionRepo.findBySubmissionId(submissionId);
+        const sanitizedSubmissionData = {
+            ...submissionData,
+            data: sanitizedData,
+        };
 
+        // 1. If submissionId is provided, try to find and update it
+        if (submissionId) {
+            const existingSubmission = await formSubmissionRepo.findBySubmissionId(submissionId);
             if (existingSubmission) {
-                return await formSubmissionRepo.updateBySubmissionId(submissionId, submissionData);
+                console.log(`[FormService] Updating existing submission by submissionId: ${submissionId}`);
+                return await formSubmissionRepo.updateBySubmissionId(submissionId, sanitizedSubmissionData);
+            }
+            // submissionId was provided but not found. Fall through to check by templateId+year.
+            console.log(`[FormService] submissionId ${submissionId} not found, checking by templateId+year`);
+        }
+
+        // 2. Check if a submission for the same templateId + year + companyId already exists
+        const companyId = submissionData.companyId;
+        if (templateId && year !== undefined && year !== null) {
+            const duplicateQuery = { templateId, year };
+            // If companyId is provided, include it in the duplicate check
+            if (companyId) {
+                duplicateQuery.companyId = companyId;
+            }
+            const existingByYearAndTemplate = await formSubmissionRepo.findOne(duplicateQuery);
+            if (existingByYearAndTemplate) {
+                console.log(`[FormService] Found existing submission for templateId=${templateId}, year=${year}, companyId=${companyId}. Updating it.`);
+                return await formSubmissionRepo.updateBySubmissionId(existingByYearAndTemplate.submissionId, sanitizedSubmissionData);
             }
         }
 
-        // Generate submissionId for new submission if not provided
-        if (!submissionData.submissionId) {
-            submissionData.submissionId = `${submissionData.templateId}_${submissionData.year}_${Date.now()}`;
-        }
+        // 3. No existing submission found. Create a new one.
+        // Generate submissionId for new submission
+        sanitizedSubmissionData.submissionId = `${templateId}_${year}_${Date.now()}`;
+        console.log(`[FormService] Creating new submission: ${sanitizedSubmissionData.submissionId}`);
 
-        // Create new submission
-        return await formSubmissionRepo.create(submissionData);
+        try {
+            return await formSubmissionRepo.create(sanitizedSubmissionData);
+        } catch (error) {
+            // Handle duplicate key error (E11000) for templateId + year unique index
+            if (error.code === 11000 || (error.message && error.message.includes('E11000'))) {
+                console.warn(`[FormService] Race condition detected: Submission for templateId=${templateId}, year=${year} already exists.`);
+
+                // Retry update on the existing record
+                const existing = await formSubmissionRepo.findOne({ templateId, year });
+                if (existing) {
+                    console.log(`[FormService] Recovering from race condition: Updating existing submission ${existing.submissionId}`);
+                    // Use the existing submissionId to update
+                    return await formSubmissionRepo.updateBySubmissionId(existing.submissionId, sanitizedSubmissionData);
+                }
+            }
+            // If it's not a duplicate key error or recovery failed, rethrow
+            throw error;
+        }
     }
 
     /**
@@ -163,10 +206,17 @@ class FormService {
     }
 
     /**
-     * Get submission by year
+     * Get submission by year, optionally filtered by companyIds
+     * @param {number} year - Year to filter by
+     * @param {string[]|null} companyIds - Optional array of company IDs to filter by
      */
-    static async getSubmissionByYear(year) {
-        const submissions = await formSubmissionRepo.findByYear(year);
+    static async getSubmissionByYear(year, companyIds = null) {
+        const query = { year };
+        // If companyIds provided, filter by them using $in operator
+        if (companyIds && companyIds.length > 0) {
+            query.companyId = { $in: companyIds };
+        }
+        const submissions = await formSubmissionRepo.find(query, { sort: { updatedAt: -1 } });
 
         if (!submissions || submissions.length === 0) {
             throw new Error('FORM_SUBMISSION_NOT_FOUND');
@@ -176,10 +226,20 @@ class FormService {
     }
 
     /**
-     * Get latest submission
+     * Get latest submission, optionally filtered by companyIds
+     * @param {string[]|null} companyIds - Optional array of company IDs to filter by
      */
-    static async getLatestSubmission() {
-        const submission = await formSubmissionRepo.findLatest();
+    static async getLatestSubmission(companyIds = null) {
+        let submission;
+        if (companyIds && companyIds.length > 0) {
+            // Find latest submission matching any of the companyIds
+            submission = await formSubmissionRepo.findOne(
+                { companyId: { $in: companyIds } },
+                { sort: { updatedAt: -1 } }
+            );
+        } else {
+            submission = await formSubmissionRepo.findLatest();
+        }
 
         if (!submission) {
             throw new Error('FORM_SUBMISSION_NOT_FOUND');
@@ -200,6 +260,10 @@ class FormService {
         }
         if (filters.templateId) {
             query.templateId = filters.templateId;
+        }
+        // Filter by companyIds using $in operator
+        if (filters.companyIds && filters.companyIds.length > 0) {
+            query.companyId = { $in: filters.companyIds };
         }
 
         const result = await formSubmissionRepo.paginate(query, {

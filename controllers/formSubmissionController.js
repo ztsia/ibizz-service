@@ -33,10 +33,12 @@ exports.getFormSubmission = ApiResponse.asyncHandler(async (req, res, next) => {
  * @desc    Get submission by year
  * @route   GET /api/forms/submissions/year/:year
  * @access  Private
+ * @query   companyIds - comma-separated list of company IDs to filter by
  */
 exports.getSubmissionByYear = ApiResponse.asyncHandler(async (req, res, next) => {
     try {
-        const submission = await FormService.getSubmissionByYear(parseInt(req.params.year));
+        const companyIds = req.query.companyIds ? req.query.companyIds.split(',').filter(Boolean) : null;
+        const submission = await FormService.getSubmissionByYear(parseInt(req.params.year), companyIds);
         return ApiResponse.success(res, submission, 'Form submission retrieved successfully');
     } catch (error) {
         if (error.message === 'FORM_SUBMISSION_NOT_FOUND') {
@@ -50,10 +52,12 @@ exports.getSubmissionByYear = ApiResponse.asyncHandler(async (req, res, next) =>
  * @desc    Get latest submission
  * @route   GET /api/forms/submissions/latest
  * @access  Private
+ * @query   companyIds - comma-separated list of company IDs to filter by
  */
 exports.getLatestSubmission = ApiResponse.asyncHandler(async (req, res, next) => {
     try {
-        const submission = await FormService.getLatestSubmission();
+        const companyIds = req.query.companyIds ? req.query.companyIds.split(',').filter(Boolean) : null;
+        const submission = await FormService.getLatestSubmission(companyIds);
         return ApiResponse.success(res, submission, 'Latest form submission retrieved successfully');
     } catch (error) {
         if (error.message === 'FORM_SUBMISSION_NOT_FOUND') {
@@ -67,13 +71,15 @@ exports.getLatestSubmission = ApiResponse.asyncHandler(async (req, res, next) =>
  * @desc    Get all submissions
  * @route   GET /api/forms/submissions
  * @access  Private
+ * @query   companyIds - comma-separated list of company IDs to filter by
  */
 exports.getAllSubmissions = ApiResponse.asyncHandler(async (req, res, next) => {
-    const { page = 1, limit = 10, year, templateId } = req.query;
+    const { page = 1, limit = 10, year, templateId, companyIds } = req.query;
 
     const filters = {};
     if (year) filters.year = parseInt(year);
     if (templateId) filters.templateId = templateId;
+    if (companyIds) filters.companyIds = companyIds.split(',').filter(Boolean);
 
     const options = {
         page: parseInt(page),

@@ -16,9 +16,10 @@ class FormLookupService {
      * @param {number} options.limit - Items per page (default: 10)
      * @param {string} options.q - Search query
      * @param {string} options.soft_delete - Filter by soft_delete status ('true' for deleted, 'false'/undefined for active)
+     * @param {string[]} options.companyIds - Filter by company IDs (for dynamic tables)
      */
     static async listItems(slug, options = {}) {
-        const { page = 1, limit = 10, q, soft_delete } = options;
+        const { page = 1, limit = 10, q, soft_delete, companyIds } = options;
 
         console.log(`[FormLookupService] listItems called: slug=${slug}, options:`, options);
 
@@ -46,6 +47,19 @@ class FormLookupService {
         }
 
         console.log(`[FormLookupService] After soft_delete filter: ${items.length} items`);
+
+        // Filter by companyIds (for dynamic tables with company-specific data)
+        // If companyIds provided: Return ONLY items matching those companyIds (strict isolation)
+        // If companyIds NOT provided: Return ONLY items with no companyId (global/shared items)
+        if (companyIds && companyIds.length > 0) {
+            console.log(`[FormLookupService] Filtering by companyIds:`, companyIds);
+            items = items.filter(item => item.companyId && companyIds.includes(item.companyId));
+            console.log(`[FormLookupService] After companyIds filter: ${items.length} items`);
+        } else {
+            // No companyIds provided - return only global items (no companyId field)
+            items = items.filter(item => !item.companyId);
+            console.log(`[FormLookupService] Returning global items (no companyId): ${items.length} items`);
+        }
 
         // Simple text search if query provided (skip if q is the literal string 'undefined')
         if (q && q !== 'undefined') {
@@ -188,6 +202,61 @@ class FormLookupService {
         const deletedCount = initialLength - finalLength;
 
         return { deleted: deletedCount };
+    }
+
+    /**
+     * Bulk soft delete items (mark as deleted, keep in DB for history)
+     * @param {string} slug - Lookup table slug
+     * @param {string[]} itemIds - Array of item IDs to soft delete
+     */
+    static async bulkSoftDeleteItems(slug, itemIds) {
+        const lookupTable = await formLookupTableRepo.findBySlug(slug);
+
+        if (!lookupTable) {
+            throw new Error('LOOKUP_TABLE_NOT_FOUND');
+        }
+
+        // Count active items before update
+        const activeBeforeCount = lookupTable.rows.filter(
+            row => itemIds.includes(row.id) && !row.soft_delete
+        ).length;
+
+        // Update each matching item to set soft_delete = true
+        // Using $set with arrayFilters for efficient bulk update
+        await formLookupTableRepo.updateOne(
+            { slug },
+            { $set: { 'rows.$[elem].soft_delete': true } },
+            { arrayFilters: [{ 'elem.id': { $in: itemIds } }] }
+        );
+
+        return { deleted: activeBeforeCount };
+    }
+
+    /**
+     * Bulk restore items (set soft_delete = false)
+     * @param {string} slug - Lookup table slug
+     * @param {string[]} itemIds - Array of item IDs to restore
+     */
+    static async bulkRestoreItems(slug, itemIds) {
+        const lookupTable = await formLookupTableRepo.findBySlug(slug);
+
+        if (!lookupTable) {
+            throw new Error('LOOKUP_TABLE_NOT_FOUND');
+        }
+
+        // Count soft-deleted items before update
+        const deletedBeforeCount = lookupTable.rows.filter(
+            row => itemIds.includes(row.id) && row.soft_delete === true
+        ).length;
+
+        // Update each matching item to set soft_delete = false
+        await formLookupTableRepo.updateOne(
+            { slug },
+            { $set: { 'rows.$[elem].soft_delete': false } },
+            { arrayFilters: [{ 'elem.id': { $in: itemIds } }] }
+        );
+
+        return { restored: deletedBeforeCount };
     }
 
     /**

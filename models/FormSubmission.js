@@ -21,6 +21,11 @@ const formSubmissionSchema = new mongoose.Schema({
         required: [true, 'Year is required'],
         index: true
     },
+    companyId: {
+        type: String,
+        index: true,
+        default: null
+    },
     data: {
         type: mongoose.Schema.Types.Mixed,
         default: {}
