@@ -1,0 +1,56 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>FA Reconciliation</title>
+    <style>
+      body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #1f2937; }
+      .title { font-size: 16px; font-weight: bold; margin-bottom: 12px; }
+      .meta { font-size: 11px; color: #6b7280; margin-bottom: 8px; }
+      table { width: 100%; border-collapse: collapse; }
+      td { padding: 6px 8px; vertical-align: top; }
+      .label { font-weight: 600; }
+      .rm { text-align: right; width: 140px; }
+      .section { margin-top: 8px; font-weight: 700; }
+      .row { border-top: 1px solid #e5e7eb; }
+      .code { font-weight: 700; margin-right: 6px; }
+    </style>
+  </head>
+  <body>
+    <div class="title">RECONCILIATION OF FIXED ASSETS</div>
+    {{#if companyName}}
+    <div class="meta">{{companyName}} • {{reportDate}}</div>
+    {{/if}}
+    <table>
+      <tbody>
+        <tr class="row">
+          <td class="label">BALANCE AS PER FINANCIAL STATEMENTS</td>
+          <td class="rm">{{fsBalance}}</td>
+        </tr>
+        {{#if lessItems.length}}
+        <tr><td class="section">Less :</td><td></td></tr>
+        {{#each lessItems}}
+        <tr class="row">
+          <td><span class="code">{{code}}</span>{{label}} — {{description}}</td>
+          <td class="rm">{{amount}}</td>
+        </tr>
+        {{/each}}
+        {{/if}}
+        {{#if addItems.length}}
+        <tr><td class="section">Add :</td><td></td></tr>
+        {{#each addItems}}
+        <tr class="row">
+          <td><span class="code">{{code}}</span>{{label}} — {{description}}</td>
+          <td class="rm">{{amount}}</td>
+        </tr>
+        {{/each}}
+        {{/if}}
+        <tr class="row">
+          <td class="label">BALANCE AS PER CAPITAL ALLOWANCE SCHEDULE</td>
+          <td class="rm">{{caBalance}}</td>
+        </tr>
+      </tbody>
+    </table>
+  </body>
+</html>
+

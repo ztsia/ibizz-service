@@ -34,6 +34,8 @@ async function processFile(fileId, buffer, progressCallback) {
         const caHints = ['iaPercentage','aaPercentage','qualifyingCost','claimCA']
         const isHP = hpHints.some(k => rec[k] !== undefined && rec[k] !== '')
         const isCA = caHints.some(k => rec[k] !== undefined && rec[k] !== '')
+        rec.isHP = !!isHP
+        rec.claimCA = !!isCA
         rec.recordType = isHP ? 'hirePurchase' : (isCA ? 'capitalAllowance' : 'fixedAsset')
         const costBF = safeNumber(rec.costBF)
         const costAddition = safeNumber(rec.costAddition)
