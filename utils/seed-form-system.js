@@ -39,7 +39,12 @@ async function seedFormSystem() {
         // Seed Form Templates and Lookup Data
         if (fs.existsSync(templatesPath)) {
             console.log('📄 Processing form templates...');
-            const templatesData = JSON.parse(fs.readFileSync(templatesPath, 'utf8'));
+            let content = fs.readFileSync(templatesPath, 'utf8');
+            // Strip BOM if present
+            if (content.charCodeAt(0) === 0xFEFF) {
+                content = content.slice(1);
+            }
+            const templatesData = JSON.parse(content);
             const templates = Array.isArray(templatesData) ? templatesData : [templatesData];
 
             let templateCount = 0;

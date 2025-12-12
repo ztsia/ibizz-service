@@ -121,6 +121,7 @@ The `"fixed_table"` input type provides a highly flexible and dynamic table stru
 - **`allowAddRow` (Boolean, Optional):** If `true`, an "Add Row" button will be displayed, allowing users to append new rows to the table. Defaults to `false`.
 - **`initialRows` (Number, Optional):** If no `fixedRows` are defined and no existing data is provided, this specifies how many empty rows should be displayed initially. Defaults to `0`.
 - **`showNoColumn` (Boolean, Optional):** If `true`, displays a "No." column at the start of the table showing the row index (1, 2, 3...). This column also includes a drag handle for reordering rows. The row numbers automatically update after drag-and-drop operations. Defaults to `false`.
+- **`disableSorting` (Boolean, Optional):** If `true`, disables both column header sorting (click to sort) and row drag-and-drop reordering. The sort icons and drag handles will be hidden. Defaults to `false`.
 
 **Formulas in `fixed_table`:**
 
