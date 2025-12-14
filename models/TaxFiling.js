@@ -115,7 +115,13 @@ const taxFilingSchema = new mongoose.Schema({
   stepCompletionStatus: {
     type: mongoose.Schema.Types.Mixed,
     default: {}
-  }
+  },
+  // Reference to document extractions
+  // Note: Use DocumentExtraction.getByTaxFiling(taxFilingId) to retrieve
+  documentExtractionIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'DocumentExtraction'
+  }]
 }, {
   timestamps: true,
   toJSON: { virtuals: true },
@@ -141,6 +147,13 @@ taxFilingSchema.virtual('statusDisplay').get(function() {
 // Virtual for tax year display
 taxFilingSchema.virtual('taxYearDisplay').get(function() {
   return `Tax Year ${this.taxYear}`;
+});
+
+// Virtual for document extractions
+taxFilingSchema.virtual('documentExtractions', {
+  ref: 'DocumentExtraction',
+  localField: '_id',
+  foreignField: 'taxFilingId'
 });
 
 // Pre-populate related data

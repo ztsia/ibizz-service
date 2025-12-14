@@ -15,6 +15,9 @@ const {
   TaxFilingManualEntryRepository,
   TaxFilingReviewStatusesRepository,
 } = require('../repositories');
+const IncomeStatement = require('../models/IncomeStatement');
+const BalanceSheet = require('../models/BalanceSheet');
+const ManufacturingAccount = require('../models/ManufacturingAccount');
 
 /**
  * Tax Filing Service
@@ -212,6 +215,7 @@ class TaxFilingService {
     }
 
     // Load all related data from separate collections in parallel
+    const DocumentExtraction = require('../models/DocumentExtraction');
     const [
       workflow,
       conversation,
@@ -225,6 +229,10 @@ class TaxFilingService {
       adjustments,
       manualEntry,
       taxResults,
+      incomeStatements,
+      balanceSheets,
+      manufacturingAccounts,
+      documentExtractions,
     ] = await Promise.all([
       new TaxFilingWorkflowRepository().getWorkflowByTaxFilingId(taxFilingId).catch(() => null),
       new TaxFilingConversationRepository().getConversationByTaxFilingId(taxFilingId).catch(() => null),
@@ -238,7 +246,19 @@ class TaxFilingService {
       new TaxFilingAdjustmentsRepository().getAdjustmentsByTaxFilingId(taxFilingId).catch(() => null),
       new TaxFilingManualEntryRepository().findByTaxFilingId(taxFilingId).catch(() => null),
       new TaxFilingTaxResultsRepository().findByTaxFilingId(taxFilingId).catch(() => null),
+      IncomeStatement.getLatestByTaxFiling(taxFilingId).catch(() => null),
+      BalanceSheet.getLatestByTaxFiling(taxFilingId).catch(() => null),
+      ManufacturingAccount.getLatestByTaxFiling(taxFilingId).catch(() => null),
+      DocumentExtraction.getByTaxFiling(taxFilingId).catch(() => []),
     ]);
+
+    // Aggregate financial items from new models
+    const aggregatedFinancialItems = this.aggregateFinancialItemsFromModels({
+      incomeStatements,
+      balanceSheets,
+      manufacturingAccounts,
+      legacyFinancialItems: financialItems,
+    });
 
     // Process messages to ensure proper structure and restore workflow messages
     // All messages (chat + workflow) are stored in messages array - no conversationHistory
@@ -285,9 +305,9 @@ class TaxFilingService {
       // Document data
       uploadedFiles: documents?.uploadedFiles || [],
       
-      // Financial items
-      pLItems: financialItems?.pLItems || [],
-      bSItems: financialItems?.bSItems || [],
+      // Financial items - aggregated from new models
+      pLItems: aggregatedFinancialItems.pLItems,
+      bSItems: aggregatedFinancialItems.bSItems,
       
       // Review statuses - convert array back to Map format for frontend
       reviewStatuses: reviewStatuses?.statuses && reviewStatuses.statuses.length > 0
@@ -323,6 +343,16 @@ class TaxFilingService {
       
       // Tax results
       taxResults: taxResults?.taxResults,
+      
+      // Extraction records - include full documents for visualization
+      extractionRecords: {
+        incomeStatement: incomeStatements,
+        balanceSheet: balanceSheets,
+        manufacturingAccount: manufacturingAccounts,
+      },
+      
+      // Full extraction records (DocumentExtraction) - for comparison view
+      documentExtractions: documentExtractions || [],
     };
 
     return taxFiling;
@@ -358,12 +388,7 @@ class TaxFilingService {
       throw new Error('TAX_FILING_ALREADY_SUBMITTED');
     }
 
-    // Update financial items directly
-    const financialItemRepo = new TaxFillingFinancialItemRepository();
-    const result = await financialItemRepo.upsertFinancialItemsByTaxFilingId(taxFilingId, {
-      pLItems: financialItems.pLItems || [],
-      bSItems: financialItems.bSItems || [],
-    });
+    const result = true
 
     return result;
   }
@@ -473,16 +498,6 @@ class TaxFilingService {
       );
     }
     
-    // 4. Financial items (P&L, Balance Sheet)
-    if (financials.pLItems.length > 0 || financials.bSItems.length > 0) {
-      const financialItemRepo = new TaxFillingFinancialItemRepository();
-      collectionUpdates.push(
-        financialItemRepo.upsertFinancialItemsByTaxFilingId(taxFilingId, {
-          pLItems: financials.pLItems,
-          bSItems: financials.bSItems
-        })
-      );
-    }
     
     // 5. Review statuses
     if (financials.reviewStatuses !== undefined) {
@@ -821,6 +836,343 @@ class TaxFilingService {
       isSubmitted: taxFiling.isSubmitted,
       submissionDate: taxFiling.submissionDate
     };
+  }
+
+  /**
+   * Dynamically extract items from raw data object
+   * Recursively traverses objects and extracts numeric key-value pairs as items
+   */
+  static extractItemsFromRawData(obj, excludeKeys = ['Total', 'total', 'TOTAL', 'Page', 'Year', 'RM'], path = '', items = []) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return items;
+    
+    for (const [key, value] of Object.entries(obj)) {
+      // Skip excluded keys
+      if (excludeKeys.some(exclude => key.includes(exclude))) continue;
+      
+      const currentPath = path ? `${path}.${key}` : key;
+      
+      if (typeof value === 'number') {
+        // Found a numeric value - create an item
+        items.push({
+          description: key,
+          amount: value,
+          isReviewed: false,
+          path: currentPath
+        });
+      } else if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+        // Recursively process nested objects
+        this.extractItemsFromRawData(value, excludeKeys, currentPath, items);
+      }
+    }
+    
+    return items;
+  }
+
+  /**
+   * Aggregate financial items from new models (IncomeStatement, BalanceSheet, ManufacturingAccount)
+   * and convert to FinancialItem format compatible with frontend
+   * Supports both structured fields and dynamic extraction from rawData
+   * @param {Object} models - Object containing model documents
+   * @param {Object} models.incomeStatements - IncomeStatement document
+   * @param {Object} models.balanceSheets - BalanceSheet document
+   * @param {Object} models.manufacturingAccounts - ManufacturingAccount document
+   * @param {Object} models.legacyFinancialItems - Legacy financial items from TaxFillingFinancialItem collection
+   * @returns {Object} Object with pLItems and bSItems arrays
+   */
+  static aggregateFinancialItemsFromModels({ incomeStatements, balanceSheets, manufacturingAccounts, legacyFinancialItems }) {
+    const pLItems = [];
+    const bSItems = [];
+
+    // Helper function to create FinancialItem from model item
+    const createFinancialItem = (item, type, sheetSource, index) => {
+      const itemId = item._id ? item._id.toString() : `${type}-${index}-${Date.now()}`;
+      return {
+        id: itemId,
+        description: item.description || '',
+        amount: item.amount || 0,
+        sheet_source: sheetSource,
+        type: type,
+        editable: item.editable !== undefined ? item.editable : true,
+        isReviewed: item.isReviewed !== undefined ? item.isReviewed : false,
+      };
+    };
+
+    // Helper function to dynamically extract and categorize items from rawData
+    const extractFromRawData = (rawData, sheetSource) => {
+      if (!rawData || typeof rawData !== 'object') return { pl: [], bs: [] };
+      
+      const plItems = [];
+      const bsItems = [];
+      
+      // Extract all numeric items from rawData
+      const allItems = TaxFilingService.extractItemsFromRawData(rawData);
+      
+      // Categorize items based on common patterns in description or path
+      allItems.forEach((item, index) => {
+        const desc = item.description?.toLowerCase() || '';
+        const path = item.path?.toLowerCase() || '';
+        
+        // Categorize as P&L items
+        if (
+          desc.includes('revenue') || desc.includes('sales') || desc.includes('income') ||
+          desc.includes('expense') || desc.includes('cost') || desc.includes('profit') ||
+          desc.includes('loss') || desc.includes('gross') || desc.includes('net') ||
+          path.includes('revenue') || path.includes('income') || path.includes('expense') ||
+          path.includes('profit') || path.includes('loss') || path.includes('cost')
+        ) {
+          // Determine specific type
+          let type = 'operating-expense';
+          if (desc.includes('revenue') || desc.includes('sales')) type = 'sales';
+          else if (desc.includes('other income') || (desc.includes('income') && !desc.includes('expense'))) type = 'other-income';
+          else if (desc.includes('cost of sales') || desc.includes('cost')) type = 'direct-cost';
+          
+          plItems.push({
+            id: `pl-${index}-${Date.now()}`,
+            description: item.description,
+            amount: item.amount,
+            sheet_source: sheetSource,
+            type: type,
+            editable: true,
+            isReviewed: item.isReviewed || false,
+          });
+        }
+        // Categorize as Balance Sheet items
+        else if (
+          desc.includes('asset') || desc.includes('liability') || desc.includes('capital') ||
+          desc.includes('equity') || desc.includes('investment') || desc.includes('debtor') ||
+          desc.includes('creditor') || desc.includes('bank') || desc.includes('cash') ||
+          path.includes('asset') || path.includes('liability') || path.includes('capital')
+        ) {
+          // Determine specific type
+          let type = 'current-asset';
+          if (desc.includes('fixed asset') || desc.includes('non-current')) type = 'fixed-asset';
+          else if (desc.includes('investment')) type = 'investment';
+          else if (desc.includes('liability') || desc.includes('payable') || desc.includes('creditor')) {
+            type = desc.includes('long-term') || desc.includes('non-current') ? 'long-term-liability' : 'current-liability';
+          }
+          else if (desc.includes('capital') || desc.includes('equity')) type = 'capital';
+          
+          bsItems.push({
+            id: `bs-${index}-${Date.now()}`,
+            description: item.description,
+            amount: item.amount,
+            sheet_source: sheetSource,
+            type: type,
+            editable: true,
+            isReviewed: item.isReviewed || false,
+          });
+        }
+      });
+      
+      return { pl: plItems, bs: bsItems };
+    };
+
+    // Process IncomeStatement (Profit & Loss)
+    if (incomeStatements) {
+      const sheetSource = incomeStatements.sourceFileName 
+        ? `Income Statement - ${incomeStatements.sourceFileName}`
+        : 'Income Statement';
+
+      // Try structured fields first (for backward compatibility)
+      if (incomeStatements.profitAndLoss) {
+        const pl = incomeStatements.profitAndLoss;
+
+      // Revenue items (sales)
+      if (pl.revenueItems && Array.isArray(pl.revenueItems) && pl.revenueItems.length > 0) {
+        pl.revenueItems.forEach((item, index) => {
+          pLItems.push(createFinancialItem(item, 'sales', sheetSource, index));
+        });
+      }
+
+      // Cost of Sales items (COGS)
+      if (pl.costOfSalesItems && Array.isArray(pl.costOfSalesItems) && pl.costOfSalesItems.length > 0) {
+        pl.costOfSalesItems.forEach((item, index) => {
+          pLItems.push(createFinancialItem(item, 'direct-cost', sheetSource, index));
+        });
+      } else if (pl.costOfSales && pl.costOfSales !== 0) {
+        // Fallback: if stored as a single value, create an item
+        pLItems.push({
+          id: `direct-cost-${Date.now()}`,
+          description: 'Cost of Sales',
+          amount: pl.costOfSales,
+          sheet_source: sheetSource,
+          type: 'direct-cost',
+          editable: true,
+          isReviewed: false,
+        });
+      }
+
+      // Other income items
+      if (pl.otherIncomeItems && Array.isArray(pl.otherIncomeItems) && pl.otherIncomeItems.length > 0) {
+        pl.otherIncomeItems.forEach((item, index) => {
+          pLItems.push(createFinancialItem(item, 'other-income', sheetSource, index));
+        });
+      }
+
+      // Operating expense items
+      if (pl.operatingExpenseItems && Array.isArray(pl.operatingExpenseItems) && pl.operatingExpenseItems.length > 0) {
+        pl.operatingExpenseItems.forEach((item, index) => {
+          pLItems.push(createFinancialItem(item, 'operating-expense', sheetSource, index));
+        });
+      }
+      }
+
+      // If no structured items found, extract dynamically from rawData
+      if (pLItems.length === 0 && incomeStatements.rawData) {
+        const extracted = extractFromRawData(incomeStatements.rawData, sheetSource);
+        pLItems.push(...extracted.pl);
+      }
+    }
+
+    // Process BalanceSheet
+    if (balanceSheets) {
+      const sheetSource = balanceSheets.sourceFileName 
+        ? `Balance Sheet - ${balanceSheets.sourceFileName}`
+        : 'Balance Sheet';
+
+      // Try structured fields first (for backward compatibility)
+      if (balanceSheets.balanceSheet) {
+        const bs = balanceSheets.balanceSheet;
+
+        // Fixed asset items
+        if (bs.fixedAssetItems && Array.isArray(bs.fixedAssetItems) && bs.fixedAssetItems.length > 0) {
+          bs.fixedAssetItems.forEach((item, index) => {
+            bSItems.push(createFinancialItem(item, 'fixed-asset', sheetSource, index));
+          });
+        }
+
+        // Current asset items
+        if (bs.currentAssetItems && Array.isArray(bs.currentAssetItems) && bs.currentAssetItems.length > 0) {
+          bs.currentAssetItems.forEach((item, index) => {
+            bSItems.push(createFinancialItem(item, 'current-asset', sheetSource, index));
+          });
+        }
+
+        // Investment items
+        if (bs.investmentItems && Array.isArray(bs.investmentItems) && bs.investmentItems.length > 0) {
+          bs.investmentItems.forEach((item, index) => {
+            bSItems.push(createFinancialItem(item, 'investment', sheetSource, index));
+          });
+        }
+
+        // Current liability items
+        if (bs.currentLiabilityItems && Array.isArray(bs.currentLiabilityItems) && bs.currentLiabilityItems.length > 0) {
+          bs.currentLiabilityItems.forEach((item, index) => {
+            bSItems.push(createFinancialItem(item, 'current-liability', sheetSource, index));
+          });
+        }
+
+        // Long-term liability items
+        if (bs.longTermLiabilityItems && Array.isArray(bs.longTermLiabilityItems) && bs.longTermLiabilityItems.length > 0) {
+          bs.longTermLiabilityItems.forEach((item, index) => {
+            bSItems.push(createFinancialItem(item, 'long-term-liability', sheetSource, index));
+          });
+        }
+
+        // Share capital
+        if (bs.shareCapital && bs.shareCapital !== 0) {
+          bSItems.push({
+            id: `capital-${Date.now()}`,
+            description: 'Share Capital',
+            amount: bs.shareCapital,
+            sheet_source: sheetSource,
+            type: 'capital',
+            editable: true,
+            isReviewed: false,
+          });
+        }
+
+        // Retained earnings
+        if (bs.retainedEarnings && bs.retainedEarnings !== 0) {
+          bSItems.push({
+            id: `capital-retained-${Date.now()}`,
+            description: 'Retained Earnings',
+            amount: bs.retainedEarnings,
+            sheet_source: sheetSource,
+            type: 'capital',
+            editable: true,
+            isReviewed: false,
+          });
+        }
+      }
+
+      // If no structured items found, extract dynamically from rawData
+      if (bSItems.length === 0 && balanceSheets.rawData) {
+        const extracted = extractFromRawData(balanceSheets.rawData, sheetSource);
+        bSItems.push(...extracted.bs);
+      }
+    }
+
+    // Process ManufacturingAccount (if needed for P&L)
+    if (manufacturingAccounts) {
+      const sheetSource = manufacturingAccounts.sourceFileName 
+        ? `Manufacturing Account - ${manufacturingAccounts.sourceFileName}`
+        : 'Manufacturing Account';
+
+      // Try structured fields first (for backward compatibility)
+      if (manufacturingAccounts.manufacturingAccount) {
+        const ma = manufacturingAccounts.manufacturingAccount;
+
+        // Raw materials items can be part of cost of sales
+        if (ma.rawMaterials) {
+          const raw = ma.rawMaterials;
+          
+          // Opening stock items
+          if (raw.openingStockItems && Array.isArray(raw.openingStockItems) && raw.openingStockItems.length > 0) {
+            raw.openingStockItems.forEach((item, index) => {
+              pLItems.push(createFinancialItem(item, 'direct-cost', sheetSource, index));
+            });
+          }
+
+          // Purchase items
+          if (raw.purchaseItems && Array.isArray(raw.purchaseItems) && raw.purchaseItems.length > 0) {
+            raw.purchaseItems.forEach((item, index) => {
+              pLItems.push(createFinancialItem(item, 'direct-cost', sheetSource, index));
+            });
+          }
+
+          // Closing stock items (negative for cost calculation)
+          if (raw.closingStockItems && Array.isArray(raw.closingStockItems) && raw.closingStockItems.length > 0) {
+            raw.closingStockItems.forEach((item, index) => {
+              pLItems.push({
+                ...createFinancialItem(item, 'direct-cost', sheetSource, index),
+                amount: -(item.amount || 0), // Negative for closing stock
+              });
+            });
+          }
+        }
+
+        // Direct labour items
+        if (ma.directLabourItems && Array.isArray(ma.directLabourItems) && ma.directLabourItems.length > 0) {
+          ma.directLabourItems.forEach((item, index) => {
+            pLItems.push(createFinancialItem(item, 'direct-cost', sheetSource, index));
+          });
+        }
+
+        // Factory overhead items
+        if (ma.factoryOverheadItems && Array.isArray(ma.factoryOverheadItems) && ma.factoryOverheadItems.length > 0) {
+          ma.factoryOverheadItems.forEach((item, index) => {
+            pLItems.push(createFinancialItem(item, 'operating-expense', sheetSource, index));
+          });
+        }
+      }
+
+      // If no structured items found, extract dynamically from rawData
+      if (pLItems.length === 0 && manufacturingAccounts.rawData) {
+        const extracted = extractFromRawData(manufacturingAccounts.rawData, sheetSource);
+        pLItems.push(...extracted.pl);
+      }
+    }
+
+    // Fallback to legacy financial items if new models don't have data
+    if (pLItems.length === 0 && legacyFinancialItems?.pLItems) {
+      pLItems.push(...(legacyFinancialItems.pLItems || []));
+    }
+    if (bSItems.length === 0 && legacyFinancialItems?.bSItems) {
+      bSItems.push(...(legacyFinancialItems.bSItems || []));
+    }
+
+    return { pLItems, bSItems };
   }
 }
 

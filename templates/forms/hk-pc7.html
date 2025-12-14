@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HK-PC7: Computation of Statutory Income for Shipping Business</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    
+    body {
+      font-family: Arial, 'Segoe UI', sans-serif;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #000;
+      background: #fff;
+      padding: 20px;
+    }
+    
+    .form-container {
+      max-width: 794px;
+      margin: 0 auto;
+      background: white;
+      padding: 24px;
+    }
+    
+    .form-title {
+      background-color: #4b5563;
+      color: white;
+      padding: 8px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 16px;
+    }
+    
+    .subheader {
+      background-color: #2563eb;
+      color: white;
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: bold;
+      margin-bottom: 24px;
+    }
+    
+    .section-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #000;
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+    }
+    
+    .section-item-label {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    
+    .section-item input {
+      border: 1px solid #9ca3af;
+      padding: 6px 12px;
+      font-size: 12px;
+      background: white;
+      text-align: right;
+      width: 128px;
+      min-height: 32px;
+    }
+    
+    .subsection {
+      margin-left: 32px;
+    }
+    
+    .subsection-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    
+    .subsection-item input {
+      border: 1px solid #9ca3af;
+      padding: 6px 12px;
+      font-size: 12px;
+      background: white;
+      text-align: right;
+      width: 128px;
+      min-height: 32px;
+    }
+    
+    .subsection-label {
+      font-weight: 500;
+      margin-bottom: 8px;
+    }
+    
+    .help-text {
+      font-size: 10px;
+      color: #6b7280;
+      margin-top: 8px;
+      margin-left: 32px;
+    }
+    
+    .info-row, .info-row-between {
+      display: flex;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    
+    .info-row label {
+      width: 64px;
+      font-weight: 500;
+      font-size: 12px;
+    }
+    
+    .info-row input {
+      border: 1px solid #9ca3af;
+      padding: 6px 12px;
+      font-size: 12px;
+      background: white;
+      min-height: 24px;
+    }
+    
+    .checkbox-group {
+      display: flex;
+      gap: 8px;
+      margin-left: 16px;
+    }
+    
+    .checkbox-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    
+    .checkbox-item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      border: 1px solid #9ca3af;
+      cursor: not-allowed;
+    }
+    
+    .checkbox-item span {
+      margin-top: 4px;
+      font-size: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="form-container">
+    <!-- Form Header -->
+    <div class="form-title">
+      HK-PC7: COMPUTATION OF STATUTORY INCOME FOR SHIPPING BUSINESS CARRIED ON BY A RESIDENT COMPANY
+    </div>
+
+    <!-- Subheader -->
+    <div class="subheader">
+      SHIPPING OPERATION – SECTION 54a ITA 1967
+    </div>
+
+    <!-- Basic Information Section -->
+    <div style="margin-bottom: 24px;">
+      <div class="info-row">
+        <label>Name</label>
+        <input type="text" value="{{companyName}}" style="flex: 1; margin-left: 16px;" readonly>
+      </div>
+      
+      <div class="info-row-between">
+        <div class="info-row" style="margin-bottom: 0;">
+          <label>TIN</label>
+          <input type="text" value="{{taxFileNumber}}" maxlength="12" style="width: 128px; margin-left: 16px; text-align: center;" readonly>
+        </div>
+        <div class="info-row" style="margin-bottom: 0;">
+          <label>Registration No.</label>
+          <input type="text" value="{{registrationNumber}}" maxlength="15" style="width: 160px; margin-left: 16px; text-align: center;" readonly>
+        </div>
+      </div>
+      
+      <div class="info-row-between">
+        <div style="display: flex; align-items: center;">
+          <label>Business</label>
+          <div class="checkbox-group">
+            <div class="checkbox-item"><input type="checkbox" disabled><span>1</span></div>
+            <div class="checkbox-item"><input type="checkbox" disabled><span>2</span></div>
+            <div class="checkbox-item"><input type="checkbox" disabled><span>3</span></div>
+            <div class="checkbox-item"><input type="checkbox" disabled><span>4</span></div>
+            <div class="checkbox-item"><input type="checkbox" disabled><span>5</span></div>
+          </div>
+        </div>
+        <div class="info-row" style="margin-bottom: 0;">
+          <label>Year of Assessment</label>
+          <input type="text" value="{{yearOfAssessment}}" maxlength="4" style="width: 64px; margin-left: 16px; text-align: center;" readonly>
+        </div>
+      </div>
+      
+      <div class="info-row-between">
+        <div class="info-row" style="margin-bottom: 0;">
+          <label>Type of<br>Business Activity</label>
+          <input type="text" value="{{businessActivity}}" style="width: 320px; margin-left: 16px;" readonly>
+        </div>
+        <div class="info-row" style="margin-bottom: 0;">
+          <label>Business Code</label>
+          <input type="text" value="{{businessCode}}" maxlength="5" style="width: 80px; margin-left: 16px; text-align: center;" readonly>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section A: Adjusted Business Income -->
+    <div style="margin-bottom: 24px;">
+      <div class="section-item">
+        <div class="section-item-label">
+          <span style="font-weight: bold; margin-right: 16px;">A.</span>
+          <span style="font-weight: 500;">1. Adjusted Business Income</span>
+        </div>
+        <input type="number" value="{{adjustedBusinessIncome}}" readonly>
+      </div>
+      <div class="help-text">
+        (If loss, fill in '0' in this box and transfer the amount of<br>
+        adjusted loss to Item (a) of Working Sheet HK-F2)
+      </div>
+      
+      <div class="subsection">
+        <div class="subsection-label">ADD:</div>
+        <div class="subsection-item">
+          <span>2. Balancing Charge</span>
+          <input type="number" value="{{balancingCharge}}" readonly>
+        </div>
+        <div class="subsection-item">
+          <span>3. TOTAL (A1 + A2)</span>
+          <input type="number" value="{{totalA}}" readonly>
+        </div>
+        <div class="subsection-label">LESS:</div>
+      </div>
+    </div>
+
+    <!-- Section B: Capital Allowance -->
+    <div style="margin-bottom: 24px;">
+      <div class="section-item">
+        <div class="section-item-label">
+          <span style="font-weight: bold; margin-right: 16px;">B.</span>
+          <span style="font-weight: 500;">Capital Allowance absorbed</span>
+        </div>
+        <input type="number" value="{{capitalAllowanceAbsorbed}}" readonly>
+      </div>
+      <div class="help-text">
+        (Restricted to the amount in A3)
+      </div>
+    </div>
+
+    <!-- Section C: Statutory Income -->
+    <div style="margin-bottom: 24px;">
+      <div class="section-item">
+        <div class="section-item-label">
+          <span style="font-weight: bold; margin-right: 16px;">C.</span>
+          <span style="font-weight: 500;">STATUTORY INCOME (A3 - B)</span>
+        </div>
+        <input type="number" value="{{statutoryIncome}}" readonly>
+      </div>
+      <div class="help-text">
+        LESS:
+      </div>
+    </div>
+
+    <!-- Section D: Brought forward losses -->
+    <div style="margin-bottom: 24px;">
+      <div class="section-item">
+        <div class="section-item-label">
+          <span style="font-weight: bold; margin-right: 16px;">D.</span>
+          <span style="font-weight: 500;">Brought forward losses from shipping operations</span>
+        </div>
+        <input type="number" value="{{broughtForwardLosses}}" readonly>
+      </div>
+      <div class="help-text">
+        (Restricted to the amount in C)
+      </div>
+    </div>
+
+    <!-- Section E: Tax Exempt Income -->
+    <div style="margin-bottom: 24px;">
+      <div class="section-item">
+        <div class="section-item-label">
+          <span style="font-weight: bold; margin-right: 16px;">E.</span>
+          <span style="font-weight: 500;">TAX EXEMPT INCOME (C - D)</span>
+        </div>
+        <input type="number" value="{{taxExemptIncome}}" readonly>
+      </div>
+    </div>
+
+    <!-- Form Footer -->
+    <div style="margin-top: 32px; text-align: center;">
+      <span style="font-weight: bold;">HK-PC7</span>
+    </div>
+  </div>
+</body>
+</html>
+

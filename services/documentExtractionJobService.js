@@ -2,6 +2,7 @@ const DocumentExtractionJob = require('../models/DocumentExtractionJob');
 const NotificationService = require('./notificationService');
 const TaxFilingConversationRepository = require('../repositories/TaxFilingConversationRepository');
 const TaxFilingService = require('./taxFilingService');
+const DocumentExtractionService = require('./documentExtractionService');
 const axios = require('axios');
 const FormData = require('form-data');
 
@@ -379,6 +380,50 @@ class DocumentExtractionJobService {
       // Mark as completed and store result (including extractionResult and resultMetadata)
       await markJobCompleted(result);
 
+      // Save to DocumentExtraction if taxFilingId and clientId are available
+      if (job.taxFilingId && job.clientId && result) {
+        try {
+          // Construct extraction result structure for DocumentExtraction
+          // The result from Excel extraction might have a different structure
+          // We need to wrap it in the expected format
+          const extractionResultForDocumentExtraction = {
+            extraction: {
+              result: result
+            },
+            classification: result.classification ? {
+              result: {
+                classification: result.classification
+              }
+            } : null
+          };
+
+          // Get file info from job
+          const fileInfo = {
+            fileName: job.fileName,
+            fileSize: job.fileSize,
+            mimeType: job.mimeType,
+            fileType: job.mimeType?.split('/')[1] || 'unknown',
+            fileFormat: job.mimeType?.includes('spreadsheet') ? 'excel' : 
+                       job.mimeType?.includes('pdf') ? 'pdf' : 'unknown'
+          };
+
+          // Save to DocumentExtraction (async, don't block)
+          DocumentExtractionService.saveExtractionResultAsync(
+            extractionResultForDocumentExtraction,
+            {
+              taxFilingId: job.taxFilingId.toString(),
+              clientId: job.clientId.toString(),
+              userId: job.userId.toString(),
+              extractionJobId: job._id.toString(),
+              fileInfo
+            }
+          );
+        } catch (saveError) {
+          console.error(`Error saving extraction result to DocumentExtraction for job ${jobId}:`, saveError);
+          // Don't fail the job if save fails
+        }
+      }
+
       // If job has taxFilingId, map and save financial items to tax filing
       if (job.taxFilingId && result) {
         try {
@@ -476,8 +521,48 @@ class DocumentExtractionJobService {
 
     // Mark as completed and store result (including extractionResult and resultMetadata)
     await job.markAsCompleted(result);
-    
 
+    // Save to DocumentExtraction if taxFilingId and clientId are available
+    if (job.taxFilingId && job.clientId && result) {
+      try {
+        // Construct extraction result structure for DocumentExtraction
+        const extractionResultForDocumentExtraction = {
+          extraction: {
+            result: result
+          },
+          classification: result.classification ? {
+            result: {
+              classification: result.classification
+            }
+          } : null
+        };
+
+        // Get file info from job
+        const fileInfo = {
+          fileName: job.fileName,
+          fileSize: job.fileSize,
+          mimeType: job.mimeType,
+          fileType: job.mimeType?.split('/')[1] || 'unknown',
+          fileFormat: job.mimeType?.includes('spreadsheet') ? 'excel' : 
+                     job.mimeType?.includes('pdf') ? 'pdf' : 'unknown'
+        };
+
+        // Save to DocumentExtraction (async, don't block)
+        DocumentExtractionService.saveExtractionResultAsync(
+          extractionResultForDocumentExtraction,
+          {
+            taxFilingId: job.taxFilingId.toString(),
+            clientId: job.clientId.toString(),
+            userId: job.userId.toString(),
+            extractionJobId: job._id.toString(),
+            fileInfo
+          }
+        );
+      } catch (saveError) {
+        console.error(`Error saving extraction result to DocumentExtraction for job ${job._id}:`, saveError);
+        // Don't fail the job if save fails
+      }
+    }
     
     console.log(`Regular file processing completed for job ${job._id}. Result stored.`);
   }
