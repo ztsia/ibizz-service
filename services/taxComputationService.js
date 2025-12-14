@@ -6,6 +6,8 @@ const TaxFillingFinancialItemRepository = require('../repositories/TaxFillingFin
 const TaxFilingAdjustmentsRepository = require('../repositories/TaxFilingAdjustmentsRepository');
 const CapitalAllowanceRepository = require('../repositories/CapitalAllowanceRepository');
 const ClientRepository = require('../repositories/ClientRepository');
+const IncomeStatement = require('../models/IncomeStatement');
+const BalanceSheet = require('../models/BalanceSheet');
 
 // Try to use logger if available
 let logger;
@@ -47,6 +49,8 @@ class TaxComputationService {
         financialItems,
         adjustments,
         capitalAllowance,
+        incomeStatement,
+        balanceSheet,
       ] = await Promise.all([
         new TaxFilingDividendsRepository().getDividendsByTaxFilingId(taxFilingId).catch(() => null),
         new InterestIncomeRepository().getInterestIncomeByTaxFilingId(taxFilingId).catch(() => null),
@@ -54,10 +58,12 @@ class TaxComputationService {
         new TaxFillingFinancialItemRepository().getFinancialItemsByTaxFilingId(taxFilingId).catch(() => null),
         new TaxFilingAdjustmentsRepository().getAdjustmentsByTaxFilingId(taxFilingId).catch(() => null),
         new CapitalAllowanceRepository().getCapitalAllowanceByTaxFilingId(taxFilingId).catch(() => null),
+        IncomeStatement.getLatestByTaxFiling(taxFilingId).catch(() => null),
+        BalanceSheet.getLatestByTaxFiling(taxFilingId).catch(() => null),
       ]);
 
-      // Calculate business income from profit & loss
-      const businessIncome = this.calculateBusinessIncome(financialItems);
+      // Calculate business income from IncomeStatement (preferred) or financial items (fallback)
+      const businessIncome = this.calculateBusinessIncome(incomeStatement, financialItems);
       
       // Calculate dividend income
       const dividendData = this.calculateDividendIncome(dividends);
@@ -90,16 +96,31 @@ class TaxComputationService {
       // Calculate tax payable
       const taxPayable = this.calculateTaxPayable(totalIncome);
       
-      // Get basic particulars
+      // Get basic particulars from client or income statement
       const basicParticulars = client?.basicParticulars || {};
-      const companyName = basicParticulars.companyName || 'N/A';
-      const taxFileNumber = basicParticulars.taxIdentificationNumber || '';
-      const registrationNumber = basicParticulars.companyRegistrationNumber || '';
-      const businessCode = basicParticulars.businessCode || '';
+      const companyName = incomeStatement?.companyName || 
+                         basicParticulars.companyName || 
+                         client?.name || 
+                         client?.company || 
+                         'N/A';
+      const taxFileNumber = incomeStatement?.taxFileNumber || 
+                           basicParticulars.taxIdentificationNumber || 
+                           client?.taxIdentificationNumber || 
+                           '';
+      const registrationNumber = basicParticulars.companyRegistrationNumber || 
+                                client?.companyRegistrationNumber || 
+                                '';
+      const businessCode = basicParticulars.businessCode || 
+                          basicParticulars.msicCode || 
+                          '';
       
-      // Get year of assessment and basis period
-      const yearOfAssessment = taxFiling.taxYear || new Date().getFullYear();
-      const basisPeriod = this.getBasisPeriod(taxFiling);
+      // Get year of assessment and basis period from tax filing or income statement
+      const yearOfAssessment = incomeStatement?.yearOfAssessment || 
+                              taxFiling.year || 
+                              taxFiling.taxYear || 
+                              new Date().getFullYear();
+      const basisPeriod = incomeStatement?.basisPeriod || 
+                         this.getBasisPeriod(taxFiling);
       
       return {
         // Company information
@@ -151,33 +172,88 @@ class TaxComputationService {
   }
 
   /**
-   * Calculate business income from financial items
+   * Calculate business income from IncomeStatement (preferred) or financial items (fallback)
    */
-  static calculateBusinessIncome(financialItems) {
-    if (!financialItems || !financialItems.items) {
-      return {
-        statutoryIncome: 0,
-        unabsorbedLossesBf: 0,
-        unabsorbedLossesAbsorbed: 0,
-        unabsorbedLossesCf: 0,
-      };
-    }
+  static calculateBusinessIncome(incomeStatement, financialItems) {
+    let netProfit = 0;
+    let revenue = 0;
+    let expenses = 0;
 
-    // Sum revenue items
-    const revenue = financialItems.items
-      .filter(item => item.type === 'revenue' || item.section === 'revenue')
-      .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    
-    // Sum expense items
-    const expenses = financialItems.items
-      .filter(item => item.type === 'expense' || item.section === 'expense')
-      .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    
-    const netProfit = revenue - expenses;
+    // Prefer IncomeStatement data if available
+    if (incomeStatement && incomeStatement.profitAndLoss) {
+      const pl = incomeStatement.profitAndLoss;
+      
+      // Calculate revenue from items or use total
+      if (pl.revenueItems && Array.isArray(pl.revenueItems) && pl.revenueItems.length > 0) {
+        revenue = pl.revenueItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      } else {
+        revenue = Number(pl.revenue) || 0;
+      }
+      
+      // Calculate cost of sales
+      let costOfSales = 0;
+      if (pl.costOfSalesItems && Array.isArray(pl.costOfSalesItems) && pl.costOfSalesItems.length > 0) {
+        costOfSales = pl.costOfSalesItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      } else {
+        costOfSales = Number(pl.costOfSales) || 0;
+      }
+      
+      // Calculate other income
+      let otherIncome = 0;
+      if (pl.otherIncomeItems && Array.isArray(pl.otherIncomeItems) && pl.otherIncomeItems.length > 0) {
+        otherIncome = pl.otherIncomeItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      } else {
+        otherIncome = Number(pl.otherIncome) || 0;
+      }
+      
+      // Calculate operating expenses
+      let operatingExpenses = 0;
+      if (pl.operatingExpenseItems && Array.isArray(pl.operatingExpenseItems) && pl.operatingExpenseItems.length > 0) {
+        operatingExpenses = pl.operatingExpenseItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      } else {
+        operatingExpenses = Number(pl.operatingExpenses) || 0;
+      }
+      
+      // Calculate net profit: (Revenue - Cost of Sales) + Other Income - Operating Expenses
+      const grossProfit = revenue - costOfSales;
+      netProfit = grossProfit + otherIncome - operatingExpenses;
+      
+      // Use calculated net profit if available, otherwise use stored value
+      if (pl.netProfit !== undefined && pl.netProfit !== null) {
+        netProfit = Number(pl.netProfit) || netProfit;
+      }
+      
+      expenses = costOfSales + operatingExpenses;
+    } else if (financialItems && financialItems.items) {
+      // Fallback to financial items
+      // Sum revenue items
+      revenue = financialItems.items
+        .filter(item => 
+          item.type === 'sales' || 
+          item.type === 'revenue' || 
+          item.section === 'revenue' ||
+          item.section === 'sales'
+        )
+        .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      
+      // Sum expense items (cost of sales + operating expenses)
+      expenses = financialItems.items
+        .filter(item => 
+          item.type === 'expense' || 
+          item.type === 'direct-cost' ||
+          item.type === 'operating-expense' ||
+          item.section === 'expense' ||
+          item.section === 'direct-cost' ||
+          item.section === 'operating-expense'
+        )
+        .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      
+      netProfit = revenue - expenses;
+    }
     
     return {
       statutoryIncome: Math.max(0, netProfit),
-      unabsorbedLossesBf: 0, // Would come from previous year
+      unabsorbedLossesBf: 0, // Would come from previous year tax filing
       unabsorbedLossesAbsorbed: netProfit < 0 ? Math.abs(netProfit) : 0,
       unabsorbedLossesCf: netProfit < 0 ? Math.abs(netProfit) : 0,
     };
@@ -278,7 +354,8 @@ class TaxComputationService {
   }
 
   /**
-   * Calculate other income
+   * Calculate other income from financial items
+   * Note: This excludes dividend, interest, and rental income which are handled separately
    */
   static calculateOtherIncome(financialItems) {
     if (!financialItems || !financialItems.items) {
@@ -287,34 +364,49 @@ class TaxComputationService {
 
     return financialItems.items
       .filter(item => 
+        item.type === 'other-income' ||
         item.type === 'other_income' || 
+        item.section === 'other-income' ||
         item.section === 'other_income' ||
-        (item.type === 'income' && item.section !== 'revenue' && item.section !== 'dividend' && item.section !== 'interest' && item.section !== 'rental')
+        (item.type === 'income' && 
+         item.section !== 'revenue' && 
+         item.section !== 'sales' &&
+         item.section !== 'dividend' && 
+         item.section !== 'interest' && 
+         item.section !== 'rental')
       )
       .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
   }
 
   /**
-   * Calculate expenses
+   * Calculate expenses from adjustments and financial items
    */
   static calculateExpenses(financialItems, adjustments) {
-    if (!financialItems || !financialItems.items) {
-      return {
-        qualifyingAgriculture: 0,
-        section60F60H: 0,
-        total: 0,
-      };
+    let qualifyingAgriculture = 0;
+    let section60F60H = 0;
+
+    // Get expenses from adjustments if available
+    if (adjustments && adjustments.claimOnDeduction && Array.isArray(adjustments.claimOnDeduction)) {
+      adjustments.claimOnDeduction.forEach(item => {
+        if (item.section === '60F' || item.section === '60H') {
+          section60F60H += Number(item.amount) || 0;
+        }
+        // Add other qualifying expenses here if needed
+      });
     }
 
-    // Calculate permitted expenses (Section 60F/60H)
-    const section60F60H = financialItems.items
-      .filter(item => item.section === '60F' || item.section === '60H')
-      .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    // Also check financial items for Section 60F/60H expenses
+    if (financialItems && financialItems.items) {
+      const section60F60HFromItems = financialItems.items
+        .filter(item => item.section === '60F' || item.section === '60H')
+        .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      section60F60H += section60F60HFromItems;
+    }
     
     return {
-      qualifyingAgriculture: 0,
+      qualifyingAgriculture,
       section60F60H,
-      total: section60F60H,
+      total: qualifyingAgriculture + section60F60H,
     };
   }
 
@@ -356,14 +448,25 @@ class TaxComputationService {
    * Get basis period from tax filing
    */
   static getBasisPeriod(taxFiling) {
+    // Try financials.selectedAccountingPeriod first (from sync store)
+    if (taxFiling.financials?.selectedAccountingPeriod?.accountingPeriod) {
+      const period = taxFiling.financials.selectedAccountingPeriod.accountingPeriod;
+      if (period.startDate && period.endDate) {
+        const start = new Date(period.startDate);
+        const end = new Date(period.endDate);
+        return `${this.formatDate(start)} - ${this.formatDate(end)}`;
+      }
+    }
+    
+    // Try accountingPeriod directly on tax filing
     if (taxFiling.accountingPeriod) {
       const start = new Date(taxFiling.accountingPeriod.startDate);
       const end = new Date(taxFiling.accountingPeriod.endDate);
       return `${this.formatDate(start)} - ${this.formatDate(end)}`;
     }
     
-    // Default to calendar year
-    const year = taxFiling.taxYear || new Date().getFullYear();
+    // Default to calendar year based on tax year
+    const year = taxFiling.year || taxFiling.taxYear || new Date().getFullYear();
     return `01-01-${year} - 31-12-${year}`;
   }
 

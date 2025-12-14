@@ -754,6 +754,24 @@ router.delete('/prompts/:key', async (req, res) => {
 });
 
 // ============================================================================
+// BALANCE SHEET REVIEW ROUTES
+// ============================================================================
+
+/**
+ * @route POST /api/ai/balance-sheet/review
+ * @desc Review balance sheet for balance verification and suggestions
+ */
+router.post('/balance-sheet/review', async (req, res) => {
+  try {
+    const aiRequest = createAIRequest(req);
+    const response = await aiRequest.post('/api/ai/balance-sheet/review', req.body);
+    return sendSuccessResponse(res, response);
+  } catch (error) {
+    return handleProxyError(error, res);
+  }
+});
+
+// ============================================================================
 // EXTRACTION MODEL UPDATE ROUTES
 // ============================================================================
 

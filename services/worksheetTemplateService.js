@@ -59,13 +59,14 @@ class WorksheetTemplateService {
   static renderTemplate(template, data = {}) {
     let rendered = template;
     
-    // Simple template replacement: {{variableName}} -> value
-    const regex = /\{\{(\w+)\}\}/g;
+    // Enhanced template replacement: {{variableName}} or {{object.property}} -> value
+    // Supports nested object paths like {{businessIncome.aggregateStatutoryIncome}}
+    const regex = /\{\{([\w.]+)\}\}/g;
     
-    rendered = rendered.replace(regex, (match, key) => {
-      const value = data[key];
+    rendered = rendered.replace(regex, (match, path) => {
+      const value = this.getNestedValue(data, path);
       if (value === undefined || value === null) {
-        return ''; // Replace with empty string if value not provided
+        return '0'; // Replace with '0' for numeric fields if value not provided
       }
       return String(value);
     });
@@ -76,6 +77,18 @@ class WorksheetTemplateService {
     }
     
     return rendered;
+  }
+
+  /**
+   * Get nested value from object using dot notation path
+   * @param {Object} obj - Object to get value from
+   * @param {string} path - Dot notation path (e.g., 'businessIncome.aggregateStatutoryIncome')
+   * @returns {*} Value at path or undefined
+   */
+  static getNestedValue(obj, path) {
+    return path.split('.').reduce((current, key) => {
+      return current && current[key] !== undefined ? current[key] : undefined;
+    }, obj);
   }
 
   /**
