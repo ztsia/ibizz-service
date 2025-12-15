@@ -4589,19 +4589,22 @@
                                 "id": "company_name",
                                 "label": "Name of company",
                                 "inputType": "text",
-                                "required": true
+                                "formula": "client.companyName",
+                                "allowFormulaEdit": true
                             },
                             {
                                 "id": "ref_no",
                                 "label": "Reference no. (registration no.)",
                                 "inputType": "text",
-                                "required": true
+                                "formula": "client.registrationNumber",
+                                "allowFormulaEdit": true
                             },
                             {
                                 "id": "company_tin",
                                 "label": "Tax Identification No. (TIN)",
                                 "inputType": "text",
-                                "required": true
+                                "formula": "client.taxIdentificationNumber",
+                                "allowFormulaEdit": true
                             },
                             {
                                 "id": "incorporated_malaysia",
@@ -4629,6 +4632,7 @@
                                 "label": "Country of residence",
                                 "inputType": "lookup_select",
                                 "lookupSlug": "country-code",
+                                "valueKey": "country_name",
                                 "mode": "system",
                                 "required": true
                             },
@@ -4662,7 +4666,8 @@
                                 "id": "commence_date",
                                 "label": "Commencement date of operations (dd/mm/yyyy)",
                                 "inputType": "date",
-                                "required": true
+                                "formula": "client.commencementDate",
+                                "allowFormulaEdit": true
                             },
                             {
                                 "id": "placeholder",
@@ -4672,6 +4677,8 @@
                                 "id": "acc_period_from",
                                 "label": "Accounting period from (dd/mm/yyyy)",
                                 "inputType": "date",
+                                "formula": "selectedAccountingPeriod.accountingPeriod.startDate",
+                                "allowFormulaEdit": true,
                                 "required": true,
                                 "validations": [
                                     {
@@ -4688,6 +4695,8 @@
                                 "id": "acc_period_to",
                                 "label": "Accounting period to (dd/mm/yyyy)",
                                 "inputType": "date",
+                                "formula": "selectedAccountingPeriod.accountingPeriod.endDate",
+                                "allowFormulaEdit": true,
                                 "required": true,
                                 "validations": [
                                     {
@@ -4704,6 +4713,8 @@
                                 "id": "basis_period_from",
                                 "label": "Basis period from (dd/mm/yyyy)",
                                 "inputType": "date",
+                                "formula": "selectedAccountingPeriod.accountingPeriod.startDate",
+                                "allowFormulaEdit": true,
                                 "required": true,
                                 "validations": [
                                     {
@@ -4720,6 +4731,8 @@
                                 "id": "basis_period_to",
                                 "label": "Basis period to (dd/mm/yyyy)",
                                 "inputType": "date",
+                                "formula": "selectedAccountingPeriod.accountingPeriod.endDate",
+                                "allowFormulaEdit": true,
                                 "required": true,
                                 "validations": [
                                     {
@@ -4896,7 +4909,8 @@
                                 "id": "correspondence_address",
                                 "label": "Correspondence address",
                                 "inputType": "text",
-                                "required": true
+                                "formula": "client.registeredAddress.address",
+                                "allowFormulaEdit": true
                             },
                             {
                                 "id": "address_line2",
@@ -4918,19 +4932,29 @@
                                 "id": "postcode",
                                 "label": "Postcode",
                                 "inputType": "text",
-                                "required": true
+                                "formula": "client.registeredAddress.postcode",
+                                "allowFormulaEdit": true
                             },
                             {
                                 "id": "town",
                                 "label": "Town",
-                                "inputType": "text"
+                                "inputType": "text",
+                                "formula": "client.registeredAddress.city",
+                                "allowFormulaEdit": true
                             },
                             {
                                 "id": "state",
                                 "label": "State",
                                 "inputType": "lookup_select",
                                 "lookupSlug": "state-code",
-                                "mode": "system"
+                                "mode": "system",
+                                "formula": "client.registeredAddress.state",
+                                "show_if": {
+                                    "fieldId": "country",
+                                    "operator": "equals",
+                                    "value": "Malaysia"
+                                },
+                                "allowFormulaEdit": true
                             },
                             {
                                 "id": "country",
@@ -4938,7 +4962,9 @@
                                 "inputType": "lookup_select",
                                 "lookupSlug": "country-code",
                                 "mode": "system",
-                                "required": true
+                                "valueKey": "country_name",
+                                "formula": "client.registeredAddress.country",
+                                "allowFormulaEdit": true
                             },
                             {
                                 "id": "tax_agent_address",
@@ -5598,6 +5624,7 @@
                                 "inputType": "lookup_select",
                                 "lookupSlug": "country-code",
                                 "mode": "system",
+                                "valueKey": "country_name",
                                 "required": true
                             },
                             {
@@ -5622,6 +5649,7 @@
                                 "label": "Immediate Holding Country",
                                 "inputType": "lookup_select",
                                 "lookupSlug": "country-code",
+                                "valueKey": "country_name",
                                 "mode": "system",
                                 "required": true
                             },
@@ -6502,6 +6530,7 @@
                                 "label": "Country of residence",
                                 "inputType": "lookup_select",
                                 "lookupSlug": "country-code",
+                                "valueKey": "country_name",
                                 "mode": "system",
                                 "show_if": {
                                     "fieldId": "cbcr_info",
@@ -6579,6 +6608,7 @@
                                 "inputType": "lookup_select",
                                 "lookupSlug": "country-code",
                                 "mode": "system",
+                                "valueKey": "country_name",
                                 "show_if": {
                                     "fieldId": "cbcr_nr_reporting_match",
                                     "operator": "equals",

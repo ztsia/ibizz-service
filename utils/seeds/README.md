@@ -49,9 +49,16 @@ This is the most important object, defining a single form input and its behavior
 - **`isLabelHidden` (Boolean, Optional):** If `true`, the `<label>` element will not be rendered. Useful for layout purposes, like subsequent lines of an address field.
 - **`show_if` (Object | null, Optional):** If `null`, the field is always shown (within its parent section/page). If an object, it defines the condition for this field to appear.
 - **`options` (Object, Optional):** This object is used to configure complex input types such as `select`, `radio`, `checkbox`, and `fixed_table`. Its structure depends on the `inputType`.
+- **`dynamicOptions` (Object, Optional):** Used to populate `select` options dynamically from the store (e.g., global store properties).
+  - `property` (String): The store property to fetch data from (e.g., `"adjustmentNotes"`).
+  - `labelKey` (String): The object property to use for option labels.
+  - `valueKey` (String): The object property to use for option values.
+  - `flattenArray` (Boolean, Optional): If `true`, flattens the storage object values into a single array (for `Record<string, Array>`).
 - **`lookupSlug` (String, Optional):** Used with `inputType: "lookup"`. Specifies the slug to fetch data from the backend.
 - **`addForm` (String, Optional):** Used with `inputType: "lookup"`. Specifies a form template ID to open in a modal when adding a new item.
 - **`readonly` (Boolean, Optional):** If `true`, the field is rendered in a read-only state.
+- **`formula` (String, Optional):** A store path expression that auto-populates the field value. See "Store Mapping" in the Formulas section.
+- **`allowFormulaEdit` (Boolean, Optional):** If `true`, a field with a `formula` can still be edited by the user. Formula fields are read-only by default.
 - **`defaultValue` (Any, Optional):** Sets the initial value of the field.
 - **`conditionalSign` (Object, Optional):** Used to automatically toggle the sign of a numeric value based on another field's value. _(Currently supported in `fixed_table` columns)_.
   - `watchField` (String): The ID of the field to watch.
@@ -91,6 +98,7 @@ These require an `options` array in the Field Object (or inside `options` proper
     - `"public_form"`: Public/Global lookup table (no company filtering).
     - `"system"`: System reference data from the `LookupTable` collection (e.g., Country Codes, Business Codes).
   - **`displayFormat`** (String, Optional): Custom display format using `{fieldName}` placeholders.
+  - **`valueFormat`** (String, Optional): Format for the saved value (e.g., `"{code} - {description}"`). If omitted, uses `valueKey`.
   - **`valueKey`** (String, Optional): Which field to use as the value (defaults to `code` or `id`).
   - **`itemFilter`** (ShowIf, Optional): Conditional filtering of items.
 - **`"lookup"`**: Renders a generic, searchable `FormLookupInput` component for editable lookup tables.
@@ -130,6 +138,10 @@ Cells within a `fixed_table` can have their values dynamically calculated using 
 - **Intra-row Formulas**: `"{quantity} * {price}"`
 - **Columnar Formulas**: `"SUM(ABOVE)"`
 - **External Data Formulas**: `"FALLBACK(fieldId1, fieldId2)"`
+- **Store Mapping**:
+  - `forms.{formId}.{fieldId}`: Accesses data from another form.
+  - `client.{field}`: Accesses selected client data (e.g., `client.businessNature`).
+  - `{property}`: Accesses root store properties (e.g., `selectedAccountingPeriod`, `adjustmentNotes`).
 - **Native Functions**:
   - `SUM(tableData, colId)`: Sums all values in a column.
   - `SUMIF(tableData, checkColId, checkValue, sumColId)`: Sums values where a condition is met.
@@ -189,7 +201,7 @@ The `show_if` object provides powerful conditional rendering for pages, sections
 ### Basic Condition
 
 - **`fieldId` (String):** The `id` of the field to check.
-- **`operator` (String):** `"equals"`, `"not_equals"`, `"gt"`, `"gte"`, `"lt"`, `"lte"`, `"empty"`, `"not_empty"`.
+- **`operator` (String):** `"equals"`, `"not_equals"`, `"gt"`, `"gte"`, `"lt"`, `"lte"`, `"empty"`, `"not_empty"`, `"startsWith"`, `"contains"`.
 - **`value` (String | Number):** The value to check against.
 
 > **Example:** `{ "fieldId": "labuan_payment", "operator": "equals", "value": "yes" }`
