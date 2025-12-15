@@ -105,7 +105,8 @@ class DocumentTypeSaveService {
           
           // Get data from sections or root level
           if (sections[docType]) {
-            sectionData = sections[docType].data || sections[docType];
+            // If multiple pages exist, merge them into a single section data
+            sectionData = this.mergeSectionData(docType, sections[docType], rootLevelData[docType]);
           } else if (rootLevelData[docType]) {
             sectionData = rootLevelData[docType];
           }
@@ -245,6 +246,106 @@ class DocumentTypeSaveService {
     }
 
     return normalized;
+  }
+
+  /**
+   * Merge section data from multiple pages into a single data object
+   * Handles cases where the same document type appears on multiple pages
+   */
+  static mergeSectionData(docType, section, rootLevelData) {
+    // If section already has merged data, use it
+    if (section.data) {
+      let mergedData = JSON.parse(JSON.stringify(section.data)); // Deep copy
+      
+      // Merge with root level data if it exists
+      if (rootLevelData) {
+        mergedData = this.deepMerge(mergedData, rootLevelData);
+      }
+      
+      // Special handling for income statement to merge operatingExpenses if separate
+      if (docType === 'income_statement' && section.data.profitAndLoss) {
+        // Merge operatingExpenses.items into profitAndLoss.operatingExpenseItems if separate
+        if (section.data.operatingExpenses && section.data.operatingExpenses.items && Array.isArray(section.data.operatingExpenses.items)) {
+          if (!mergedData.profitAndLoss.operatingExpenseItems) {
+            mergedData.profitAndLoss.operatingExpenseItems = [];
+          }
+          // Add items that don't already exist (by description)
+          const existingDescriptions = new Set(
+            mergedData.profitAndLoss.operatingExpenseItems.map(item => item.description)
+          );
+          section.data.operatingExpenses.items.forEach(item => {
+            if (!existingDescriptions.has(item.description)) {
+              mergedData.profitAndLoss.operatingExpenseItems.push(item);
+            }
+          });
+          // Update operatingExpenses total if provided and current is 0 or missing
+          if (section.data.operatingExpenses.total && (!mergedData.profitAndLoss.operatingExpenses || mergedData.profitAndLoss.operatingExpenses === 0)) {
+            mergedData.profitAndLoss.operatingExpenses = section.data.operatingExpenses.total;
+          }
+        }
+        // Use netProfit from root level if profitAndLoss netProfit is 0 or missing
+        if (section.data.netProfit !== undefined && section.data.netProfit !== null && 
+            (!mergedData.profitAndLoss.netProfit || mergedData.profitAndLoss.netProfit === 0)) {
+          mergedData.profitAndLoss.netProfit = section.data.netProfit;
+        }
+      }
+      
+      return mergedData;
+    }
+    
+    // If no pre-merged data, try to merge from pages (if they have data)
+    // This is a fallback - normally AI should provide merged data
+    if (section.pages && Array.isArray(section.pages) && section.pages.length > 1) {
+      logger.info(`Merging data from ${section.pages.length} pages for ${docType}`);
+      // For now, return the section itself (AI should provide merged data)
+      // If pages have separate data, we'd need to implement page-by-page merging here
+    }
+    
+    // Fallback: use section itself or root level data
+    return rootLevelData || section;
+  }
+
+  /**
+   * Deep merge two objects
+   */
+  static deepMerge(target, source) {
+    const output = Object.assign({}, target);
+    if (this.isObject(target) && this.isObject(source)) {
+      Object.keys(source).forEach(key => {
+        if (this.isObject(source[key])) {
+          if (!(key in target)) {
+            Object.assign(output, { [key]: source[key] });
+          } else {
+            output[key] = this.deepMerge(target[key], source[key]);
+          }
+        } else if (Array.isArray(source[key])) {
+          // For arrays, concatenate unique items
+          if (!output[key]) {
+            output[key] = [];
+          }
+          const existingIds = new Set((output[key] || []).map(item => 
+            item.description || item.id || JSON.stringify(item)
+          ));
+          source[key].forEach(item => {
+            const itemId = item.description || item.id || JSON.stringify(item);
+            if (!existingIds.has(itemId)) {
+              output[key].push(item);
+              existingIds.add(itemId);
+            }
+          });
+        } else {
+          Object.assign(output, { [key]: source[key] });
+        }
+      });
+    }
+    return output;
+  }
+
+  /**
+   * Check if value is a plain object
+   */
+  static isObject(item) {
+    return item && typeof item === 'object' && !Array.isArray(item);
   }
 
   /**
