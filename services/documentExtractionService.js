@@ -216,7 +216,7 @@ class DocumentExtractionService {
    */
   static async getActiveJobByTaxFilingId(taxFilingId, userId, authToken = null) {
     try {
-      const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:3002';
+      const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:3001';
       
       // Prepare headers
       const headers = {
@@ -271,7 +271,7 @@ class DocumentExtractionService {
       // Handle connection errors more gracefully (AI service not running)
       if (error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND' || error.code === 'ETIMEDOUT') {
         logger.warn('AI service is not available (connection refused). AI service may not be running.', {
-          serviceUrl: process.env.AI_SERVICE_URL || 'http://localhost:3002',
+          serviceUrl: process.env.AI_SERVICE_URL || 'http://localhost:3001',
           errorCode: error.code
         });
       } else if (error.response) {
@@ -344,7 +344,7 @@ class DocumentExtractionService {
    */
   static async streamJobProgress(jobId, userId, onEvent, authToken = null) {
     try {
-      const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:3002';
+      const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:3001';
       const pollInterval = 2000; // Poll every 2 seconds
       let lastStatus = null;
       let pollCount = 0;

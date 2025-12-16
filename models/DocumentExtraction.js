@@ -19,9 +19,10 @@ const documentExtractionSchema = new mongoose.Schema({
   },
   
   // Link to DocumentExtractionJob if available
+  // Note: AI service uses string jobIds (e.g., "job_xxx"), not ObjectIds
+  // So we store it as String to support both formats
   extractionJobId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'DocumentExtractionJob',
+    type: String, // Changed from ObjectId to String to support AI service jobIds
     index: true
   },
   

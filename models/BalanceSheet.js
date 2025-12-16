@@ -98,7 +98,12 @@ const balanceSheetSchema = new mongoose.Schema({
     retainedEarnings: {
       type: Number,
       default: 0
-    }
+    },
+    capitalItems: [{
+      description: { type: String },
+      amount: { type: Number, default: 0 },
+      isReviewed: { type: Boolean, default: false }
+    }]
   },
   
   // Source Document Information
@@ -116,7 +121,9 @@ const balanceSheetSchema = new mongoose.Schema({
       type: Date,
       default: Date.now
     },
+    // Changed to String to support AI service jobIds (e.g., "job_xxx")
     extractionJobId: {
+      type: String, // Changed from ObjectId to String
       type: String
     },
     confidence: {
@@ -153,31 +160,65 @@ const balanceSheetSchema = new mongoose.Schema({
 balanceSheetSchema.index({ taxFilingId: 1, yearOfAssessment: 1 });
 balanceSheetSchema.index({ taxFilingId: 1, createdAt: -1 });
 
-// Virtual for total assets
+// Virtual for working capital (Net Current Assets/Liabilities)
+// WORKING CAPITAL = Total Current Assets − Total Current Liabilities
+// Can be negative (net current liabilities)
+balanceSheetSchema.virtual('workingCapital').get(function() {
+  const bs = this.balanceSheet || {};
+  return (bs.currentAssets || 0) - (bs.currentLiabilities || 0);
+});
+
+// Virtual for net assets employed (Total Assets)
+// NET ASSETS EMPLOYED = Total Fixed Assets + Total Investments + Working Capital
+balanceSheetSchema.virtual('netAssetsEmployed').get(function() {
+  const bs = this.balanceSheet || {};
+  return (bs.fixedAssets || 0) + (bs.investment || 0) + this.workingCapital;
+});
+
+// Virtual for total assets (alias for netAssetsEmployed for backward compatibility)
 balanceSheetSchema.virtual('totalAssets').get(function() {
-  const bs = this.balanceSheet || {};
-  return (bs.fixedAssets || 0) + (bs.currentAssets || 0) + (bs.investment || 0);
+  return this.netAssetsEmployed;
 });
 
-// Virtual for total liabilities
-balanceSheetSchema.virtual('totalLiabilities').get(function() {
-  const bs = this.balanceSheet || {};
-  return (bs.currentLiabilities || 0) + (bs.longTermLiabilities || 0);
-});
-
-// Virtual for total equity
+// Virtual for total equity/capital
+// Total Equity = Sum of all capital items (Dividend Paid, Share Capital, Net Profit, Retained Earning, Revaluation Capital Reserve, etc.)
 balanceSheetSchema.virtual('totalEquity').get(function() {
   const bs = this.balanceSheet || {};
+  // If capitalItems array exists and has items, use that (preferred method)
+  if (bs.capitalItems && bs.capitalItems.length > 0) {
+    return (bs.capitalItems || []).reduce((sum, item) => sum + (item.amount || 0), 0);
+  }
+  // Otherwise, fall back to shareCapital + retainedEarnings for backward compatibility
   return (bs.shareCapital || 0) + (bs.retainedEarnings || 0);
 });
 
-// Virtual for balance check (Assets = Liabilities + Equity)
+// Virtual for total liabilities & equity
+// TOTAL LIABILITIES & EQUITY = Total Long Term Liabilities + Total Equity/Capital
+balanceSheetSchema.virtual('totalLiabilitiesAndEquity').get(function() {
+  const bs = this.balanceSheet || {};
+  return (bs.longTermLiabilities || 0) + this.totalEquity;
+});
+
+// Virtual for total liabilities (for backward compatibility - excludes current liabilities as they're in working capital)
+balanceSheetSchema.virtual('totalLiabilities').get(function() {
+  const bs = this.balanceSheet || {};
+  return (bs.longTermLiabilities || 0);
+});
+
+// Virtual for balance check
+// NET ASSETS EMPLOYED (TOTAL ASSETS) = TOTAL LIABILITIES & EQUITY
 balanceSheetSchema.virtual('isBalanced').get(function() {
-  const assets = this.totalAssets;
-  const liabilities = this.totalLiabilities;
-  const equity = this.totalEquity;
-  const difference = Math.abs(assets - (liabilities + equity));
+  const netAssetsEmployed = this.netAssetsEmployed;
+  const totalLiabilitiesAndEquity = this.totalLiabilitiesAndEquity;
+  const difference = Math.abs(netAssetsEmployed - totalLiabilitiesAndEquity);
   return difference < 0.01; // Allow small rounding differences
+});
+
+// Virtual for balance difference (for reporting)
+balanceSheetSchema.virtual('balanceDifference').get(function() {
+  const netAssetsEmployed = this.netAssetsEmployed;
+  const totalLiabilitiesAndEquity = this.totalLiabilitiesAndEquity;
+  return netAssetsEmployed - totalLiabilitiesAndEquity;
 });
 
 // Method to calculate totals

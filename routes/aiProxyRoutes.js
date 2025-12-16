@@ -6,10 +6,19 @@ const { auth } = require('../middleware/auth');
 const ApiResponse = require('../utils/apiResponse');
 const DocumentExtractionService = require('../services/documentExtractionService');
 
+// Try to use logger if available
+let logger;
+try {
+  const loggerModule = require('../logger.js');
+  logger = loggerModule.logger || loggerModule.default?.logger || console;
+} catch (e) {
+  logger = console;
+}
+
 const router = express.Router();
 
 // AI Service Configuration
-const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:3002';
+const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:3001';
 const AI_SERVICE_TIMEOUT = parseInt(process.env.AI_SERVICE_TIMEOUT) || 300000; // 5 minutes default
 
 // Configure multer for file uploads (memory storage)
@@ -22,9 +31,288 @@ const upload = multer({
   },
 });
 
+// ============================================================================
+// WEBHOOK ROUTE (NO AUTH REQUIRED - called by AI service)
+// ============================================================================
+
+/**
+ * @route POST /api/ai/extraction/webhook
+ * @desc Webhook endpoint for AI service to notify when extraction completes
+ * @body {string} jobId - Extraction job ID
+ * @body {string} status - Job status (completed, failed)
+ * @body {Object} result - Extraction result (if completed)
+ * @body {Object} error - Error details (if failed)
+ * @body {string} taxFilingId - Tax filing ID
+ * @body {string} userId - User ID
+ * @body {Object} fileInfo - File information
+ * 
+ * NOTE: This route is defined BEFORE the auth middleware so it bypasses authentication
+ */
+router.post('/extraction/webhook', async (req, res) => {
+  logger?.info('Webhook endpoint called', { 
+    path: req.path, 
+    originalUrl: req.originalUrl,
+    hasAuth: !!req.header('Authorization')
+  });
+  
+  try {
+    const { jobId, status, result, error, taxFilingId, userId, fileInfo, progress, progressMessage, processedItems, totalItems } = req.body;
+    
+    // Validate required fields
+    if (!jobId || !status) {
+      return res.status(400).json({
+        success: false,
+        message: 'jobId and status are required'
+      });
+    }
+    
+    // Validate userId is present (required for proper user filtering)
+    if (!userId) {
+      logger?.warn('Webhook: Missing userId in request body', {
+        jobId,
+        status,
+        taxFilingId,
+        body: Object.keys(req.body)
+      });
+      // Don't fail the webhook, but log the warning
+    }
+    
+    // Return success immediately to prevent client timeout
+    // All processing will happen in the background
+    res.status(200).json({
+      success: true,
+      message: 'Webhook received and processing in background'
+    });
+    
+    // Process everything in the background (don't await - let it run async)
+    setImmediate(async () => {
+      try {
+        // Import job event emitter
+        const jobEventEmitter = require('../services/jobEventEmitter');
+        
+        // Only process if job is completed and has result
+        if (status === 'completed' && result && taxFilingId && userId) {
+          try {
+            // Send "Merging results..." progress update
+            // Ensure userId is always included for proper user filtering
+            const userIdForBroadcast = userId ? String(userId) : null;
+            if (!userIdForBroadcast) {
+              logger?.warn('Webhook: Broadcasting merging update without userId', {
+                jobId,
+                taxFilingId
+              });
+            }
+            
+            logger?.debug('Webhook: Broadcasting merging progress update', {
+              jobId,
+              taxFilingId,
+              userId: userIdForBroadcast,
+              clientCount: jobEventEmitter.getClientCount()
+            });
+            
+            jobEventEmitter.broadcastJobUpdate({
+              jobId,
+              taxFilingId,
+              userId: userIdForBroadcast, // CRITICAL: Always include userId to filter by user
+              status: 'processing',
+              data: {
+                jobId,
+                status: 'processing',
+                progress: 95,
+                progressMessage: 'Merging extraction results...',
+                processedItems: processedItems || totalItems || 0,
+                totalItems: totalItems || 0,
+                fileName: fileInfo?.fileName,
+                taxFilingId: taxFilingId || null,
+                createdAt: new Date().toISOString(),
+              }
+            });
+
+            // Small delay to ensure the update is sent and visible
+            // Give the stream time to flush the previous message
+            await new Promise(resolve => setTimeout(resolve, 300));
+
+            // Save to DocumentExtraction
+            await DocumentExtractionService.saveExtractionResultAsync(result, {
+              taxFilingId,
+              userId,
+              fileInfo: fileInfo || {},
+              extractionJobId: jobId
+            });
+
+            // Send "Saving to database..." progress update
+            // userIdForBroadcast already set above, reuse it
+            logger?.debug('Webhook: Broadcasting saving progress update', {
+              jobId,
+              taxFilingId,
+              userId: userIdForBroadcast,
+              clientCount: jobEventEmitter.getClientCount()
+            });
+            
+            jobEventEmitter.broadcastJobUpdate({
+              jobId,
+              taxFilingId,
+              userId: userIdForBroadcast, // CRITICAL: Always include userId to filter by user
+              status: 'processing',
+              data: {
+                jobId,
+                status: 'processing',
+                progress: 98,
+                progressMessage: 'Saving to database...',
+                processedItems: processedItems || totalItems || 0,
+                totalItems: totalItems || 0,
+                fileName: fileInfo?.fileName,
+                taxFilingId: taxFilingId || null,
+                createdAt: new Date().toISOString(),
+              }
+            });
+
+            // Small delay to ensure the update is sent and visible
+            // Give the stream time to flush the previous message
+            await new Promise(resolve => setTimeout(resolve, 300));
+
+            // Dynamically save each document type
+            const DocumentTypeSaveService = require('../services/documentTypeSaveService');
+            await DocumentTypeSaveService.saveByDocumentTypes(result, {
+              taxFilingId,
+              userId,
+              fileInfo: fileInfo || {}
+            });
+            
+            logger?.info('Webhook: Extraction result saved successfully', {
+              jobId,
+              taxFilingId,
+              userId
+            });
+          } catch (saveError) {
+            logger?.error('Webhook: Error saving extraction result', {
+              jobId,
+              taxFilingId,
+              userId,
+              error: saveError.message,
+              stack: saveError.stack
+            });
+            // Don't fail the webhook - log and continue
+          }
+        } else if (status === 'failed') {
+          logger?.warn('Webhook: Extraction job failed', {
+            jobId,
+            taxFilingId,
+            userId,
+            error: error?.message || 'Unknown error'
+          });
+        }
+        
+        // Emit job update event to all connected clients (real-time push)
+        // This happens for ALL webhook calls (progress, completed, failed, started)
+        // For completed jobs, delay the final update to ensure intermediate updates are visible
+        if (status === 'completed') {
+          // Wait a bit to ensure merging/saving updates are sent and visible
+          // Give the stream time to flush previous messages
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        
+        try {
+          // Calculate progress percentage if not provided
+          let calculatedProgress = progress;
+          if (calculatedProgress === undefined || calculatedProgress === null) {
+            if (status === 'completed') {
+              calculatedProgress = 100;
+            } else if (status === 'failed' || status === 'cancelled') {
+              calculatedProgress = totalItems > 0 && processedItems > 0 
+                ? Math.round((processedItems / totalItems) * 100)
+                : 0;
+            } else if (totalItems > 0 && processedItems !== undefined) {
+              calculatedProgress = Math.round((processedItems / totalItems) * 100);
+            } else {
+              calculatedProgress = 0;
+            }
+          }
+          
+          logger?.debug('Webhook: Broadcasting final job update', {
+            jobId,
+            status,
+            progress: calculatedProgress,
+            userId: userId,
+            clientCount: jobEventEmitter.getClientCount()
+          });
+          
+          // Ensure userId is always included for proper user filtering
+          const userIdForBroadcast = userId ? String(userId) : null;
+          if (!userIdForBroadcast) {
+            logger?.warn('Webhook: Broadcasting without userId - update will be sent to all clients', {
+              jobId,
+              taxFilingId,
+              status
+            });
+          }
+          
+          jobEventEmitter.broadcastJobUpdate({
+            jobId,
+            taxFilingId,
+            userId: userIdForBroadcast, // CRITICAL: Always include userId to filter by user
+            status,
+            data: {
+              jobId,
+              status,
+              progress: calculatedProgress,
+              progressMessage: progressMessage || (status === 'completed' ? 'Completed' : status === 'failed' ? 'Failed' : 'Processing...'),
+              processedItems: processedItems || 0,
+              totalItems: totalItems || 0,
+              fileName: fileInfo?.fileName,
+              fileSize: fileInfo?.fileSize,
+              fileType: fileInfo?.fileType,
+              extractionResult: result,
+              error: error ? { message: error.message || error } : null,
+              completedAt: status === 'completed' || status === 'failed' ? new Date().toISOString() : null,
+              createdAt: new Date().toISOString(), // Always include timestamp
+              taxFilingId: taxFilingId || null,
+              processingTime: req.body.processingTime,
+            }
+          });
+          
+          logger?.debug('Webhook: Job update broadcasted to clients', {
+            jobId,
+            status,
+            progress: calculatedProgress,
+            progressMessage: progressMessage || (status === 'completed' ? 'Completed' : status === 'failed' ? 'Failed' : 'Processing...'),
+            updateType: req.body.updateType || 'progress',
+            clientCount: jobEventEmitter.getClientCount(),
+            taxFilingId: taxFilingId || null
+          });
+        } catch (emitError) {
+          logger?.warn('Webhook: Error broadcasting job update', {
+            jobId,
+            error: emitError.message
+          });
+          // Don't fail webhook if broadcast fails
+        }
+      } catch (backgroundError) {
+        logger?.error('Webhook: Error in background processing', {
+          jobId,
+          error: backgroundError.message,
+          stack: backgroundError.stack
+        });
+      }
+    });
+  } catch (error) {
+    logger?.error('Webhook: Error processing webhook', {
+      error: error.message,
+      stack: error.stack
+    });
+    
+    // Still return success to prevent webhook retries
+    return res.status(200).json({
+      success: false,
+      message: 'Webhook received but processing failed',
+      error: error.message
+    });
+  }
+});
+
 /**
  * Proxy middleware to forward requests to AI service
- * All routes require authentication
+ * All routes require authentication EXCEPT webhook endpoints (which are defined above)
  * 
  * Security: The auth middleware ensures:
  * - User has valid JWT token
@@ -32,7 +320,49 @@ const upload = multer({
  * - User is active (isActive === true)
  * Only authenticated, active users can access the AI service
  */
-router.use(auth);
+// Apply auth to all routes EXCEPT webhook
+// IMPORTANT: This middleware runs BEFORE route handlers
+// So we must check the path to skip auth for webhook
+router.use((req, res, next) => {
+  // Get all possible path representations
+  const path = req.path || '';
+  const originalUrl = req.originalUrl || '';
+  const url = req.url || '';
+  const method = req.method || '';
+  
+  // Normalize paths (remove query strings)
+  const normalizedPath = path.split('?')[0];
+  const normalizedUrl = url.split('?')[0];
+  const normalizedOriginalUrl = originalUrl.split('?')[0];
+  
+  // Check if this is the webhook endpoint
+  // The router is mounted at /api/ai, so req.path should be /extraction/webhook
+  const isWebhookPath = normalizedPath === '/extraction/webhook' || 
+                        normalizedPath.endsWith('/extraction/webhook');
+  const isWebhookUrl = normalizedUrl === '/extraction/webhook' || 
+                       normalizedUrl.endsWith('/extraction/webhook');
+  const isWebhookOriginalUrl = normalizedOriginalUrl.includes('/extraction/webhook');
+  
+  const isWebhook = method === 'POST' && (isWebhookPath || isWebhookUrl || isWebhookOriginalUrl);
+  
+  if (isWebhook) {
+    logger?.info('✅ Skipping auth for webhook endpoint', { 
+      path: normalizedPath,
+      url: normalizedUrl,
+      originalUrl: normalizedOriginalUrl,
+      method,
+      isWebhookPath,
+      isWebhookUrl,
+      isWebhookOriginalUrl
+    });
+    return next();
+  }
+  
+
+  
+  // Apply auth for all other routes
+  return auth(req, res, next);
+});
 
 /**
  * Helper function to create axios instance with user token
@@ -205,8 +535,6 @@ router.post('/extraction', upload.any(), async (req, res) => {
     const userId = req.user?.id || req.user?._id;
     const userIdString = userId ? String(userId) : null;
 
-
-    
     // Ensure taxFilingId is a string, not an object
     if (taxFilingId && typeof taxFilingId === 'object') {
       taxFilingId = taxFilingId.toString ? taxFilingId.toString() : String(taxFilingId);
@@ -214,77 +542,62 @@ router.post('/extraction', upload.any(), async (req, res) => {
       taxFilingId = String(taxFilingId);
     }
     
-    // Add taxFilingId  to request body for AI service to store in job metadata
+    // Force useJob to true to get job ID immediately and process in background
     const requestBody = {
       ...req.body,
-      useJob: req.body.useJob !== 'false', // Default to using job mode
+      useJob: 'true', // Always use job mode to get job ID and process in background
       taxFilingId: taxFilingId, 
       userId: userIdString // Store in metadata (as string)
     };
     
+    // Make request to AI service with useJob=true
+    // This will create the job, return job ID immediately, and process in background
     let response;
-    if (req.files && req.files.length > 0) {
-      // Add metadata to form data
-      if (taxFilingId) {
-        req.body.taxFilingId = taxFilingId;
-      }
-     
-      if (userIdString) {
-        req.body.userId = userIdString;
-      }
-      response = await handleFileUpload(aiRequest, '/api/ai/extraction', req);
-    } else {
-      response = await aiRequest.post('/api/ai/extraction', requestBody);
-    }
-    
-    // Save to DocumentExtraction if taxFilingId  are provided
-    const { saveToDocumentExtraction } = req.body;
-    const shouldSave = saveToDocumentExtraction !== false && taxFilingId  && userIdString;
-    
-    if (shouldSave && response.data) {
-      try {
-        // Extract the full result (may be nested in response.data.data or response.data)
-        const extractionResult = response.data.data || response.data;
+    try {
+      if (req.files && req.files.length > 0) {
+        // Add metadata to form data
+        if (taxFilingId) {
+          req.body.taxFilingId = taxFilingId;
+        }
+       
+        if (userIdString) {
+          req.body.userId = userIdString;
+        }
+        // Set useJob to true in body
+        req.body.useJob = 'true';
         
-        // Get file info from request
-        const fileInfo = req.files && req.files.length > 0 ? {
-          fileName: req.files[0].originalname,
-          fileSize: req.files[0].size,
-          mimeType: req.files[0].mimetype,
-          fileType: req.files[0].mimetype?.split('/')[1] || 'unknown',
-          fileFormat: req.files[0].mimetype?.includes('spreadsheet') ? 'excel' : 
-                     req.files[0].mimetype?.includes('pdf') ? 'pdf' : 'unknown'
-        } : {};
-        
-        // Save to DocumentExtraction (don't await to avoid blocking response)
-        DocumentExtractionService.saveExtractionResultAsync(extractionResult, {
-          taxFilingId,
-          userId: userIdString,
-          fileInfo
-        });
-
-        // Dynamically save each document type found in the extraction result
-        // This will save to FinancialStatement for financial documents and DocumentExtraction for others
-        // Also creates notifications for each saved document type
-        const DocumentTypeSaveService = require('../services/documentTypeSaveService');
-        DocumentTypeSaveService.saveByDocumentTypes(extractionResult, {
-          taxFilingId,
-          userId: userIdString,
-          fileInfo
-        }).catch(error => {
-          // Log error but don't fail the request
-          // eslint-disable-next-line no-console
-          console.error('Error saving document types dynamically:', error);
-        });
-      } catch (saveError) {
-        // Error already logged in service, just continue
-        // Don't fail the request if save fails - log error and continue
-        // eslint-disable-next-line no-console
-        console.error('Error in save process:', saveError);
+        // Make request - AI service will create job and return job ID immediately
+        response = await handleFileUpload(aiRequest, '/api/ai/extraction', req);
+      } else {
+        // Make request - AI service will create job and return job ID immediately
+        response = await aiRequest.post('/api/ai/extraction', requestBody);
       }
+      
+      // Extract job ID from response
+      let jobId;
+      if (response.data) {
+        const responseData = response.data.data || response.data;
+        jobId = responseData.jobId || responseData.job?.jobId;
+      }
+      
+      // Return job ID immediately to client
+      // The AI service is already processing in background when useJob=true
+      // Match the expected CreateJobResponse structure
+      if (jobId) {
+        return ApiResponse.success(res, {
+          jobId: jobId,
+          status: 'processing',
+          fileName: req.files && req.files.length > 0 ? req.files[0].originalname : 'unknown',
+          message: 'Extraction job created. Processing in background.'
+        }, 'Extraction job created successfully');
+      } else {
+        // Fallback: if no job ID in response, return the full response
+        return ApiResponse.success(res, response.data || {}, 'Extraction request received');
+      }
+    } catch (error) {
+      // If request fails, return error
+      return handleProxyError(error, res);
     }
-    
-    return sendSuccessResponse(res, response);
   } catch (error) {
     return handleProxyError(error, res);
   }
@@ -452,8 +765,52 @@ router.post('/documents/extraction-jobs/tax-filing/:taxFilingId/cancel', async (
 });
 
 /**
+ * @route GET /api/ai/documents/extraction-jobs/stream
+ * @desc Stream job updates via SSE (real-time push from webhooks)
+ * @query jobIds - Comma-separated job IDs to listen for (optional)
+ * @query taxFilingIds - Comma-separated tax filing IDs to listen for (optional)
+ */
+router.get('/documents/extraction-jobs/stream', auth, async (req, res) => {
+  try {
+    const jobIds = req.query.jobIds ? req.query.jobIds.split(',').filter(Boolean) : [];
+    const taxFilingIds = req.query.taxFilingIds ? req.query.taxFilingIds.split(',').filter(Boolean) : [];
+    
+    // Get user ID from authenticated request
+    const userId = req.user?.id || req.user?._id || null;
+    const userIdString = userId ? String(userId) : null;
+    
+    const jobEventEmitter = require('../services/jobEventEmitter');
+    const clientId = jobEventEmitter.registerClient(res, jobIds, taxFilingIds, userIdString);
+    
+    logger?.info('SSE client connected for job updates', {
+      clientId,
+      userId: userIdString,
+      jobIds,
+      taxFilingIds,
+      totalClients: jobEventEmitter.getClientCount()
+    });
+    
+    // Keep connection alive - client will close it
+    req.on('close', () => {
+      logger?.debug('SSE client disconnected', { clientId, userId: userIdString });
+      jobEventEmitter.unregisterClient(clientId);
+    });
+  } catch (error) {
+    logger?.error('Error setting up SSE stream for job updates', {
+      error: error.message,
+      stack: error.stack
+    });
+    if (!res.headersSent) {
+      res.write(`event: error\n`);
+      res.write(`data: ${JSON.stringify({ error: { message: error.message } })}\n\n`);
+      res.end();
+    }
+  }
+});
+
+/**
  * @route GET /api/ai/documents/extraction-jobs/:jobId/stream
- * @desc Stream extraction job progress via SSE
+ * @desc Stream extraction job progress via SSE (legacy - still polls, use /stream endpoint instead)
  */
 router.get('/documents/extraction-jobs/:jobId/stream', async (req, res) => {
   try {

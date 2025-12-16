@@ -106,7 +106,9 @@ const incomeStatementSchema = new mongoose.Schema({
       type: Date,
       default: Date.now
     },
+    // Changed to String to support AI service jobIds (e.g., "job_xxx")
     extractionJobId: {
+      type: String, // Changed from ObjectId to String
       type: String
     },
     confidence: {

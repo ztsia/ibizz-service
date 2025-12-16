@@ -11,6 +11,7 @@
     "generate-swagger": "node scripts/generate-swagger.js",
     "generate-http-tests": "node scripts/generate-http-tests.js",
     "generate-migrations": "node scripts/generate-migrations.js",
+    "test:webhook": "node scripts/test-webhook.js",
     "migrate:up": "node migrations/run-migrations.js up",
     "migrate:down": "node migrations/run-migrations.js down",
     "migrate:status": "node migrations/run-migrations.js status",
