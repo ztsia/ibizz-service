@@ -113,7 +113,7 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 // Body parsing middleware with size limits
-app.use(express.json({ 
+app.use(express.json({
   limit: '10mb',
   verify: (req, res, buf) => {
     try {
@@ -142,7 +142,7 @@ app.get('/health', (req, res) => {
     environment: process.env.NODE_ENV || 'development',
     version: process.env.npm_package_version || '1.0.0'
   };
-  
+
   ApiResponse.success(res, healthData, 'Service is healthy');
 });
 
@@ -151,7 +151,7 @@ console.log('✅ Health endpoint configured');
 // Dynamic route loading function
 function loadRoutes() {
   const routesPath = path.join(__dirname, '../routes');
-  const routeFiles = fs.readdirSync(routesPath).filter(file => 
+  const routeFiles = fs.readdirSync(routesPath).filter(file =>
     file.endsWith('.js') && file.includes('Routes')
   );
 
@@ -160,6 +160,7 @@ function loadRoutes() {
     'clientDocumentRoutes': '/api/documents',
     'notificationRoutes': '/api/notifications',
     'formCRoutes': '/api/form-c',
+    'formRoutes': '/api/forms',
     'eInvoiceRoutes': '/api/e-invoices',
     'taxFilingRoutes': '/api/tax-filings',
     'clientRoutes': '/api/clients',
@@ -181,15 +182,15 @@ function loadRoutes() {
   function getRoutePath(filename) {
     // Remove .js extension
     const routeName = filename.replace('.js', '');
-    
+
     // Check for special mappings first
     if (routePathMappings[routeName]) {
       return routePathMappings[routeName];
     }
-    
+
     // Remove 'Routes' suffix
     const baseName = routeName.replace(/Routes?$/i, '');
-    
+
     // Convert to kebab-case and add /api/ prefix
     return `/api/${camelToKebab(baseName)}`;
   }
@@ -207,7 +208,7 @@ function loadRoutes() {
     try {
       const routePath = getRoutePath(file);
       const routeModule = require(path.join(routesPath, file));
-      
+
       app.use(routePath, routeModule);
       logger.info(`✅ Routes loaded: ${routePath} (from ${file})`);
       loadedCount++;
@@ -269,12 +270,12 @@ if (!config.mongodbUri) {
     })
     .catch((error) => {
       logger.error('❌ MongoDB connection error:', error);
-      
+
       if (process.env.NODE_ENV === 'production') {
         logger.error('❌ Cannot start server without database connection in production');
         process.exit(1);
       }
-      
+
       // Only allow starting without DB in development
       logger.warn('⚠️ Starting server without MongoDB (development mode only)');
       startServer();
@@ -308,11 +309,11 @@ function startServer() {
 // Graceful shutdown
 const gracefulShutdown = (signal) => {
   logger.info(`${signal} received, shutting down gracefully`);
-  
+
   if (server) {
     server.close(() => {
       logger.info('HTTP server closed');
-      
+
       if (mongoose.connection.readyState === 1) {
         mongoose.connection.close(false, () => {
           logger.info('MongoDB connection closed');
@@ -333,7 +334,7 @@ const gracefulShutdown = (signal) => {
       process.exit(0);
     }
   }
-  
+
   // Force shutdown after 10 seconds
   setTimeout(() => {
     logger.error('Forced shutdown after timeout');
