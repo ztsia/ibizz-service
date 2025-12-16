@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HK-E2: Summary of Investment Allowance for Service Sector under Schedule 7B</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    
+    body {
+      font-family: Arial, 'Segoe UI', sans-serif;
+      font-size: 11px;
+      line-height: 1.4;
+      color: #000;
+      background: #fff;
+      padding: 20px;
+    }
+    
+    .form-container {
+      max-width: 794px;
+      margin: 0 auto;
+      background: white;
+      padding: 24px;
+    }
+    
+    .form-title {
+      background-color: #4b5563;
+      color: white;
+      padding: 8px;
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 24px;
+    }
+    
+    .section-header {
+      background-color: #6b7280;
+      color: white;
+      padding: 8px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    
+    .info-box {
+      background-color: #f3f4f6;
+      padding: 12px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 10px;
+      margin-bottom: 16px;
+    }
+    
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #9ca3af;
+      font-size: 11px;
+      margin-bottom: 32px;
+    }
+    
+    th {
+      background-color: #e5e7eb;
+      border: 1px solid #9ca3af;
+      padding: 8px 4px;
+      font-weight: 600;
+      text-align: center;
+      font-size: 10px;
+    }
+    
+    th.subheader {
+      background-color: #d1d5db;
+      font-size: 9px;
+    }
+    
+    td {
+      border: 1px solid #9ca3af;
+      padding: 4px;
+      background: white;
+    }
+    
+    td input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      padding: 2px 4px;
+      font-size: 11px;
+      text-align: right;
+    }
+    
+    td.font-medium {
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <div class="form-container">
+    <!-- Form Header -->
+    <div class="form-title">
+      HK-E2: SUMMARY OF INVESTMENT ALLOWANCE FOR SERVICE SECTOR UNDER SCHEDULE 7B
+    </div>
+
+    <!-- Schedule 7B Allowance During Qualifying Period -->
+    <div style="margin-bottom: 32px;">
+      <div class="section-header">SCHEDULE 7B ALLOWANCE DURING THE QUALIFYING PERIOD</div>
+      
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 16%;">(a)<br>BALANCE BROUGHT FORWARD</th>
+            <th style="width: 20%;">(b)<br>AMOUNT OF ALLOWANCE ENTITLED TO BE CLAIMED IN RESPECT OF<br>CAPITAL EXPENDITURE INCURRED IN THE CURRENT YEAR OF ASSESSMENT</th>
+            <th style="width: 16%;">(c)<br>ALLOWANCE WITHDRAWN</th>
+            <th style="width: 20%;">(d)<br>AMOUNT CANNOT BE CARRIED FORWARD DUE TO<br>CESSATION OF BUSINESS OF THE QUALIFYING PROJECT</th>
+            <th style="width: 16%;">(e)<br>AMOUNT ABSORBED IN THE CURRENT<br>YEAR OF ASSESSMENT</th>
+            <th style="width: 16%;">(f)<br>BALANCE CARRIED FORWARD</th>
+          </tr>
+          <tr class="subheader">
+            <th></th>
+            <th></th>
+            <th></th>
+            <th></th>
+            <th></th>
+            <th>( f = a + b - c - d - e )</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><input type="number" value="{{duringQualifyingPeriodA}}" readonly></td>
+            <td><input type="number" value="{{duringQualifyingPeriodB}}" readonly></td>
+            <td><input type="number" value="{{duringQualifyingPeriodC}}" readonly></td>
+            <td><input type="number" value="{{duringQualifyingPeriodD}}" readonly></td>
+            <td><input type="number" value="{{duringQualifyingPeriodE}}" readonly></td>
+            <td><input type="number" value="{{duringQualifyingPeriodF}}" readonly></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Schedule 7B Allowance After Qualifying Period -->
+    <div style="margin-bottom: 32px;">
+      <div class="section-header">SCHEDULE 7B ALLOWANCE AFTER THE QUALIFYING PERIOD</div>
+      
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+        <div class="info-box">
+          ALLOWANCE CANNOT BE CARRIED FORWARD AND<br>
+          ALLOWANCE DISREGARDED / ABSORBED UNTIL THE YEAR OF<br>
+          ASSESSMENT PRECEDING THE CURRENT YEAR OF<br>
+          ASSESSMENT
+        </div>
+        <div class="info-box">
+          ALLOWANCE CANNOT BE CARRIED FORWARD AND<br>
+          ALLOWANCE DISREGARDED / ABSORBED IN THE CURRENT<br>
+          YEAR OF ASSESSMENT
+        </div>
+      </div>
+
+      <table style="font-size: 10px;">
+        <thead>
+          <tr>
+            <th style="width: 15%;">FIRST YEAR OF ASSESSMENT FOR THE PURPOSE OF PARAGRAPH 4A OF SCHEDULE 7B</th>
+            <th style="width: 9%;">(g)<br>AMOUNT OF<br>ALLOWANCE</th>
+            <th style="width: 9%;">(h)<br>ALLOWANCE<br>WITHDRAWN</th>
+            <th style="width: 9%;">(i)<br>AMOUNT CANNOT BE CARRIED FORWARD DUE TO<br>CESSATION OF BUSINESS OF THE QUALIFYING PROJECT</th>
+            <th style="width: 9%;">(k)<br>AMOUNT<br>ABSORBED</th>
+            <th style="width: 9%;">(m)<br>BALANCE OF<br>ALLOWANCE</th>
+            <th style="width: 9%;">(n)<br>ALLOWANCE WITHDRAWN PURSUANT TO<br>PARAGRAPH 2A OF SCHEDULE 7A</th>
+            <th style="width: 9%;">(o)<br>AMOUNT CANNOT BE CARRIED FORWARD DUE TO<br>CESSATION OF BUSINESS OF THE QUALIFYING PROJECT</th>
+            <th style="width: 9%;">(p)<br>AMOUNT DISREGARDED UNDER<br>PARAGRAPH 4A OF SCHEDULE 7B</th>
+            <th style="width: 9%;">(q)<br>AMOUNT<br>ABSORBED</th>
+            <th style="width: 9%;">(r)<br>BALANCE<br>CARRIED FORWARD</th>
+          </tr>
+          <tr class="subheader">
+            <th></th>
+            <th></th>
+            <th></th>
+            <th></th>
+            <th>( m = g - h - i - k )</th>
+            <th></th>
+            <th></th>
+            <th></th>
+            <th></th>
+            <th></th>
+            <th>( s = m - n - p - q - r )</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="font-medium">2018 & before</td>
+            <td><input type="number" value="{{year2018BeforeG}}" readonly></td>
+            <td><input type="number" value="{{year2018BeforeH}}" readonly></td>
+            <td><input type="number" value="{{year2018BeforeI}}" readonly></td>
+            <td><input type="number" value="{{year2018BeforeK}}" readonly></td>
+            <td><input type="number" value="{{year2018BeforeM}}" readonly></td>
+            <td><input type="number" value="{{year2018BeforeN}}" readonly></td>
+            <td><input type="number" value="{{year2018BeforeO}}" readonly></td>
+            <td><input type="number" value="{{year2018BeforeP}}" readonly></td>
+            <td><input type="number" value="{{year2018BeforeQ}}" readonly></td>
+            <td><input type="number" value="{{year2018BeforeR}}" readonly></td>
+          </tr>
+          <tr>
+            <td class="font-medium">2019</td>
+            <td><input type="number" value="{{year2019G}}" readonly></td>
+            <td><input type="number" value="{{year2019H}}" readonly></td>
+            <td><input type="number" value="{{year2019I}}" readonly></td>
+            <td><input type="number" value="{{year2019K}}" readonly></td>
+            <td><input type="number" value="{{year2019M}}" readonly></td>
+            <td><input type="number" value="{{year2019N}}" readonly></td>
+            <td><input type="number" value="{{year2019O}}" readonly></td>
+            <td><input type="number" value="{{year2019P}}" readonly></td>
+            <td><input type="number" value="{{year2019Q}}" readonly></td>
+            <td><input type="number" value="{{year2019R}}" readonly></td>
+          </tr>
+          <tr>
+            <td class="font-medium">2020</td>
+            <td><input type="number" value="{{year2020G}}" readonly></td>
+            <td><input type="number" value="{{year2020H}}" readonly></td>
+            <td><input type="number" value="{{year2020I}}" readonly></td>
+            <td><input type="number" value="{{year2020K}}" readonly></td>
+            <td><input type="number" value="{{year2020M}}" readonly></td>
+            <td><input type="number" value="{{year2020N}}" readonly></td>
+            <td><input type="number" value="{{year2020O}}" readonly></td>
+            <td><input type="number" value="{{year2020P}}" readonly></td>
+            <td><input type="number" value="{{year2020Q}}" readonly></td>
+            <td><input type="number" value="{{year2020R}}" readonly></td>
+          </tr>
+          <tr>
+            <td class="font-medium">2021</td>
+            <td><input type="number" value="{{year2021G}}" readonly></td>
+            <td><input type="number" value="{{year2021H}}" readonly></td>
+            <td><input type="number" value="{{year2021I}}" readonly></td>
+            <td><input type="number" value="{{year2021K}}" readonly></td>
+            <td><input type="number" value="{{year2021M}}" readonly></td>
+            <td><input type="number" value="{{year2021N}}" readonly></td>
+            <td><input type="number" value="{{year2021O}}" readonly></td>
+            <td><input type="number" value="{{year2021P}}" readonly></td>
+            <td><input type="number" value="{{year2021Q}}" readonly></td>
+            <td><input type="number" value="{{year2021R}}" readonly></td>
+          </tr>
+          <tr>
+            <td class="font-medium">2022</td>
+            <td><input type="number" value="{{year2022G}}" readonly></td>
+            <td><input type="number" value="{{year2022H}}" readonly></td>
+            <td><input type="number" value="{{year2022I}}" readonly></td>
+            <td><input type="number" value="{{year2022K}}" readonly></td>
+            <td><input type="number" value="{{year2022M}}" readonly></td>
+            <td><input type="number" value="{{year2022N}}" readonly></td>
+            <td><input type="number" value="{{year2022O}}" readonly></td>
+            <td><input type="number" value="{{year2022P}}" readonly></td>
+            <td><input type="number" value="{{year2022Q}}" readonly></td>
+            <td><input type="number" value="{{year2022R}}" readonly></td>
+          </tr>
+          <tr>
+            <td class="font-medium">2023</td>
+            <td><input type="number" value="{{year2023G}}" readonly></td>
+            <td><input type="number" value="{{year2023H}}" readonly></td>
+            <td><input type="number" value="{{year2023I}}" readonly></td>
+            <td><input type="number" value="{{year2023K}}" readonly></td>
+            <td><input type="number" value="{{year2023M}}" readonly></td>
+            <td><input type="number" value="{{year2023N}}" readonly></td>
+            <td><input type="number" value="{{year2023O}}" readonly></td>
+            <td><input type="number" value="{{year2023P}}" readonly></td>
+            <td><input type="number" value="{{year2023Q}}" readonly></td>
+            <td><input type="number" value="{{year2023R}}" readonly></td>
+          </tr>
+          <tr>
+            <td class="font-medium">2024</td>
+            <td><input type="number" value="{{year2024G}}" readonly></td>
+            <td><input type="number" value="{{year2024H}}" readonly></td>
+            <td><input type="number" value="{{year2024I}}" readonly></td>
+            <td><input type="number" value="{{year2024K}}" readonly></td>
+            <td><input type="number" value="{{year2024M}}" readonly></td>
+            <td><input type="number" value="{{year2024N}}" readonly></td>
+            <td><input type="number" value="{{year2024O}}" readonly></td>
+            <td><input type="number" value="{{year2024P}}" readonly></td>
+            <td><input type="number" value="{{year2024Q}}" readonly></td>
+            <td><input type="number" value="{{year2024R}}" readonly></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Form Footer -->
+    <div style="margin-top: 32px; text-align: right;">
+      <span style="font-weight: bold;">HK-E2</span>
+    </div>
+  </div>
+</body>
+</html>
+

@@ -18,6 +18,17 @@ const createTaxFiling = ApiResponse.asyncHandler(async (req, res, next) => {
     const taxFiling = await TaxFilingService.createTaxFiling(req.body, req.user.id);
     return ApiResponse.created(res, taxFiling, 'Tax filing created successfully');
   } catch (error) {
+    // Handle validation errors
+    if (error.message === 'CLIENT_ID_REQUIRED') {
+      return ApiResponse.error(res, ERROR_CODES.REQUIRED_FIELD_MISSING, 'Client ID is required');
+    }
+    if (error.message === 'TAX_YEAR_REQUIRED') {
+      return ApiResponse.error(res, ERROR_CODES.REQUIRED_FIELD_MISSING, 'Tax year is required');
+    }
+    if (error.message === 'FILING_TYPE_REQUIRED') {
+      return ApiResponse.error(res, ERROR_CODES.REQUIRED_FIELD_MISSING, 'Filing type is required');
+    }
+    // Handle resource errors
     if (error.message === 'CLIENT_NOT_FOUND') {
       return ApiResponse.error(res, ERROR_CODES.CLIENT_NOT_FOUND);
     }

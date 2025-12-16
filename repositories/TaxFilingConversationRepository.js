@@ -32,14 +32,24 @@ class TaxFilingConversationRepository extends BaseRepository {
    */
   async upsertConversation(taxFilingId, conversationData) {
     try {
-      return await this.updateOne(
-        { taxFilingId },
-        {
+      // Use $set operator to ensure messages array is properly replaced
+      const updateData = {
+        $set: {
           ...conversationData,
           taxFilingId,
           lastMessageAt: new Date(),
           messageCount: conversationData.messages?.length || 0,
         },
+      };
+      
+      // If messages is provided, explicitly set it to replace the entire array
+      if (conversationData.messages !== undefined) {
+        updateData.$set.messages = conversationData.messages;
+      }
+      
+      return await this.updateOne(
+        { taxFilingId },
+        updateData,
         {
           upsert: true,
           new: true,

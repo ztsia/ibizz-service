@@ -4,7 +4,6 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const compression = require('compression');
-const rateLimit = require('express-rate-limit');
 const fs = require('fs');
 const path = require('path');
 require('dotenv').config();
@@ -46,9 +45,22 @@ if (!config.mongodbUri && process.env.NODE_ENV === 'production') {
   process.exit(1);
 }
 
-if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
-  logger.error('❌ JWT_SECRET is required in production');
-  process.exit(1);
+// JWT_SECRET validation - required in all environments
+if (!process.env.JWT_SECRET) {
+  if (process.env.NODE_ENV === 'production') {
+    logger.error('❌ JWT_SECRET is required in production');
+    process.exit(1);
+  } else {
+    // Development fallback - generate a random secret if not set
+    const crypto = require('crypto');
+    process.env.JWT_SECRET = crypto.randomBytes(64).toString('hex');
+    logger.warn('⚠️  ⚠️  ⚠️  CRITICAL WARNING ⚠️  ⚠️  ⚠️');
+    logger.warn('⚠️  JWT_SECRET not set. Generated a temporary secret for development.');
+    logger.warn('⚠️  WARNING: This will cause ALL existing tokens to become INVALID on service restart!');
+    logger.warn('⚠️  Please set JWT_SECRET in your .env file to prevent token invalidation on restart.');
+    logger.warn('⚠️  Example: JWT_SECRET=your-super-secret-jwt-key-here');
+    logger.warn('⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️');
+  }
 }
 
 logger.info('🚀 Starting iBizzTax server...');
@@ -118,23 +130,6 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(sanitizeInput);
 
 
-// Stricter rate limiter for authentication endpoints
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // 5 requests per window
-  message: {
-    success: false,
-    error: {
-      code: 1801,
-      message: 'Too many authentication attempts, please try again later.',
-    }
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-app.use('/api/users/login', authLimiter);
-app.use('/api/users/register', authLimiter);
 
 
 logger.info('✅ Middleware configured');
@@ -163,12 +158,16 @@ function loadRoutes() {
   // Special route path mappings for exceptions
   const routePathMappings = {
     'clientDocumentRoutes': '/api/documents',
+    'notificationRoutes': '/api/notifications',
     'formCRoutes': '/api/form-c',
     'eInvoiceRoutes': '/api/e-invoices',
     'taxFilingRoutes': '/api/tax-filings',
     'clientRoutes': '/api/clients',
     'aiAnalysisRoutes': '/api/ai/analysis',
-    'aiDocumentRoutes': '/api/ai/documents'
+    'aiDocumentRoutes': '/api/ai/documents',
+    'worksheetRoutes': '/api/worksheets',
+    'worksheetPdfRoutes': '/api/worksheets/pdf',
+    'aiProxyRoutes': '/api/ai' // Proxy route for AI service - must be loaded after other AI routes
   };
 
   // Convert camelCase to kebab-case
@@ -198,7 +197,13 @@ function loadRoutes() {
   let loadedCount = 0;
   let errorCount = 0;
 
-  routeFiles.forEach(file => {
+  // Separate proxy routes to load them last (so they don't override specific routes)
+  const proxyRoutes = ['aiProxyRoutes'];
+  const regularRoutes = routeFiles.filter(file => !proxyRoutes.includes(file.replace('.js', '')));
+  const proxyRouteFiles = routeFiles.filter(file => proxyRoutes.includes(file.replace('.js', '')));
+
+  // Load regular routes first
+  regularRoutes.forEach(file => {
     try {
       const routePath = getRoutePath(file);
       const routeModule = require(path.join(routesPath, file));
@@ -208,6 +213,21 @@ function loadRoutes() {
       loadedCount++;
     } catch (error) {
       logger.error(`❌ Error loading routes from ${file}:`, error.message);
+      errorCount++;
+    }
+  });
+
+  // Load proxy routes last (they act as catch-all for unmatched routes)
+  proxyRouteFiles.forEach(file => {
+    try {
+      const routePath = getRoutePath(file);
+      const routeModule = require(path.join(routesPath, file));
+      
+      app.use(routePath, routeModule);
+      logger.info(`✅ Proxy routes loaded: ${routePath} (from ${file})`);
+      loadedCount++;
+    } catch (error) {
+      logger.error(`❌ Error loading proxy routes from ${file}:`, error.message);
       errorCount++;
     }
   });

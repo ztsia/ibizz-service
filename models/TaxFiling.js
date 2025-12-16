@@ -115,7 +115,13 @@ const taxFilingSchema = new mongoose.Schema({
   stepCompletionStatus: {
     type: mongoose.Schema.Types.Mixed,
     default: {}
-  }
+  },
+  // Reference to document extractions
+  // Note: Use DocumentExtraction.getByTaxFiling(taxFilingId) to retrieve
+  documentExtractionIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'DocumentExtraction'
+  }]
 }, {
   timestamps: true,
   toJSON: { virtuals: true },
@@ -124,7 +130,8 @@ const taxFilingSchema = new mongoose.Schema({
 
 // Indexes for better query performance
 // Unique index to prevent duplicate tax filings for the same client and year
-taxFilingSchema.index({ clientId: 1, taxYear: 1 }, { unique: true });
+// Sparse index allows null values to be ignored (multiple nulls won't violate uniqueness)
+taxFilingSchema.index({ clientId: 1, taxYear: 1 }, { unique: true, sparse: true });
 taxFilingSchema.index({ userId: 1 });
 taxFilingSchema.index({ filingStatus: 1 });
 taxFilingSchema.index({ submissionStatus: 1 });
@@ -140,6 +147,13 @@ taxFilingSchema.virtual('statusDisplay').get(function() {
 // Virtual for tax year display
 taxFilingSchema.virtual('taxYearDisplay').get(function() {
   return `Tax Year ${this.taxYear}`;
+});
+
+// Virtual for document extractions
+taxFilingSchema.virtual('documentExtractions', {
+  ref: 'DocumentExtraction',
+  localField: '_id',
+  foreignField: 'taxFilingId'
 });
 
 // Pre-populate related data
