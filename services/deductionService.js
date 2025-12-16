@@ -1,4 +1,4 @@
-const DeductionRepository = require('../repositories/deductionRepository');
+const DeductionRepository = require('../repositories/DeductionRepository');
 const { ERROR_CODES } = require('../utils/errorCodes');
 
 /**
