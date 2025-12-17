@@ -16,16 +16,18 @@ class ClientService {
    * Create a new client
    */
   static async createClient(clientData, userId, userRole) {
-    // Check if client with same name and email already exists
-    const existingClient = await Client.findOne({ 
-      $or: [
-        { name: clientData.name, email: clientData.email },
-        { email: clientData.email }
-      ]
-    });
-    
-    if (existingClient) {
-      throw new Error('CLIENT_ALREADY_EXISTS');
+    // Check if client with same company name already exists
+    if (clientData.companyName) {
+      const existingClient = await Client.findOne({
+        $or: [
+          { 'step1.companyName': clientData.companyName },
+          { name: clientData.companyName }
+        ]
+      });
+
+      if (existingClient) {
+        throw new Error('CLIENT_ALREADY_EXISTS');
+      }
     }
 
     // Ensure status is set (default to ACTIVE if not provided)
@@ -39,11 +41,18 @@ class ClientService {
       clientData.isActive = false;
     }
 
+    // Populate backward-compatible list view fields from form data
     const finalClientData = {
       ...clientData,
+      // Map form fields to list view fields for backward compatibility
+      name: clientData.companyName || clientData.name,
+      company: clientData.companyName || clientData.company,
+      email: clientData.contactEmail || clientData.email,
+      contactNumber: clientData.contactPhone || clientData.contactNumber,
+      industry: clientData.businessCode || clientData.industry,
       assignedPreparer: userRole === 'admin' ? clientData.assignedPreparer : userId
     };
-    
+
     const client = new Client(finalClientData);
     client.setUpdatedBy(userId);
     await client.save();
@@ -60,7 +69,7 @@ class ClientService {
 
     // Build query based on user role
     let query = {};
-    
+
     // If user is not admin, only show their assigned clients
     if (userRole.toLowerCase() !== 'admin') {
       query.assignedPreparer = userId;
@@ -107,7 +116,7 @@ class ClientService {
     }
 
     // Use lean() for better performance on read operations
-    const [total, clients] = await Promise.all([
+    const [total, rawClients] = await Promise.all([
       Client.countDocuments(query),
       Client.find(query)
         .sort({ createdAt: -1 })
@@ -115,6 +124,12 @@ class ClientService {
         .limit(limit)
         .lean()
     ]);
+
+    // Flatten step1 data for backward compatibility with old records
+    const clients = rawClients.map(client => ({
+      ...client,
+      ...(client.step1 || {}),  // Spread step1 fields to root level
+    }));
 
     const paginationResult = {
       page,
@@ -131,7 +146,7 @@ class ClientService {
    */
   static async getClientById(clientId, userRole, userId) {
     let query = { _id: clientId };
-    
+
     // If user is not admin, only allow access to their assigned clients
     if (userRole !== 'admin') {
       query.assignedPreparer = userId;
@@ -142,7 +157,7 @@ class ClientService {
     const ClientDocumentRepository = require('../repositories/ClientDocumentRepository');
     const clientRepo = new ClientRepository();
     const docRepo = new ClientDocumentRepository();
-    
+
     // Try to find client first
     const client = await clientRepo.findOne(query, { lean: false }); // Need full document for toObject()
 
@@ -155,10 +170,12 @@ class ClientService {
       { client: client._id },
       { lean: true, sort: { createdAt: -1 } }
     );
-    
-    // Add documents to client response
+
+    // Add documents to client response and flatten step1 for backward compatibility
+    const clientObj = client.toObject();
     const clientWithDocuments = {
-      ...client.toObject(),
+      ...clientObj,
+      ...(clientObj.step1 || {}),  // Spread step1 fields to root level
       documents: documents
     };
 
@@ -170,7 +187,7 @@ class ClientService {
    */
   static async updateClient(clientId, updateData, userRole, userId) {
     let query = { _id: clientId };
-    
+
     // If user is not admin, only allow updates to their assigned clients
     if (userRole !== 'admin') {
       query.assignedPreparer = userId;

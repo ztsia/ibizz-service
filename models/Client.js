@@ -1,19 +1,19 @@
 const mongoose = require('mongoose');
 const ClientHistory = require('./ClientHistory');
 
-// Step 1 Schema
+// Step 1 Schema - aligned with frontend form
 const Step1Schema = new mongoose.Schema({
   companyName: { type: String, required: true },
-  companyRegistrationNumber: { type: String, required: true },
-  characterizationOfBusinessActivity: { type: String, required: true },
-  taxReferenceNo: { type: String },
+  companyRegistrationNumber: { type: String },
+  characterizationOfBusinessActivity: { type: String },
+  taxReferenceNo: { type: String, required: true },
   businessActivity: { type: String },
-  businessCode: { type: String },
+  businessCode: { type: String, required: true },
   financialPeriod: { type: String },
   website: { type: String },
-  contactPerson: { type: String, required: true },
-  contactEmail: { type: String, required: true },
-  contactPhone: { type: String, required: true },
+  contactPerson: { type: String },
+  contactEmail: { type: String },
+  contactPhone: { type: String },
   contactFax: { type: String },
   street: { type: String },
   city: { type: String },
@@ -53,26 +53,21 @@ const Step4Schema = new mongoose.Schema({
 }, { _id: false });
 
 const clientSchema = new mongoose.Schema({
-  // List view fields (required)
+  // List view fields (optional - populated from step1 data or set separately)
   name: {
-    type: String,
-    required: true
+    type: String
   },
   email: {
-    type: String,
-    required: true
+    type: String
   },
   contactNumber: {
-    type: String,
-    required: true
+    type: String
   },
   company: {
-    type: String,
-    required: true
+    type: String
   },
   industry: {
-    type: String,
-    required: true
+    type: String
   },
   website: {
     type: String
@@ -92,7 +87,6 @@ const clientSchema = new mongoose.Schema({
   status: {
     type: String,
     enum: ['ACTIVE', 'INACTIVE'],
-    required: true,
     default: 'ACTIVE'
   },
   image: {
@@ -101,7 +95,7 @@ const clientSchema = new mongoose.Schema({
   lastContactTime: {
     type: Date
   },
-  
+
   // Legacy fields (kept for backward compatibility)
   primeSolutions: {
     type: String
@@ -141,8 +135,20 @@ const clientSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User'
   },
-  
-  // Extended form data (optional)
+
+  // Form fields (flat - for single-page form)
+  companyName: { type: String },
+  businessCode: { type: String },
+  taxReferenceNo: { type: String },
+  businessActivity: { type: String },
+  financialPeriod: { type: String },
+  street: { type: String },
+  province: { type: String },
+  postalCode: { type: String },
+  currency: { type: String },
+  managementStructureText: { type: String },
+
+  // Extended form data (legacy - kept for backward compatibility)
   step1: { type: Step1Schema },
   step2: { type: Step2Schema },
   step3: { type: Step3Schema },
@@ -154,7 +160,7 @@ const clientSchema = new mongoose.Schema({
 });
 
 // Virtual for client display name
-clientSchema.virtual('displayName').get(function() {
+clientSchema.virtual('displayName').get(function () {
   return this.name || 'Unnamed Client';
 });
 
@@ -172,7 +178,7 @@ clientSchema.index({ 'addressLegacy.city': 1 });
 clientSchema.index({ 'addressLegacy.province': 1 });
 
 // Pre-populate user data
-clientSchema.pre(/^find/, function(next) {
+clientSchema.pre(/^find/, function (next) {
   this.populate({
     path: 'assignedPreparer',
     select: 'firstName lastName email'
@@ -181,21 +187,21 @@ clientSchema.pre(/^find/, function(next) {
 });
 
 // Middleware to track changes
-clientSchema.pre('save', async function(next) {
+clientSchema.pre('save', async function (next) {
   if (this.isNew) {
     // For new documents, we'll log creation in post save
     return next();
   }
-  
+
   // Store original document for comparison
   this._original = await this.constructor.findById(this._id).lean();
   next();
 });
 
-clientSchema.post('save', async function(doc) {
+clientSchema.post('save', async function (doc) {
   try {
     const updatedBy = doc._updatedBy; // Use the explicitly set updatedBy
-    
+
     if (doc.isNew) {
       // Log creation of new client
       await ClientHistory.logChange(
@@ -210,7 +216,7 @@ clientSchema.post('save', async function(doc) {
     } else if (doc._original) {
       // Compare and log changes
       const changes = getChangedFields(doc._original, doc.toObject());
-      
+
       for (const change of changes) {
         await ClientHistory.logChange(
           doc._id,
@@ -231,16 +237,16 @@ clientSchema.post('save', async function(doc) {
 // Helper function to detect changed fields
 function getChangedFields(original, current, path = '', fieldName = '') {
   const changes = [];
-  
+
   // Skip certain fields from tracking
   const skipFields = ['updatedAt', 'createdAt', '__v', '_id'];
-  
+
   for (const key in current) {
     if (skipFields.includes(key)) continue;
-    
+
     const currentPath = path ? `${path}.${key}` : key;
     const currentFieldName = fieldName ? `${fieldName}.${key}` : key;
-    
+
     if (original[key] === undefined && current[key] !== undefined) {
       // New field added
       changes.push({
@@ -281,12 +287,12 @@ function getChangedFields(original, current, path = '', fieldName = '') {
       });
     }
   }
-  
+
   return changes;
 }
 
 // Method to set the user who is making the update
-clientSchema.methods.setUpdatedBy = function(userId) {
+clientSchema.methods.setUpdatedBy = function (userId) {
   this._updatedBy = userId;
   return this;
 };
