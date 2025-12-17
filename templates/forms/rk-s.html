@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FORM C (RK-S): Group Relief Form for Surrendering Company</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    
+    body {
+      font-family: Arial, 'Segoe UI', sans-serif;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #000;
+      background: #fff;
+      padding: 20px;
+    }
+    
+    .form-container {
+      max-width: 794px;
+      margin: 0 auto;
+      background: white;
+      padding: 24px;
+    }
+    
+    .form-header {
+      text-align: center;
+      margin-bottom: 16px;
+      position: relative;
+    }
+    
+    .form-title {
+      font-size: 10px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    
+    .form-subtitle {
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    
+    .form-note {
+      font-size: 10px;
+    }
+    
+    .form-code {
+      position: absolute;
+      right: 0;
+      top: 0;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    
+    .year-input {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    
+    .year-input span {
+      font-size: 10px;
+      font-weight: 600;
+    }
+    
+    .year-input input {
+      border: 1px solid #9ca3af;
+      padding: 4px 8px;
+      font-size: 12px;
+      width: 80px;
+      text-align: center;
+    }
+    
+    .instructions {
+      border: 1px solid #000;
+      background: transparent;
+      padding: 12px;
+      font-size: 10px;
+      margin-bottom: 16px;
+    }
+    
+    .instructions div {
+      margin-bottom: 4px;
+    }
+    
+    .instructions div:last-child {
+      margin-bottom: 0;
+    }
+    
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    
+    .info-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    
+    .info-label {
+      width: 160px;
+      font-size: 12px;
+    }
+    
+    .info-input {
+      flex: 1;
+      border: 1px solid #9ca3af;
+      padding: 4px 8px;
+      font-size: 12px;
+      min-height: 24px;
+    }
+    
+    .info-input-small {
+      width: 160px;
+      border: 1px solid #9ca3af;
+      padding: 4px 8px;
+      font-size: 12px;
+      text-align: center;
+      min-height: 24px;
+    }
+    
+    .info-row-inline {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #9ca3af;
+      font-size: 12px;
+      margin-bottom: 16px;
+      table-layout: fixed;
+    }
+    
+    th {
+      background-color: #d1d5db;
+      border: 1px solid #9ca3af;
+      padding: 4px 8px;
+      font-weight: 600;
+      text-align: left;
+    }
+    
+    th.text-center {
+      text-align: center;
+    }
+    
+    th.text-right {
+      text-align: right;
+    }
+    
+    td {
+      border: 1px solid #9ca3af;
+      padding: 4px 8px;
+      background: white;
+    }
+    
+    td input {
+      width: 100%;
+      border: 1px solid #9ca3af;
+      background: white;
+      padding: 4px 8px;
+      font-size: 12px;
+      min-height: 24px;
+    }
+    
+    td.text-center input {
+      text-align: center;
+    }
+    
+    td.text-right input {
+      text-align: right;
+    }
+    
+    .declaration {
+      border: 1px solid #000;
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    
+    .declaration-text {
+      font-size: 10px;
+      margin-top: 8px;
+      margin-bottom: 12px;
+    }
+    
+    .declaration-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-top: 12px;
+    }
+    
+    .declaration-field {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    
+    .declaration-field input {
+      width: 100%;
+      border: 1px solid #9ca3af;
+      padding: 6px 8px;
+      font-size: 12px;
+      min-height: 32px;
+    }
+    
+    .declaration-field span {
+      margin-top: 4px;
+      font-size: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="form-container">
+    <!-- Form Header -->
+    <div class="form-header">
+      <div class="form-code">FORM C (RK-S)</div>
+      <div class="form-title">LEMBAGA HASIL DALAM NEGERI MALAYSIA</div>
+      <div class="form-subtitle">GROUP RELIEF FORM FOR SURRENDERING COMPANY</div>
+      <div class="form-note">This Form is prescribed under section 152 of the Income Tax Act 1967</div>
+      <div class="year-input">
+        <span>YEAR OF ASSESSMENT</span>
+        <input type="text" value="{{yearOfAssessment}}" readonly>
+      </div>
+    </div>
+
+    <!-- Instructions -->
+    <div class="instructions">
+      <div><span style="font-weight: 600;">A.</span> This form must be completed and furnished together with the Form C by the company surrendering the loss under the Group Relief provision.</div>
+      <div><span style="font-weight: 600;">B.</span> This form shall become part of the Form C pursuant to section 77A of the Income Tax Act 1967.</div>
+      <div><span style="font-weight: 600;">C.</span> This form is acceptable as a letter of authority if completed and duly signed by the surrendering company official as stated in subsection 75(1) of the same Act. Hence, a verified copy of Form C (RK-S) has to be prepared for each claimant company.</div>
+      <div><span style="font-weight: 600;">D.</span> Use separate forms if the number of companies claiming the loss exceeds five (5) companies.</div>
+    </div>
+
+    <!-- Particulars of Surrendering Company -->
+    <div class="section-title">1. Particulars of the Company Surrendering the Loss</div>
+    
+    <div class="info-row">
+      <label class="info-label">(a) Name of Company</label>
+      <input type="text" class="info-input" value="{{surrenderingName}}" readonly>
+    </div>
+    
+    <div class="info-row">
+      <label class="info-label">(b) TIN</label>
+      <input type="text" class="info-input-small" value="{{surrenderingTIN}}" readonly>
+    </div>
+    
+    <div class="info-row">
+      <label class="info-label">(c) Basis Period From</label>
+      <div class="info-row-inline">
+        <input type="text" class="info-input-small" value="{{surrenderingFrom}}" readonly>
+        <span>To</span>
+        <input type="text" class="info-input-small" value="{{surrenderingTo}}" readonly>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 10%;">Order of Priority</th>
+          <th style="width: 15%;">TIN</th>
+          <th>Name of Claimant Company</th>
+          <th style="width: 10%;" class="text-center" colspan="2">Basis Period</th>
+          <th style="width: 15%;" class="text-right">Amount Claimed (RM)</th>
+        </tr>
+        <tr>
+          <th></th>
+          <th></th>
+          <th></th>
+          <th style="width: 10%;" class="text-center">From</th>
+          <th style="width: 10%;" class="text-center">To</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><div style="border: 1px solid #9ca3af; padding: 4px 8px;">1</div></td>
+          <td><input type="text" value="{{row1TIN}}" readonly></td>
+          <td><input type="text" value="{{row1CompanyName}}" readonly></td>
+          <td class="text-center"><input type="text" value="{{row1From}}" readonly></td>
+          <td class="text-center"><input type="text" value="{{row1To}}" readonly></td>
+          <td class="text-right"><input type="number" value="{{row1Amount}}" readonly></td>
+        </tr>
+        <tr>
+          <td><div style="border: 1px solid #9ca3af; padding: 4px 8px;">2</div></td>
+          <td><input type="text" value="{{row2TIN}}" readonly></td>
+          <td><input type="text" value="{{row2CompanyName}}" readonly></td>
+          <td class="text-center"><input type="text" value="{{row2From}}" readonly></td>
+          <td class="text-center"><input type="text" value="{{row2To}}" readonly></td>
+          <td class="text-right"><input type="number" value="{{row2Amount}}" readonly></td>
+        </tr>
+        <tr>
+          <td><div style="border: 1px solid #9ca3af; padding: 4px 8px;">3</div></td>
+          <td><input type="text" value="{{row3TIN}}" readonly></td>
+          <td><input type="text" value="{{row3CompanyName}}" readonly></td>
+          <td class="text-center"><input type="text" value="{{row3From}}" readonly></td>
+          <td class="text-center"><input type="text" value="{{row3To}}" readonly></td>
+          <td class="text-right"><input type="number" value="{{row3Amount}}" readonly></td>
+        </tr>
+        <tr>
+          <td><div style="border: 1px solid #9ca3af; padding: 4px 8px;">4</div></td>
+          <td><input type="text" value="{{row4TIN}}" readonly></td>
+          <td><input type="text" value="{{row4CompanyName}}" readonly></td>
+          <td class="text-center"><input type="text" value="{{row4From}}" readonly></td>
+          <td class="text-center"><input type="text" value="{{row4To}}" readonly></td>
+          <td class="text-right"><input type="number" value="{{row4Amount}}" readonly></td>
+        </tr>
+        <tr>
+          <td><div style="border: 1px solid #9ca3af; padding: 4px 8px;">5</div></td>
+          <td><input type="text" value="{{row5TIN}}" readonly></td>
+          <td><input type="text" value="{{row5CompanyName}}" readonly></td>
+          <td class="text-center"><input type="text" value="{{row5From}}" readonly></td>
+          <td class="text-center"><input type="text" value="{{row5To}}" readonly></td>
+          <td class="text-right"><input type="number" value="{{row5Amount}}" readonly></td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="5" style="font-weight: 600;">TOTAL:</td>
+          <td class="text-right" style="font-weight: 600;">{{totalAmount}}</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- Declaration -->
+    <div class="declaration">DECLARATION</div>
+    
+    <div class="info-row">
+      <span>I</span>
+      <input type="text" class="info-input" value="{{declarationName}}" readonly>
+    </div>
+    
+    <div class="info-row">
+      <span style="font-size: 10px;">Identification/Passport No. *</span>
+      <input type="text" class="info-input-small" value="{{declarationIdNo}}" readonly>
+      <span style="font-size: 10px;">* Delete whichever is not relevant</span>
+    </div>
+    
+    <div class="declaration-text">
+      by means of authority vested under subsection 75(1) of the Income Tax Act 1967, hereby declare that this form contains information that is true, complete and correct as required under the Income Tax Act 1967 and the conditions for the surrender of loss under section 44A of the same Act have been complied with, and the election made by the company is final and irrevocable.
+    </div>
+    
+    <div class="declaration-fields">
+      <div class="declaration-field">
+        <input type="text" value="{{declarationDate}}" readonly>
+        <span>Date</span>
+      </div>
+      <div class="declaration-field">
+        <input type="text" value="{{declarationDesignation}}" readonly>
+        <span>Designation</span>
+      </div>
+      <div class="declaration-field">
+        <input type="text" value="{{declarationSignature}}" readonly>
+        <span>Signature</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+

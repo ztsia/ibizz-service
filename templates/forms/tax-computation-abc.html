@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tax Computation - ABC Sdn Bhd</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    
+    body {
+      font-family: Arial, 'Segoe UI', sans-serif;
+      font-size: 11px;
+      line-height: 1.3;
+      color: #000;
+      background: #fff;
+      padding: 15px;
+    }
+    
+    .form-container {
+      max-width: 794px;
+      margin: 0 auto;
+      background: white;
+    }
+    
+    .header-section {
+      margin-bottom: 20px;
+    }
+    
+    .header-title {
+      font-size: 16px;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 15px;
+    }
+    
+    .info-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 15px;
+      font-size: 11px;
+    }
+    
+    .info-table td {
+      padding: 4px 8px;
+      border: 1px solid #000;
+    }
+    
+    .info-table .label {
+      font-weight: bold;
+      width: 120px;
+      background-color: #f0f0f0;
+    }
+    
+    .computation-section {
+      margin-bottom: 15px;
+    }
+    
+    .section-title {
+      font-weight: bold;
+      font-size: 12px;
+      margin-bottom: 8px;
+      text-decoration: underline;
+    }
+    
+    .computation-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      margin-bottom: 10px;
+    }
+    
+    .computation-table td {
+      padding: 3px 6px;
+      border: 1px solid #000;
+    }
+    
+    .computation-table .label-col {
+      width: 60%;
+      font-weight: normal;
+    }
+    
+    .computation-table .schedule-col {
+      width: 15%;
+      text-align: center;
+      font-size: 10px;
+    }
+    
+    .computation-table .amount-col {
+      width: 25%;
+      text-align: right;
+      font-weight: bold;
+    }
+    
+    .computation-table .sub-label {
+      padding-left: 20px;
+      font-size: 10px;
+    }
+    
+    .computation-table .total-row {
+      font-weight: bold;
+      background-color: #f0f0f0;
+    }
+    
+    .computation-table .section-header {
+      font-weight: bold;
+      background-color: #e0e0e0;
+    }
+    
+    .page-break {
+      page-break-after: always;
+    }
+    
+    .schedule-section {
+      margin-top: 20px;
+      margin-bottom: 15px;
+    }
+    
+    .schedule-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10px;
+      margin-bottom: 10px;
+    }
+    
+    .schedule-table th,
+    .schedule-table td {
+      padding: 3px 4px;
+      border: 1px solid #000;
+      text-align: left;
+    }
+    
+    .schedule-table th {
+      background-color: #e0e0e0;
+      font-weight: bold;
+      text-align: center;
+    }
+    
+    .schedule-table .number-col {
+      text-align: right;
+    }
+    
+    .footer {
+      margin-top: 20px;
+      text-align: right;
+      font-size: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="form-container">
+    <!-- Page 1: Tax Computation -->
+    <div class="header-section">
+      <div class="header-title">TAX COMPUTATION</div>
+      
+      <table class="info-table">
+        <tr>
+          <td class="label">NAME</td>
+          <td>{{companyName}}</td>
+        </tr>
+        <tr>
+          <td class="label">TAX FILE NO.</td>
+          <td>{{taxFileNumber}}</td>
+        </tr>
+        <tr>
+          <td class="label">BASIS PERIOD</td>
+          <td>{{basisPeriod}}</td>
+        </tr>
+        <tr>
+          <td class="label">YEAR OF ASSESSMENT</td>
+          <td>{{yearOfAssessment}}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="computation-section">
+      <div class="section-title">BUSINESS INCOME</div>
+      
+      <table class="computation-table">
+        <tr class="section-header">
+          <td class="label-col">AGGREGATE STATUTORY BUSINESS INCOME</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{businessIncome.aggregateStatutoryIncome}}</td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label">Less: UNABSORBED LOSSES</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col"></td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label" style="padding-left: 40px;">Balance brought forward</td>
+          <td class="schedule-col">HK-F1</td>
+          <td class="amount-col">{{businessIncome.unabsorbedLosses.balanceBroughtForward}}</td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label" style="padding-left: 40px;">Amount absorbed this year</td>
+          <td class="schedule-col">HK-F1</td>
+          <td class="amount-col">{{businessIncome.unabsorbedLosses.amountAbsorbed}}</td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label" style="padding-left: 40px;">Balance transferred from current year loss</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">0</td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label" style="padding-left: 40px;">Balance carried forward</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{businessIncome.unabsorbedLosses.balanceCarriedForward}}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="computation-section">
+      <div class="section-title">ADD: OTHER STATUTORY INCOME</div>
+      
+      <table class="computation-table">
+        <tr>
+          <td class="label-col">Dividend Income</td>
+          <td class="schedule-col">HK-C14/SCH DI</td>
+          <td class="amount-col">{{dividendIncome.gross}}</td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label">Less: Direct Expenses Interest allowable</td>
+          <td class="schedule-col">HK-C14/SCH DI</td>
+          <td class="amount-col">{{dividendIncome.directExpenses}}</td>
+        </tr>
+        <tr class="total-row">
+          <td class="label-col"></td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{dividendIncome.net}}</td>
+        </tr>
+        
+        <tr>
+          <td class="label-col">Interest Income</td>
+          <td class="schedule-col">HK-C15</td>
+          <td class="amount-col">{{interestIncome.gross}}</td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label">Less: Interest allowable related to S33(2)</td>
+          <td class="schedule-col">HK-C15/SCH INT</td>
+          <td class="amount-col">{{interestIncome.interestAllowable}}</td>
+        </tr>
+        <tr class="total-row">
+          <td class="label-col"></td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{interestIncome.net}}</td>
+        </tr>
+        
+        <tr>
+          <td class="label-col">Deemed Interest Income</td>
+          <td class="schedule-col">HK-C15</td>
+          <td class="amount-col">{{interestIncome.deemedInterest}}</td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label">Less: Interest allowable related to S33(2)</td>
+          <td class="schedule-col">HK-C15/SCH INT</td>
+          <td class="amount-col">0</td>
+        </tr>
+        <tr class="total-row">
+          <td class="label-col"></td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{interestIncome.deemedInterest}}</td>
+        </tr>
+        
+        <tr>
+          <td class="label-col">Rental Income</td>
+          <td class="schedule-col">HK-C15 HK-016/SCH RI</td>
+          <td class="amount-col">{{rentalIncome.gross}}</td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label">Less: Direct Expenses</td>
+          <td class="schedule-col">HK-C16/SCH RI</td>
+          <td class="amount-col">({{rentalIncome.expenses}})</td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label">Rental Reduction Incentive</td>
+          <td class="schedule-col">SCH RI</td>
+          <td class="amount-col">({{rentalIncome.incentive}})</td>
+        </tr>
+        <tr class="total-row">
+          <td class="label-col"></td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{rentalIncome.net}}</td>
+        </tr>
+        
+        <tr>
+          <td class="label-col sub-label">Less: Rental Income claim IBA</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col"></td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label" style="padding-left: 40px;">Unabsorbed CA b/f</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{capitalAllowance.unabsorbedBf}}</td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label" style="padding-left: 40px;">Current year CA</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{capitalAllowance.currentYear}}</td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label" style="padding-left: 40px;">Less: Amount absorbed this year</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{capitalAllowance.absorbed}}</td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label" style="padding-left: 40px;">Unabsorbed CA b/f</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{capitalAllowance.unabsorbedCf}}</td>
+        </tr>
+        
+        <tr>
+          <td class="label-col">Other Income</td>
+          <td class="schedule-col">HK</td>
+          <td class="amount-col">{{otherIncome}}</td>
+        </tr>
+        
+        <tr class="total-row">
+          <td class="label-col">AGGREGATE INCOME</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{aggregateIncome}}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="computation-section">
+      <table class="computation-table">
+        <tr>
+          <td class="label-col">Less: OTHER EXPENSES</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col"></td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label">Qualifying agriculture expenditure</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{expenses.qualifyingAgriculture}}</td>
+        </tr>
+        <tr>
+          <td class="label-col sub-label">Expenditure allowed under S.60F/60H</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{expenses.section60F60H}}</td>
+        </tr>
+        <tr class="total-row">
+          <td class="label-col"></td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{expenses.total}}</td>
+        </tr>
+        <tr>
+          <td class="label-col"></td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{totalIncome}}</td>
+        </tr>
+        <tr>
+          <td class="label-col">Less: Approved Donations</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">0</td>
+        </tr>
+        <tr class="total-row">
+          <td class="label-col">TOTAL INCOME</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{totalIncome}}</td>
+        </tr>
+        <tr class="total-row">
+          <td class="label-col">CHARGEABLE INCOME</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{chargeableIncome}}</td>
+        </tr>
+        <tr>
+          <td class="label-col">TAX PAYABLE</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col"></td>
+        </tr>
+        <tr>
+          <td class="label-col">Income Tax @ 24% X {{chargeableIncome}}</td>
+          <td class="schedule-col"></td>
+          <td class="amount-col">{{taxPayable}}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="footer">
+      <div>Page 1</div>
+    </div>
+  </div>
+</body>
+</html>
+

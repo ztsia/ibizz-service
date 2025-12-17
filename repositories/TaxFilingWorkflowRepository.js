@@ -32,11 +32,14 @@ class TaxFilingWorkflowRepository extends BaseRepository {
    */
   async upsertWorkflow(taxFilingId, workflowData) {
     try {
+      // Use $set operator to ensure all fields are properly updated
       return await this.updateOne(
         { taxFilingId },
         {
-          ...workflowData,
-          taxFilingId,
+          $set: {
+            ...workflowData,
+            taxFilingId,
+          },
         },
         {
           upsert: true,

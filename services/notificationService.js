@@ -273,14 +273,30 @@ class NotificationService {
    * Allows users to create notifications for themselves
    */
   static async createBackgroundTaskNotification(notificationData) {
-    const userExists = await User.findById(notificationData.userId);
+    // Ensure userId is a string, not an object
+    let userId = notificationData.userId;
+    if (userId && typeof userId === 'object') {
+      // If it's an ObjectId, use toString(); if it's a populated object, use _id or id
+      userId = userId.toString ? userId.toString() : 
+               (userId._id ? String(userId._id) : 
+                (userId.id ? String(userId.id) : String(userId)));
+    } else if (userId) {
+      userId = String(userId);
+    }
+    
+    // Validate userId is not the string "[object Object]"
+    if (!userId || userId === '[object Object]' || userId === '"[object Object]"') {
+      throw new Error(`Invalid userId format: ${userId}`);
+    }
+    
+    const userExists = await User.findById(userId);
     if (!userExists) {
       throw new Error('USER_NOT_FOUND');
     }
 
     // Enhanced notification data for background tasks
     const enhancedNotificationData = {
-      userId: notificationData.userId,
+      userId: userId,
       notificationType: notificationData.notificationType || 'system',
       category: notificationData.category || 'info',
       priority: notificationData.priority || 'medium',

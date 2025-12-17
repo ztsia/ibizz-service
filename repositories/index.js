@@ -65,6 +65,7 @@ const EInvoiceRepository = require('./EInvoiceRepository');
 // Integration and Reporting
 const LhdnSubmissionRepository = require('./LhdnSubmissionRepository');
 const ReportRepository = require('./ReportRepository');
+const FAHPCAJobRepository = require('./FAHPCAJobRepository');
 
 // Notifications and Audit
 const NotificationRepository = require('./NotificationRepository');
@@ -134,6 +135,7 @@ module.exports = {
   // Integration and Reporting
   LhdnSubmissionRepository,
   ReportRepository,
+  FAHPCAJobRepository,
   
   // Notifications and Audit
   NotificationRepository,
@@ -161,6 +163,8 @@ module.exports = {
   createFormFieldRepository: () => new FormFieldRepository(),
   createFormCRepository: () => new FormCRepository(),
   createTaxCalculationRepository: () => new TaxCalculationRepository()
+  ,
+  createFAHPCAJobRepository: () => new FAHPCAJobRepository()
 };
 
 /**

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HK-E: Particulars of Capital Allowances and Charges</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    
+    body {
+      font-family: Arial, 'Segoe UI', sans-serif;
+      font-size: 11px;
+      line-height: 1.4;
+      color: #000;
+      background: #fff;
+      padding: 20px;
+    }
+    
+    .form-container {
+      max-width: 794px;
+      margin: 0 auto;
+      background: white;
+      padding: 24px;
+    }
+    
+    .form-title {
+      background-color: #4b5563;
+      color: white;
+      padding: 8px;
+      font-size: 18px;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    
+    .part-header {
+      background-color: #6b7280;
+      color: white;
+      padding: 8px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #9ca3af;
+      font-size: 11px;
+      margin-bottom: 32px;
+    }
+    
+    th {
+      background-color: #e5e7eb;
+      border: 1px solid #9ca3af;
+      padding: 8px;
+      text-align: left;
+      font-weight: 600;
+    }
+    
+    th.text-center {
+      text-align: center;
+    }
+    
+    th.text-right {
+      text-align: right;
+    }
+    
+    td {
+      border: 1px solid #9ca3af;
+      padding: 4px;
+      background: white;
+    }
+    
+    td input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      padding: 2px 4px;
+      font-size: 11px;
+      text-align: inherit;
+    }
+    
+    td.text-center input {
+      text-align: center;
+    }
+    
+    td.text-right input {
+      text-align: right;
+    }
+    
+    .total-row {
+      background-color: #f3f4f6;
+      font-weight: 600;
+    }
+    
+    .form-footer {
+      margin-top: 24px;
+      text-align: right;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="form-container">
+    <!-- Form Header -->
+    <div class="form-title">
+      HK-E: PARTICULARS OF CAPITAL ALLOWANCES AND CHARGES UNDER SCHEDULE 3
+    </div>
+
+    <!-- Business Section -->
+    <div>
+      <div class="part-header">PART X: BUSINESS</div>
+      
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 5%;">No.</th>
+            <th style="width: 15%;">Business Identity</th>
+            <th style="width: 10%;">Business Code</th>
+            <th style="width: 10%;" class="text-center">(A)<br>Balancing Charge</th>
+            <th style="width: 10%;" class="text-center">(B)<br>Balance Brought Forward</th>
+            <th style="width: 10%;" class="text-center">(C)<br>Amount Disregarded</th>
+            <th style="width: 10%;" class="text-center">(D)<br>Balancing Allowance</th>
+            <th style="width: 10%;" class="text-center">(E)<br>Capital Allowance</th>
+            <th style="width: 10%;" class="text-center">(F)<br>Allowance Absorbed</th>
+            <th style="width: 10%;" class="text-center">(G)<br>Balance Carried Forward<br>(B - C + D + E - F)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>i)</td>
+            <td>Business 1</td>
+            <td class="text-center"><input type="text" value="{{business1Code}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business1A}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business1B}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business1C}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business1D}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business1E}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business1F}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business1G}}" readonly></td>
+          </tr>
+          <tr>
+            <td>ii)</td>
+            <td>Business 2</td>
+            <td class="text-center"><input type="text" value="{{business2Code}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business2A}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business2B}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business2C}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business2D}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business2E}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business2F}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business2G}}" readonly></td>
+          </tr>
+          <tr>
+            <td>iii)</td>
+            <td>Business 3</td>
+            <td class="text-center"><input type="text" value="{{business3Code}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business3A}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business3B}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business3C}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business3D}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business3E}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business3F}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business3G}}" readonly></td>
+          </tr>
+          <tr>
+            <td>iv)</td>
+            <td>Business 4</td>
+            <td class="text-center"><input type="text" value="{{business4Code}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business4A}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business4B}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business4C}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business4D}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business4E}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business4F}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business4G}}" readonly></td>
+          </tr>
+          <tr>
+            <td>v)</td>
+            <td>Business 5 + 6 and so forth</td>
+            <td class="text-center"><input type="text" value="{{business5Code}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business5A}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business5B}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business5C}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business5D}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business5E}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business5F}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{business5G}}" readonly></td>
+          </tr>
+          <tr class="total-row">
+            <td colspan="3">TOTAL X:</td>
+            <td class="text-right"><input type="number" value="{{totalXA}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{totalXB}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{totalXC}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{totalXD}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{totalXE}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{totalXF}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{totalXG}}" readonly></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Partnership Section -->
+    <div>
+      <div class="part-header">PART Y: PARTNERSHIP</div>
+      
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 5%;">No.</th>
+            <th style="width: 15%;">Partnership Identity</th>
+            <th style="width: 15%;">Partnership Tax Identification No. (TIN)</th>
+            <th style="width: 10%;" class="text-center">(A)<br>Balancing Charge</th>
+            <th style="width: 10%;" class="text-center">(B)<br>Balance Brought Forward</th>
+            <th style="width: 10%;" class="text-center">(C)<br>Amount Disregarded</th>
+            <th style="width: 10%;" class="text-center">(D)<br>Balancing Allowance</th>
+            <th style="width: 10%;" class="text-center">(E)<br>Capital Allowance</th>
+            <th style="width: 10%;" class="text-center">(F)<br>Allowance Absorbed</th>
+            <th style="width: 10%;" class="text-center">(G)<br>Balance Carried Forward<br>(B - C + D + E - F)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>i)</td>
+            <td>Partnership 1</td>
+            <td class="text-center"><input type="text" value="{{partnership1TIN}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership1A}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership1B}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership1C}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership1D}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership1E}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership1F}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership1G}}" readonly></td>
+          </tr>
+          <tr>
+            <td>ii)</td>
+            <td>Partnership 2</td>
+            <td class="text-center"><input type="text" value="{{partnership2TIN}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership2A}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership2B}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership2C}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership2D}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership2E}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership2F}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership2G}}" readonly></td>
+          </tr>
+          <tr>
+            <td>iii)</td>
+            <td>Partnership 3 + 4 and so forth</td>
+            <td class="text-center"><input type="text" value="{{partnership3TIN}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership3A}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership3B}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership3C}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership3D}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership3E}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership3F}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{partnership3G}}" readonly></td>
+          </tr>
+          <tr class="total-row">
+            <td colspan="3">TOTAL Y:</td>
+            <td class="text-right"><input type="number" value="{{totalYA}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{totalYB}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{totalYC}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{totalYD}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{totalYE}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{totalYF}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{totalYG}}" readonly></td>
+          </tr>
+          <tr class="total-row">
+            <td colspan="3">GRAND TOTAL ( X + Y ):</td>
+            <td class="text-right"><input type="number" value="{{grandTotalA}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{grandTotalB}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{grandTotalC}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{grandTotalD}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{grandTotalE}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{grandTotalF}}" readonly></td>
+            <td class="text-right"><input type="number" value="{{grandTotalG}}" readonly></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Form Footer -->
+    <div class="form-footer">
+      <div>HK-E</div>
+      <div style="font-size: 10px; color: #6b7280; margin-top: 8px;">
+        Generated on {{generatedDate}}
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+

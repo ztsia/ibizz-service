@@ -1,4 +1,4 @@
-const AssetRepository = require('../repositories/assetRepository');
+const AssetRepository = require('../repositories/AssetRepository');
 const { ERROR_CODES } = require('../utils/errorCodes');
 
 /**

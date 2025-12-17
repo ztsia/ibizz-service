@@ -54,8 +54,12 @@ if (!process.env.JWT_SECRET) {
     // Development fallback - generate a random secret if not set
     const crypto = require('crypto');
     process.env.JWT_SECRET = crypto.randomBytes(64).toString('hex');
+    logger.warn('⚠️  ⚠️  ⚠️  CRITICAL WARNING ⚠️  ⚠️  ⚠️');
     logger.warn('⚠️  JWT_SECRET not set. Generated a temporary secret for development.');
-    logger.warn('⚠️  Please set JWT_SECRET in your .env file for production use.');
+    logger.warn('⚠️  WARNING: This will cause ALL existing tokens to become INVALID on service restart!');
+    logger.warn('⚠️  Please set JWT_SECRET in your .env file to prevent token invalidation on restart.');
+    logger.warn('⚠️  Example: JWT_SECRET=your-super-secret-jwt-key-here');
+    logger.warn('⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️  ⚠️');
   }
 }
 
@@ -154,13 +158,17 @@ function loadRoutes() {
   // Special route path mappings for exceptions
   const routePathMappings = {
     'clientDocumentRoutes': '/api/documents',
+    'notificationRoutes': '/api/notifications',
     'formCRoutes': '/api/form-c',
     'formRoutes': '/api/forms',
     'eInvoiceRoutes': '/api/e-invoices',
     'taxFilingRoutes': '/api/tax-filings',
     'clientRoutes': '/api/clients',
     'aiAnalysisRoutes': '/api/ai/analysis',
-    'aiDocumentRoutes': '/api/ai/documents'
+    'aiDocumentRoutes': '/api/ai/documents',
+    'worksheetRoutes': '/api/worksheets',
+    'worksheetPdfRoutes': '/api/worksheets/pdf',
+    'aiProxyRoutes': '/api/ai' // Proxy route for AI service - must be loaded after other AI routes
   };
 
   // Convert camelCase to kebab-case
@@ -190,7 +198,13 @@ function loadRoutes() {
   let loadedCount = 0;
   let errorCount = 0;
 
-  routeFiles.forEach(file => {
+  // Separate proxy routes to load them last (so they don't override specific routes)
+  const proxyRoutes = ['aiProxyRoutes'];
+  const regularRoutes = routeFiles.filter(file => !proxyRoutes.includes(file.replace('.js', '')));
+  const proxyRouteFiles = routeFiles.filter(file => proxyRoutes.includes(file.replace('.js', '')));
+
+  // Load regular routes first
+  regularRoutes.forEach(file => {
     try {
       const routePath = getRoutePath(file);
       const routeModule = require(path.join(routesPath, file));
@@ -200,6 +214,21 @@ function loadRoutes() {
       loadedCount++;
     } catch (error) {
       logger.error(`❌ Error loading routes from ${file}:`, error.message);
+      errorCount++;
+    }
+  });
+
+  // Load proxy routes last (they act as catch-all for unmatched routes)
+  proxyRouteFiles.forEach(file => {
+    try {
+      const routePath = getRoutePath(file);
+      const routeModule = require(path.join(routesPath, file));
+      
+      app.use(routePath, routeModule);
+      logger.info(`✅ Proxy routes loaded: ${routePath} (from ${file})`);
+      loadedCount++;
+    } catch (error) {
+      logger.error(`❌ Error loading proxy routes from ${file}:`, error.message);
       errorCount++;
     }
   });

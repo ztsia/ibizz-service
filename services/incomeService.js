@@ -1,4 +1,4 @@
-const IncomeRepository = require('../repositories/incomeRepository');
+const IncomeRepository = require('../repositories/IncomeRepository');
 const { ERROR_CODES } = require('../utils/errorCodes');
 
 /**

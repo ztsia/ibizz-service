@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HK-PC1: Computation of statutory income for business</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    
+    body {
+      font-family: Arial, 'Segoe UI', sans-serif;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #000;
+      background: #fff;
+      padding: 20px;
+    }
+    
+    .form-container {
+      max-width: 794px;
+      margin: 0 auto;
+      background: white;
+    }
+    
+    .form-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    
+    .form-title {
+      background-color: #4b5563;
+      color: white;
+      padding: 8px;
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 12px;
+    }
+    
+    .info-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 24px;
+      font-size: 12px;
+    }
+    
+    .info-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .info-label {
+      font-weight: 600;
+      min-width: 120px;
+    }
+    
+    .info-value {
+      flex: 1;
+      border: 1px solid #9ca3af;
+      padding: 4px 8px;
+      min-height: 24px;
+      background: white;
+    }
+    
+    .form-section {
+      margin-bottom: 24px;
+    }
+    
+    .section-header {
+      background-color: #6b7280;
+      color: white;
+      padding: 8px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+    
+    .section-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    
+    .section-item-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .section-item-number {
+      font-weight: bold;
+      margin-right: 8px;
+    }
+    
+    .section-item-input {
+      width: 160px;
+      border: 1px solid #9ca3af;
+      padding: 4px 8px;
+      text-align: right;
+      min-height: 24px;
+      background: white;
+      font-size: 12px;
+    }
+    
+    .subsection {
+      margin-left: 24px;
+      margin-top: 8px;
+    }
+    
+    .subsection-header {
+      font-weight: 600;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    
+    .subsection-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    
+    .subsection-note {
+      font-size: 10px;
+      color: #4b5563;
+      margin-top: 4px;
+      margin-left: 16px;
+    }
+    
+    .checkbox-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    
+    .checkbox-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    
+    .checkbox-box {
+      width: 20px;
+      height: 20px;
+      border: 1px solid #9ca3af;
+      background: white;
+    }
+    
+    .checkbox-label {
+      font-size: 10px;
+    }
+    
+    .form-footer {
+      margin-top: 30px;
+      text-align: right;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="form-container">
+    <!-- Form Header -->
+    <div class="form-header">
+      <div class="form-title">
+        HK-PC1: COMPUTATION OF STATUTORY INCOME FOR BUSINESS
+      </div>
+    </div>
+
+    <!-- Basic Information Section -->
+    <div class="info-section">
+      <div class="info-row">
+        <span class="info-label">Name</span>
+        <div class="info-value">{{companyName}}</div>
+      </div>
+      
+      <div class="info-row">
+        <span class="info-label">TIN</span>
+        <div class="info-value" style="width: 128px; text-align: center;">{{taxFileNumber}}</div>
+        <span class="info-label" style="min-width: auto; margin-left: 16px;">Registration No.</span>
+        <div class="info-value" style="width: 160px; text-align: center;">{{registrationNumber}}</div>
+      </div>
+      
+      <div class="info-row">
+        <span class="info-label">Business</span>
+        <div class="checkbox-group">
+          <div class="checkbox-item">
+            <div class="checkbox-box"></div>
+            <span class="checkbox-label">1</span>
+          </div>
+          <div class="checkbox-item">
+            <div class="checkbox-box"></div>
+            <span class="checkbox-label">2</span>
+          </div>
+          <div class="checkbox-item">
+            <div class="checkbox-box"></div>
+            <span class="checkbox-label">3</span>
+          </div>
+          <div class="checkbox-item">
+            <div class="checkbox-box"></div>
+            <span class="checkbox-label">4</span>
+          </div>
+          <div class="checkbox-item">
+            <div class="checkbox-box"></div>
+            <span class="checkbox-label">5</span>
+          </div>
+        </div>
+        <span class="info-label" style="min-width: auto; margin-left: auto;">Year of Assessment</span>
+        <div class="info-value" style="width: 64px; text-align: center;">{{yearOfAssessment}}</div>
+      </div>
+      
+      <div class="info-row">
+        <span class="info-label">Type of<br>Business Activity</span>
+        <div class="info-value" style="flex: 1;">{{businessActivityType}}</div>
+        <span class="info-label" style="min-width: auto; margin-left: 16px;">Business Code</span>
+        <div class="info-value" style="width: 80px; text-align: center;">{{businessCode}}</div>
+      </div>
+    </div>
+
+    <!-- Section A: Adjusted Business Income -->
+    <div class="form-section">
+      <div class="section-header">A. Adjusted Business Income</div>
+      
+      <div class="section-item">
+        <div class="section-item-label">
+          <span class="section-item-number">1.</span>
+          <span>Adjusted Business Income</span>
+        </div>
+        <div class="section-item-input">{{adjustedBusinessIncome}}</div>
+      </div>
+      <div class="subsection-note">
+        (If loss, fill in '0' in this box and transfer the amount of adjusted loss to Working Sheet HK-F1)
+      </div>
+      
+      <div class="subsection">
+        <div class="subsection-header">ADD:</div>
+        
+        <div class="subsection-item">
+          <span>2. Balancing Charge</span>
+          <div class="section-item-input">{{balancingCharge}}</div>
+        </div>
+        
+        <div class="subsection-item">
+          <span>3. TOTAL (A1 + A2)</span>
+          <div class="section-item-input">{{totalA}}</div>
+        </div>
+      </div>
+      
+      <div class="subsection">
+        <div class="subsection-header">LESS:</div>
+        
+        <div class="subsection-item">
+          <span>4. Balancing Allowance</span>
+          <div class="section-item-input">{{balancingAllowance}}</div>
+        </div>
+        
+        <div class="subsection-item">
+          <span>5. TOTAL (A3 - A4)</span>
+          <div class="section-item-input">{{totalA5}}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section B: Capital Allowance -->
+    <div class="form-section">
+      <div class="section-item">
+        <div class="section-item-label">
+          <span class="section-item-number">B.</span>
+          <span>Capital Allowance absorbed</span>
+        </div>
+        <div class="section-item-input">{{capitalAllowanceAbsorbed}}</div>
+      </div>
+      <div class="subsection-note">
+        (Restricted to the amount in A3)
+      </div>
+    </div>
+
+    <!-- Section C: Statutory Income -->
+    <div class="form-section">
+      <div class="section-item">
+        <div class="section-item-label">
+          <span class="section-item-number">C.</span>
+          <span>STATUTORY INCOME (A3 - B)</span>
+        </div>
+        <div class="section-item-input">{{statutoryIncome}}</div>
+      </div>
+    </div>
+
+    <!-- Section D: Adjustment of Capital Allowance -->
+    <div class="form-section">
+      <div class="section-header">D. ADJUSTMENT OF CAPITAL ALLOWANCE</div>
+      
+      <div class="subsection">
+        <div class="subsection-item">
+          <span>1. Balance brought forward</span>
+          <div class="section-item-input">{{balanceBroughtForward}}</div>
+        </div>
+        
+        <div class="subsection-header">LESS:</div>
+        
+        <div class="subsection-item">
+          <div>
+            <span>2. Amount disregarded due to substantial</span><br>
+            <span style="margin-left: 16px; font-size: 10px; color: #4b5563;">change in shareholding (if relevant)</span>
+          </div>
+          <div class="section-item-input">{{amountDisregarded}}</div>
+        </div>
+        
+        <div class="subsection-item">
+          <span>3. TOTAL (D1 - D2)</span>
+          <div class="section-item-input">{{totalD3}}</div>
+        </div>
+        
+        <div class="subsection-header">ADD:</div>
+        
+        <div class="subsection-item">
+          <span>4. Balancing Allowance</span>
+          <div class="section-item-input">{{balancingAllowanceD4}}</div>
+        </div>
+        
+        <div class="subsection-item">
+          <span>5. Capital Allowance</span>
+          <div class="section-item-input">{{capitalAllowanceD5}}</div>
+        </div>
+        
+        <div class="subsection-item">
+          <span>6. TOTAL (D3 + D4 + D5)</span>
+          <div class="section-item-input">{{totalD6}}</div>
+        </div>
+        
+        <div class="subsection-header">LESS:</div>
+        
+        <div class="subsection-item">
+          <div>
+            <span>7. Claim absorbed in the current year</span><br>
+            <span style="margin-left: 16px; font-size: 10px; color: #4b5563;">(amount from B)</span>
+          </div>
+          <div class="section-item-input">{{claimAbsorbed}}</div>
+        </div>
+        
+        <div class="subsection-item">
+          <span>8. Balance carried forward (D6 - D7)</span>
+          <div class="section-item-input">{{balanceCarriedForward}}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Form Footer -->
+    <div class="form-footer">
+      <div>HK-PC1</div>
+      <div style="font-size: 10px; color: #6b7280; margin-top: 8px;">
+        Generated on {{generatedDate}}
+      </div>
+    </div>
+  </div>
+</body>
+</html>

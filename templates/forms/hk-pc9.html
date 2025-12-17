@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HK-PC9: Computation of Statutory Income for Insurance Business</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    
+    body {
+      font-family: Arial, 'Segoe UI', sans-serif;
+      font-size: 11px;
+      line-height: 1.4;
+      color: #000;
+      background: #fff;
+      padding: 20px;
+    }
+    
+    .form-container {
+      max-width: 794px;
+      margin: 0 auto;
+      background: white;
+      padding: 24px;
+    }
+    
+    .form-title {
+      background-color: #1f2937;
+      color: white;
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: bold;
+      margin-bottom: 24px;
+    }
+    
+    .info-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    
+    .info-row label {
+      width: 64px;
+      font-weight: 500;
+      font-size: 12px;
+      margin-right: 8px;
+    }
+    
+    .info-row input {
+      border: 1px solid #9ca3af;
+      padding: 6px 12px;
+      font-size: 12px;
+      background: white;
+      min-height: 32px;
+    }
+    
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #9ca3af;
+      font-size: 11px;
+      margin-bottom: 16px;
+    }
+    
+    th {
+      background-color: #f3f4f6;
+      border: 1px solid #9ca3af;
+      padding: 8px 4px;
+      font-weight: 600;
+      text-align: center;
+      font-size: 10px;
+    }
+    
+    td {
+      border: 1px solid #9ca3af;
+      padding: 4px;
+      background: white;
+    }
+    
+    td input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      padding: 2px 4px;
+      font-size: 11px;
+      text-align: right;
+    }
+    
+    .total-row {
+      background-color: #e5e7eb;
+      font-weight: 600;
+    }
+    
+    .section-label {
+      background-color: #f3f4f6;
+      font-weight: 600;
+      padding: 4px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="form-container">
+    <!-- Form Header -->
+    <div class="form-title">
+      HK-PC9: COMPUTATION OF STATUTORY INCOME FOR INSURANCE BUSINESS
+    </div>
+
+    <!-- Basic Information Section -->
+    <div style="margin-bottom: 24px;">
+      <div class="info-row">
+        <label>Name</label>
+        <input type="text" value="{{companyName}}" style="flex: 1;" readonly>
+      </div>
+      
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+        <div class="info-row" style="margin-bottom: 0;">
+          <label>TIN</label>
+          <input type="text" value="{{taxFileNumber}}" maxlength="12" readonly>
+        </div>
+        <div class="info-row" style="margin-bottom: 0;">
+          <label>Registration No.</label>
+          <input type="text" value="{{registrationNumber}}" maxlength="15" readonly>
+        </div>
+      </div>
+      
+      <div class="info-row">
+        <label>Year of Assessment</label>
+        <input type="text" value="{{yearOfAssessment}}" maxlength="4" style="width: 96px;" readonly>
+      </div>
+    </div>
+
+    <!-- Main Computation Table -->
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 30%;">Fund</th>
+          <th style="width: 14%;">1<br>Life<br>Fund</th>
+          <th style="width: 14%;">2<br>Shareholders<br>Fund</th>
+          <th style="width: 14%;">3<br>Life<br>Re-insurance<br>Fund</th>
+          <th style="width: 14%;">4<br>General<br>Insurance<br>Fund</th>
+          <th style="width: 14%;">5<br>Re-insurance<br>Fund</th>
+          <th style="width: 14%;">TOTAL<br>(2 to 5)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- A1: Adjusted Income -->
+        <tr>
+          <td class="section-label">A1. Adjusted<br>Income</td>
+          <td><input type="number" value="{{a1LifeFund}}" readonly></td>
+          <td><input type="number" value="{{a1ShareholdersFund}}" readonly></td>
+          <td><input type="number" value="{{a1LifeReinsuranceFund}}" readonly></td>
+          <td><input type="number" value="{{a1GeneralInsuranceFund}}" readonly></td>
+          <td><input type="number" value="{{a1ReinsuranceFund}}" readonly></td>
+          <td><input type="number" value="{{a1Total}}" readonly></td>
+        </tr>
+        <tr>
+          <td colspan="7" class="section-label">ADD:</td>
+        </tr>
+        <!-- A2: Balancing Charge -->
+        <tr>
+          <td class="section-label">A2. Balancing<br>Charge</td>
+          <td><input type="number" value="{{a2LifeFund}}" readonly></td>
+          <td><input type="number" value="{{a2ShareholdersFund}}" readonly></td>
+          <td><input type="number" value="{{a2LifeReinsuranceFund}}" readonly></td>
+          <td><input type="number" value="{{a2GeneralInsuranceFund}}" readonly></td>
+          <td><input type="number" value="{{a2ReinsuranceFund}}" readonly></td>
+          <td><input type="number" value="{{a2Total}}" readonly></td>
+        </tr>
+        <!-- A3: TOTAL -->
+        <tr class="total-row">
+          <td class="section-label">A3. TOTAL</td>
+          <td><input type="number" value="{{a3LifeFund}}" readonly></td>
+          <td><input type="number" value="{{a3ShareholdersFund}}" readonly></td>
+          <td><input type="number" value="{{a3LifeReinsuranceFund}}" readonly></td>
+          <td><input type="number" value="{{a3GeneralInsuranceFund}}" readonly></td>
+          <td><input type="number" value="{{a3ReinsuranceFund}}" readonly></td>
+          <td><input type="number" value="{{a3Total}}" readonly></td>
+        </tr>
+        <tr>
+          <td colspan="7" class="section-label">LESS:</td>
+        </tr>
+        <!-- B: Capital Allowance absorbed -->
+        <tr>
+          <td class="section-label">B. Capital<br>Allowance<br>absorbed</td>
+          <td><input type="number" value="{{bLifeFund}}" readonly></td>
+          <td class="total-row"><input type="number" value="{{bShareholdersFund}}" readonly></td>
+          <td><input type="number" value="{{bLifeReinsuranceFund}}" readonly></td>
+          <td class="total-row"><input type="number" value="{{bGeneralInsuranceFund}}" readonly></td>
+          <td class="total-row"><input type="number" value="{{bReinsuranceFund}}" readonly></td>
+          <td class="total-row"><input type="number" value="{{bTotal}}" readonly></td>
+        </tr>
+        <!-- C: STATUTORY INCOME -->
+        <tr class="total-row">
+          <td class="section-label">C. STATUTORY<br>INCOME<br>(A3 - B)</td>
+          <td><input type="number" value="{{cLifeFund}}" readonly></td>
+          <td><input type="number" value="{{cShareholdersFund}}" readonly></td>
+          <td><input type="number" value="{{cLifeReinsuranceFund}}" readonly></td>
+          <td><input type="number" value="{{cGeneralInsuranceFund}}" readonly></td>
+          <td><input type="number" value="{{cReinsuranceFund}}" readonly></td>
+          <td><input type="number" value="{{cTotal}}" readonly></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Form Footer -->
+    <div style="margin-top: 32px; text-align: right;">
+      <span style="font-weight: bold;">HK-PC9</span>
+    </div>
+  </div>
+</body>
+</html>
+

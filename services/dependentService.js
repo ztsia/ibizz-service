@@ -1,4 +1,4 @@
-const DependentRepository = require('../repositories/dependentRepository');
+const DependentRepository = require('../repositories/DependentRepository');
 const { ERROR_CODES } = require('../utils/errorCodes');
 
 /**
