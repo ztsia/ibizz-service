@@ -2,7 +2,7 @@ const express = require('express')
 const multer = require('multer')
 const path = require('path')
 const fs = require('fs')
-const Processor = process.env.FAHPCA_AI_ENABLED === 'true'
+const { processFile } = process.env.FAHPCA_AI_ENABLED === 'true'
   ? require('../services/fahpcaAiProcessorService')
   : require('../services/fahpcaProcessorService')
 const ReportService = require('../services/fahpcaReportService')
