@@ -202,13 +202,13 @@ router.get('/health', (req, res) => {
   res.json({ status: 'OK', timestamp: new Date().toISOString() })
 })
 router.get('/template/download', (req, res) => {
-  const p1 = path.resolve(process.cwd(), '..', 'docs', 'LatestFAHPCA', 'template', 'FAHPCA_Template.xlsx')
-  const p2 = path.resolve(process.cwd(), '..', 'docs', 'LatestFAHPCA', 'template', 'FAHPCA_Template.xls')
-  const target = fs.existsSync(p1) ? p1 : (fs.existsSync(p2) ? p2 : null)
-  if (!target) return res.status(404).json({ error: 'Template not found' })
+  const templatePath = path.resolve(process.cwd(), 'templates', 'fahpca', 'CA_HP_FA_import_empty_template.xlsx')
+  if (!fs.existsSync(templatePath)) {
+    return res.status(404).json({ error: 'Template not found' })
+  }
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-  res.setHeader('Content-Disposition', 'attachment; filename="FAHPCA_Template.xlsx"')
-  return res.sendFile(target)
+  res.setHeader('Content-Disposition', 'attachment; filename="CA_HP_FA_import_template.xlsx"')
+  return res.sendFile(templatePath)
 })
 router.delete('/reports/fa/:reportId', (req, res) => { res.json({ success: true }) })
 

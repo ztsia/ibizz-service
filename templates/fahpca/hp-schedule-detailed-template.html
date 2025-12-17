@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Schedule of Hire Purchase (Detailed) - {{assetDescription}}</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            font-size: 11px;
+            line-height: 1.3;
+            color: #333;
+            background: white;
+        }
+
+        .page {
+            width: 210mm;
+            height: 297mm;
+            padding: 15mm;
+            margin: 0 auto;
+            page-break-after: always;
+        }
+
+        .page:last-child {
+            page-break-after: avoid;
+        }
+
+        /* Header Styles */
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #2563eb;
+            padding-bottom: 15px;
+        }
+
+        .company-name {
+            font-size: 20px;
+            font-weight: bold;
+            color: #1e40af;
+            margin-bottom: 8px;
+        }
+
+        .tax-file-no {
+            font-size: 12px;
+            color: #374151;
+            margin-bottom: 5px;
+        }
+
+        .report-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #374151;
+            margin-bottom: 3px;
+        }
+
+        .report-subtitle {
+            font-size: 12px;
+            color: #6b7280;
+        }
+
+        /* Asset Information Section */
+        .asset-info {
+            margin-bottom: 20px;
+            padding: 10px;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+        }
+
+        .asset-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #1e40af;
+            margin-bottom: 10px;
+            text-decoration: underline;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #374151;
+            min-width: 120px;
+        }
+
+        .info-value {
+            color: #6b7280;
+            flex: 1;
+        }
+
+        /* Schedule Table */
+        .schedule-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            font-size: 10px;
+        }
+
+        .schedule-table th {
+            background: #1e40af;
+            color: white;
+            font-weight: bold;
+            padding: 8px 4px;
+            text-align: center;
+            border: 1px solid #1e40af;
+            font-size: 9px;
+            vertical-align: middle;
+        }
+
+        .schedule-table td {
+            padding: 6px 4px;
+            border: 1px solid #d1d5db;
+            vertical-align: middle;
+            text-align: center;
+        }
+
+        .schedule-table tbody tr:nth-child(even) {
+            background: #f9fafb;
+        }
+
+        /* Column specific styles */
+        .description-col {
+            text-align: left !important;
+            font-weight: bold;
+            background-color: #f1f5f9 !important;
+        }
+
+        .currency {
+            text-align: right !important;
+            font-family: 'Courier New', monospace;
+            min-width: 80px;
+        }
+
+        .number {
+            text-align: center !important;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* Section Headers */
+        .section-header {
+            background-color: #e0e7ff !important;
+            font-weight: bold;
+            color: #1e40af;
+            text-align: center;
+        }
+
+        /* Totals Row */
+        .totals-row {
+            background: #eff6ff !important;
+            font-weight: bold;
+            border-top: 2px solid #1e40af;
+        }
+
+        .totals-row td {
+            background: #eff6ff !important;
+            font-weight: bold;
+            color: #1e40af;
+        }
+
+        /* CA Claims Section */
+        .ca-section {
+            margin-top: 20px;
+            padding: 10px;
+            background-color: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 6px;
+        }
+
+        .ca-title {
+            font-size: 12px;
+            font-weight: bold;
+            color: #92400e;
+            margin-bottom: 8px;
+        }
+
+        .ca-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9px;
+        }
+
+        .ca-table th,
+        .ca-table td {
+            padding: 4px 2px;
+            border: 1px solid #d97706;
+            text-align: center;
+        }
+
+        .ca-table th {
+            background-color: #f59e0b;
+            color: white;
+            font-weight: bold;
+        }
+
+        /* Footer */
+        .page-footer {
+            margin-top: 20px;
+            padding-top: 10px;
+            border-top: 1px solid #e2e8f0;
+            text-align: center;
+            font-size: 9px;
+            color: #6b7280;
+        }
+
+        /* Print Styles */
+        @media print {
+            .page {
+                padding: 10mm;
+                margin: 0;
+            }
+            
+            .schedule-table,
+            .ca-section {
+                page-break-inside: avoid;
+            }
+            
+            .asset-info {
+                page-break-inside: avoid;
+            }
+        }
+
+        /* Qualifying/Non-qualifying cost indicators */
+        .qualifying-cost {
+            color: #059669;
+            font-weight: bold;
+        }
+
+        .non-qualifying-cost {
+            color: #dc2626;
+            font-weight: bold;
+        }
+
+        /* Bank information */
+        .bank-info {
+            background-color: #f0f9ff;
+            border: 1px solid #0ea5e9;
+            padding: 8px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    {{#each hpAssets}}
+    <div class="page">
+        <!-- Header -->
+        <div class="header">
+            <div class="company-name">{{../companyName}}</div>
+            <div class="tax-file-no">TAX FILE NO.: {{../taxFileNo}}</div>
+            <div class="report-title">SCHEDULE OF HIRE PURCHASE (DETAILED)</div>
+            <div class="report-subtitle">For the period {{../reportingPeriod}}</div>
+        </div>
+
+        <!-- Asset Information -->
+        <div class="asset-info">
+            <div class="asset-title">ASSET DETAILS</div>
+            <div class="info-row">
+                <span class="info-label">Asset Description:</span>
+                <span class="info-value">{{description}}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Year Acquired:</span>
+                <span class="info-value">{{yearAcquired}}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Financing Bank:</span>
+                <span class="info-value">{{financingBank}}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Interest Method:</span>
+                <span class="info-value">{{interestMethod}}</span>
+            </div>
+        </div>
+
+        <!-- Bank Information -->
+        {{#if financingBank}}
+        <div class="bank-info">
+            <div class="info-row">
+                <span class="info-label">Bank:</span>
+                <span class="info-value">{{financingBank}}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Loan Period:</span>
+                <span class="info-value">{{loanPeriodMonths}} months</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Monthly Installment:</span>
+                <span class="info-value currency">{{../currency}} {{formatCurrency monthlyInstallment}}</span>
+            </div>
+        </div>
+        {{/if}}
+
+        <!-- Principal and Interest Schedule -->
+        <table class="schedule-table">
+            <thead>
+                <tr>
+                    <th rowspan="2" width="25%">DESCRIPTION</th>
+                    <th colspan="4">PRINCIPAL PORTION</th>
+                    <th colspan="4">INTEREST PORTION</th>
+                    <th rowspan="2" width="12%">REMARKS</th>
+                </tr>
+                <tr>
+                    <th width="10%">Balance b/f<br/>({{../currency}})</th>
+                    <th width="10%">Addition<br/>({{../currency}})</th>
+                    <th width="10%">Repayment<br/>({{../currency}})</th>
+                    <th width="10%">Balance c/f<br/>({{../currency}})</th>
+                    <th width="10%">Balance b/f<br/>({{../currency}})</th>
+                    <th width="10%">Addition<br/>({{../currency}})</th>
+                    <th width="10%">Repayment<br/>({{../currency}})</th>
+                    <th width="10%">Balance c/f<br/>({{../currency}})</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Purchase Price Row -->
+                <tr>
+                    <td class="description-col">Purchase Price</td>
+                    <td class="currency">-</td>
+                    <td class="currency">{{formatCurrency purchasePrice}}</td>
+                    <td class="currency">-</td>
+                    <td class="currency">{{formatCurrency purchasePrice}}</td>
+                    <td class="currency">-</td>
+                    <td class="currency">-</td>
+                    <td class="currency">-</td>
+                    <td class="currency">-</td>
+                    <td>{{#if isQualifying}}Qualifying{{else}}Non-qualifying{{/if}}</td>
+                </tr>
+
+                <!-- Down Payment Row -->
+                <tr>
+                    <td class="description-col">Down Payment</td>
+                    <td class="currency">-</td>
+                    <td class="currency">-</td>
+                    <td class="currency">{{formatCurrency downPayment}}</td>
+                    <td class="currency">{{formatCurrency downPayment}}</td>
+                    <td class="currency">-</td>
+                    <td class="currency">-</td>
+                    <td class="currency">-</td>
+                    <td class="currency">-</td>
+                    <td>Immediate payment</td>
+                </tr>
+
+                <!-- Principal Balance Row -->
+                <tr>
+                    <td class="description-col qualifying-cost">Principal Balance</td>
+                    <td class="currency qualifying-cost">{{formatCurrency principalBalanceBF}}</td>
+                    <td class="currency qualifying-cost">{{formatCurrency principalAddition}}</td>
+                    <td class="currency qualifying-cost">{{formatCurrency principalRepayment}}</td>
+                    <td class="currency qualifying-cost">{{formatCurrency principalBalanceCF}}</td>
+                    <td class="currency">-</td>
+                    <td class="currency">-</td>
+                    <td class="currency">-</td>
+                    <td class="currency">-</td>
+                    <td class="qualifying-cost">Qualifying for CA</td>
+                </tr>
+
+                <!-- Interest Balance Row -->
+                <tr>
+                    <td class="description-col non-qualifying-cost">Interest Balance</td>
+                    <td class="currency">-</td>
+                    <td class="currency">-</td>
+                    <td class="currency">-</td>
+                    <td class="currency">-</td>
+                    <td class="currency non-qualifying-cost">{{formatCurrency interestBalanceBF}}</td>
+                    <td class="currency non-qualifying-cost">{{formatCurrency interestAddition}}</td>
+                    <td class="currency non-qualifying-cost">{{formatCurrency interestRepayment}}</td>
+                    <td class="currency non-qualifying-cost">{{formatCurrency interestBalanceCF}}</td>
+                    <td class="non-qualifying-cost">Non-qualifying for CA</td>
+                </tr>
+
+                <!-- Totals Row -->
+                <tr class="totals-row">
+                    <td><strong>TOTAL HP OBLIGATION</strong></td>
+                    <td class="currency"><strong>{{formatCurrency totalPrincipalBF}}</strong></td>
+                    <td class="currency"><strong>{{formatCurrency totalPrincipalAddition}}</strong></td>
+                    <td class="currency"><strong>{{formatCurrency totalPrincipalRepayment}}</strong></td>
+                    <td class="currency"><strong>{{formatCurrency totalPrincipalCF}}</strong></td>
+                    <td class="currency"><strong>{{formatCurrency totalInterestBF}}</strong></td>
+                    <td class="currency"><strong>{{formatCurrency totalInterestAddition}}</strong></td>
+                    <td class="currency"><strong>{{formatCurrency totalInterestRepayment}}</strong></td>
+                    <td class="currency"><strong>{{formatCurrency totalInterestCF}}</strong></td>
+                    <td><strong>Total Outstanding: {{../currency}} {{formatCurrency totalOutstanding}}</strong></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- CA Claims Integration -->
+        {{#if showCAClaims}}
+        <div class="ca-section">
+            <div class="ca-title">CAPITAL ALLOWANCES CLAIMS</div>
+            <table class="ca-table">
+                <thead>
+                    <tr>
+                        <th>CA Category</th>
+                        <th>Qualifying Cost ({{../currency}})</th>
+                        <th>CA Rate (%)</th>
+                        <th>Initial Allowance ({{../currency}})</th>
+                        <th>Annual Allowance ({{../currency}})</th>
+                        <th>Total CA ({{../currency}})</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#each caClaims}}
+                    <tr>
+                        <td>{{category}}</td>
+                        <td class="currency">{{formatCurrency qualifyingCost}}</td>
+                        <td class="number">{{caRate}}%</td>
+                        <td class="currency">{{formatCurrency initialAllowance}}</td>
+                        <td class="currency">{{formatCurrency annualAllowance}}</td>
+                        <td class="currency">{{formatCurrency totalCA}}</td>
+                    </tr>
+                    {{/each}}
+                    <tr class="totals-row">
+                        <td><strong>TOTAL CA CLAIM</strong></td>
+                        <td class="currency"><strong>{{formatCurrency totalQualifyingCost}}</strong></td>
+                        <td>-</td>
+                        <td class="currency"><strong>{{formatCurrency totalInitialAllowance}}</strong></td>
+                        <td class="currency"><strong>{{formatCurrency totalAnnualAllowance}}</strong></td>
+                        <td class="currency"><strong>{{formatCurrency totalCAClaim}}</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        {{/if}}
+
+        <!-- Page Footer -->
+        <div class="page-footer">
+            <p>Asset {{@index}} of {{../totalAssets}} | Generated on {{../reportDate}} | {{../companyName}}</p>
+        </div>
+    </div>
+    {{/each}}
+</body>
+</html>
