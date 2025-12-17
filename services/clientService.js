@@ -20,8 +20,9 @@ class ClientService {
     if (clientData.companyName) {
       const existingClient = await Client.findOne({
         $or: [
+          { companyName: clientData.companyName },
           { 'step1.companyName': clientData.companyName },
-          { name: clientData.companyName }
+          { name: clientData.companyName } // Include legacy field for completeness
         ]
       });
 
@@ -30,26 +31,19 @@ class ClientService {
       }
     }
 
+    // Convert financialPeriod array to string (RangePicker returns array)
+    if (Array.isArray(clientData.financialPeriod)) {
+      clientData.financialPeriod = clientData.financialPeriod.join(' - ');
+    }
+
     // Ensure status is set (default to ACTIVE if not provided)
     if (!clientData.status) {
       clientData.status = 'ACTIVE';
     }
-    // Sync isActive with status for backward compatibility
-    if (clientData.status === 'ACTIVE') {
-      clientData.isActive = true;
-    } else if (clientData.status === 'INACTIVE') {
-      clientData.isActive = false;
-    }
 
-    // Populate backward-compatible list view fields from form data
+    // Populate client data
     const finalClientData = {
       ...clientData,
-      // Map form fields to list view fields for backward compatibility
-      name: clientData.companyName || clientData.name,
-      company: clientData.companyName || clientData.company,
-      email: clientData.contactEmail || clientData.email,
-      contactNumber: clientData.contactPhone || clientData.contactNumber,
-      industry: clientData.businessCode || clientData.industry,
       assignedPreparer: userRole === 'admin' ? clientData.assignedPreparer : userId
     };
 
@@ -104,14 +98,12 @@ class ClientService {
     }
     if (filters.search) {
       query.$or = [
-        { name: { $regex: filters.search, $options: 'i' } },
-        { email: { $regex: filters.search, $options: 'i' } },
-        { company: { $regex: filters.search, $options: 'i' } },
-        { industry: { $regex: filters.search, $options: 'i' } },
-        { contactNumber: { $regex: filters.search, $options: 'i' } },
+        { companyName: { $regex: filters.search, $options: 'i' } },
         { contactEmail: { $regex: filters.search, $options: 'i' } },
-        { contactPerson: { $regex: filters.search, $options: 'i' } },
-        { companyRegistrationNumber: { $regex: filters.search, $options: 'i' } }
+        { taxReferenceNo: { $regex: filters.search, $options: 'i' } },
+        { businessCode: { $regex: filters.search, $options: 'i' } },
+        { contactPhone: { $regex: filters.search, $options: 'i' } },
+        { contactPerson: { $regex: filters.search, $options: 'i' } }
       ];
     }
 
@@ -125,11 +117,23 @@ class ClientService {
         .lean()
     ]);
 
-    // Flatten step1 data for backward compatibility with old records
-    const clients = rawClients.map(client => ({
-      ...client,
-      ...(client.step1 || {}),  // Spread step1 fields to root level
-    }));
+    // Lazy Read: Map clients to ensure backward compatibility
+    // Priority: Flat Field > Step 1 > Legacy Field
+    const clients = rawClients.map(client => {
+      const step1 = client.step1 || {};
+
+      return {
+        ...client,
+        id: client._id.toString(),
+        displayName: client.companyName || step1.companyName || client.company || client.name || 'Unnamed Client',
+        companyName: client.companyName || step1.companyName || client.company || client.name,
+        taxReferenceNo: client.taxReferenceNo || step1.taxReferenceNo,
+        businessCode: client.businessCode || step1.businessCode,
+        financialPeriod: client.financialPeriod || step1.financialPeriod,
+        contactEmail: client.contactEmail || step1.contactEmail || client.email,
+        contactPhone: client.contactPhone || step1.contactPhone || client.contactNumber,
+      };
+    });
 
     const paginationResult = {
       page,
@@ -175,6 +179,7 @@ class ClientService {
     const clientObj = client.toObject();
     const clientWithDocuments = {
       ...clientObj,
+      id: clientObj._id.toString(), // Map _id to id for frontend
       ...(clientObj.step1 || {}),  // Spread step1 fields to root level
       documents: documents
     };
@@ -199,16 +204,9 @@ class ClientService {
       throw new Error('CLIENT_NOT_FOUND');
     }
 
-    // Sync status and isActive for backward compatibility
-    if (updateData.status) {
-      if (updateData.status === 'ACTIVE') {
-        updateData.isActive = true;
-      } else if (updateData.status === 'INACTIVE') {
-        updateData.isActive = false;
-      }
-    } else if (updateData.isActive !== undefined) {
-      // Legacy support: if isActive is provided, sync with status
-      updateData.status = updateData.isActive ? 'ACTIVE' : 'INACTIVE';
+    // Convert financialPeriod array to string (RangePicker returns array)
+    if (Array.isArray(updateData.financialPeriod)) {
+      updateData.financialPeriod = updateData.financialPeriod.join(' - ');
     }
 
     // Set the user who is making the update for history tracking
@@ -220,22 +218,24 @@ class ClientService {
   }
 
   /**
-   * Delete (deactivate) a client
+   * Delete (hard delete) a client
    */
   static async deleteClient(clientId, userId) {
-    const client = await Client.findById(clientId);
+    const client = await Client.findByIdAndDelete(clientId);
 
     if (!client) {
       throw new Error('CLIENT_NOT_FOUND');
     }
 
-    // Soft delete by setting status to INACTIVE and isActive to false
-    client.status = 'INACTIVE';
-    client.isActive = false;
-    client.setUpdatedBy(userId);
-    await client.save();
-
     return client;
+  }
+
+  /**
+   * Get client history
+   */
+  static async getClientHistory(clientId) {
+    const ClientHistory = require('../models/ClientHistory');
+    return await ClientHistory.getClientHistory(clientId);
   }
 }
 

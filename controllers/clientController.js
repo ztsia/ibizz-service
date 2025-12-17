@@ -40,7 +40,7 @@ const getClients = ApiResponse.asyncHandler(async (req, res, next) => {
   const pagination = { page, limit };
 
   const result = await ClientService.getClients(filters, pagination, req.user.role, req.user.id);
-  
+
   return ApiResponse.paginated(res, result.clients, result.pagination, 'Clients retrieved successfully');
 });
 
@@ -94,6 +94,13 @@ const deleteClient = ApiResponse.asyncHandler(async (req, res, next) => {
   }
 });
 
+// @desc    Get client history
+// @route   GET /api/clients/:id/history
+// @access  Private
+const getClientHistory = ApiResponse.asyncHandler(async (req, res, next) => {
+  const history = await ClientService.getClientHistory(req.params.id);
+  return ApiResponse.success(res, history, 'Client history retrieved successfully');
+});
 
 
 
@@ -103,4 +110,5 @@ module.exports = {
   getClient,
   updateClient,
   deleteClient,
+  getClientHistory,
 };

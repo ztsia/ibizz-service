@@ -5,7 +5,8 @@ const {
   getClients,
   getClient,
   updateClient,
-  deleteClient
+  deleteClient,
+  getClientHistory
 } = require('../controllers/clientController');
 const { auth, authorize } = require('../middleware/auth');
 
@@ -65,6 +66,8 @@ router.route('/:id')
   .get(mongoIdValidation, getClient)
   .put(mongoIdValidation, updateClientValidation, updateClient)
   .delete(mongoIdValidation, authorize('admin'), deleteClient);
+
+router.get('/:id/history', mongoIdValidation, getClientHistory);
 
 
 
