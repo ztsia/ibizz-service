@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fixed Assets Report</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            font-size: 12px;
+            line-height: 1.4;
+            color: #333;
+            background: white;
+        }
+
+        .container {
+            max-width: 210mm;
+            margin: 0 auto;
+            padding: 20mm;
+        }
+
+        /* Header Styles */
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #000;
+            padding-bottom: 20px;
+        }
+
+        .company-name {
+            font-size: 24px;
+            font-weight: bold;
+            color: #000;
+            margin-bottom: 10px;
+        }
+
+        .report-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #000;
+            margin-bottom: 5px;
+        }
+
+        .report-subtitle {
+            font-size: 14px;
+            color: #111;
+        }
+
+        /* Report Info */
+        .report-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 30px;
+            padding: 15px;
+            background-color: #f8fafc;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .info-section {
+            flex: 1;
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #374151;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            color: #6b7280;
+        }
+
+        /* Summary Section */
+        .summary-section {
+            margin-bottom: 30px;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #1e40af;
+            margin-bottom: 15px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .summary-card {
+            background: #f8fafc;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            text-align: center;
+        }
+
+        .summary-label {
+            font-size: 11px;
+            color: #6b7280;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .summary-value {
+            font-size: 16px;
+            font-weight: bold;
+            color: #1e40af;
+        }
+
+        /* Asset Groups */
+        .asset-group {
+            margin-bottom: 30px;
+            page-break-inside: avoid;
+        }
+
+        .group-header {
+            background: #000;
+            color: white;
+            padding: 12px 15px;
+            font-weight: bold;
+            font-size: 14px;
+            border-radius: 6px 6px 0 0;
+        }
+
+        /* Tables */
+        .asset-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 0;
+            font-size: 10px;
+        }
+
+        .asset-table th {
+            background: #eee;
+            color: #000;
+            font-weight: bold;
+            padding: 8px 6px;
+            text-align: center;
+            border: 1px solid #000;
+            font-size: 9px;
+        }
+
+        .asset-table td {
+            padding: 6px;
+            border: 1px solid #000;
+            vertical-align: top;
+        }
+
+        .asset-table tbody tr:nth-child(even) {
+            background: #fff;
+        }
+
+        .asset-table tbody tr:hover {
+            background: #f7f7f7;
+        }
+
+        /* Subtotal row styling */
+        .subtotal-row {
+            background: #eee !important;
+            font-weight: bold;
+        }
+
+        .subtotal-row td {
+            border-top: 2px solid #000;
+            border-bottom: 2px solid #000;
+        }
+
+        .subtotal-label {
+            text-align: right;
+            font-weight: bold;
+            color: #000;
+        }
+
+        /* Number formatting */
+        .currency {
+            text-align: right;
+            font-family: 'Courier New', monospace;
+        }
+
+        .positive {
+            color: #000;
+        }
+
+        .negative {
+            color: #000;
+        }
+
+        .zero {
+            color: #000;
+        }
+
+        /* Footer */
+        .footer {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+            text-align: center;
+            color: #6b7280;
+            font-size: 10px;
+        }
+
+        /* Page break utilities */
+        .page-break {
+            page-break-before: always;
+        }
+
+        .no-break {
+            page-break-inside: avoid;
+        }
+
+        /* Print styles */
+        @media print {
+            body {
+                font-size: 11px;
+            }
+            
+            .container {
+                padding: 15mm;
+            }
+            
+            .asset-table {
+                font-size: 9px;
+            }
+            
+            .asset-table th {
+                font-size: 8px;
+            }
+            
+            .subtotal-row {
+                background: #dbeafe !important;
+            }
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .summary-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .report-info {
+                flex-direction: column;
+                gap: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="company-name">{{companyName}}</div>
+            <div class="report-title">Fixed Assets Register</div>
+            <div class="report-subtitle">For the Financial Year Ended {{financialYear}}</div>
+        </div>
+
+        <!-- Report Information -->
+        <div class="report-info">
+            <div class="info-section">
+                <div class="info-label">Report Date:</div>
+                <div class="info-value">{{reportDate}}</div>
+            </div>
+            <div class="info-section">
+                <div class="info-label">Financial Year:</div>
+                <div class="info-value">{{financialYear}}</div>
+            </div>
+            <div class="info-section">
+                <div class="info-label">Total Assets:</div>
+                <div class="info-value">{{totalAssets}}</div>
+            </div>
+        </div>
+
+        <!-- Summary Section -->
+        <div class="summary-section">
+            <div class="section-title">Summary</div>
+            <div class="summary-grid">
+                <div class="summary-card">
+                    <div class="summary-label">Total Cost</div>
+                    <div class="summary-value">{{formatCurrency totalCost}}</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Depreciation</div>
+                    <div class="summary-value">{{formatCurrency totalDepreciation}}</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Net Book Value (B/F {{prevYear}})</div>
+                    <div class="summary-value">{{formatCurrency totalNBVBF}}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Asset Groups -->
+        {{#each assetGroups}}
+        <div class="asset-group {{#unless @first}}page-break{{/unless}}">
+            <div class="group-header">
+                {{assetTypeDescription}} ({{assets.length}} items)
+            </div>
+            
+            <table class="asset-table">
+                <thead>
+                    <tr>
+                        <th style="width: 20%">Description</th>
+                        <th style="width: 6%">Year CA</th>
+                        <th style="width: 8%">Date Acquired</th>
+                        <th style="width: 5%">Rate %</th>
+                        <th style="width: 8%">Cost B/F</th>
+                        <th style="width: 8%">Cost Addition</th>
+                        <th style="width: 8%">Cost Disposal</th>
+                        <th style="width: 8%">Cost C/F</th>
+                        <th style="width: 8%">Depreciation B/F</th>
+                        <th style="width: 8%">Depreciation Provision</th>
+                        <th style="width: 8%">Depreciation Deletion</th>
+                        <th style="width: 8%">Depreciation C/F</th>
+                        <th style="width: 8%">NBV B/F {{prevYear}}</th>
+                        <th style="width: 8%">NBV C/F {{currentYear}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#each assets}}
+                    <tr>
+                        <td>{{description}}</td>
+                        <td style="text-align: center">{{yearAcquired}}</td>
+                        <td style="text-align: center">{{formatDate dateAcquired}}</td>
+                        <td style="text-align: center">{{depreciationRate}}%</td>
+                        <td class="currency {{getCurrencyClass costBF}}">{{formatCurrency costBF}}</td>
+                        <td class="currency {{getCurrencyClass costAddition}}">{{formatCurrency costAddition}}</td>
+                        <td class="currency {{getCurrencyClass costDisposal}}">{{formatCurrency costDisposal}}</td>
+                        <td class="currency {{getCurrencyClass costCF}}">{{formatCurrency costCF}}</td>
+                        <td class="currency {{getCurrencyClass depreciationBF}}">{{formatCurrency depreciationBF}}</td>
+                        <td class="currency {{getCurrencyClass depreciationCharged}}">{{formatCurrency depreciationCharged}}</td>
+                        <td class="currency {{getCurrencyClass depreciationDeleted}}">{{formatCurrency depreciationDeleted}}</td>
+                        <td class="currency {{getCurrencyClass depreciationCF}}">{{formatCurrency depreciationCF}}</td>
+                        <td class="currency {{getCurrencyClass nbvBF}}">{{formatCurrency nbvBF}}</td>
+                        <td class="currency {{getCurrencyClass nbvCF}}">{{formatCurrency nbvCF}}</td>
+                    </tr>
+                    {{/each}}
+                    
+                    <!-- Subtotal Row -->
+                    <tr class="subtotal-row">
+                        <td class="subtotal-label">Subtotal {{assetTypeDescription}}</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td class="currency">{{formatCurrency totalCostBF}}</td>
+                        <td class="currency">{{formatCurrency totalCostAddition}}</td>
+                        <td class="currency">{{formatCurrency totalCostDisposal}}</td>
+                        <td class="currency">{{formatCurrency totalCostCF}}</td>
+                        <td class="currency">{{formatCurrency totalDepreciationBF}}</td>
+                        <td class="currency">{{formatCurrency totalDepreciationCharged}}</td>
+                        <td class="currency">{{formatCurrency totalDepreciationDeleted}}</td>
+                        <td class="currency">{{formatCurrency totalDepreciationCF}}</td>
+                        <td class="currency">{{formatCurrency totalNBVBF}}</td>
+                        <td class="currency">{{formatCurrency totalNBVCF}}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        {{/each}}
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>This report was generated automatically by the FA System on {{generatedDate}}</p>
+            <p>All amounts are in {{currency}} unless otherwise stated</p>
+        </div>
+    </div>
+</body>
+</html>

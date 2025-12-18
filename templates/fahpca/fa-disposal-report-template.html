@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fixed Assets Disposal Report</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            font-size: 12px;
+            line-height: 1.4;
+            color: #333;
+            background: white;
+        }
+
+        .container {
+            max-width: 210mm;
+            margin: 0 auto;
+            padding: 20mm;
+        }
+
+        /* Header Styles */
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #dc2626;
+            padding-bottom: 20px;
+        }
+
+        .company-name {
+            font-size: 24px;
+            font-weight: bold;
+            color: #991b1b;
+            margin-bottom: 10px;
+        }
+
+        .report-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #374151;
+            margin-bottom: 5px;
+        }
+
+        .report-subtitle {
+            font-size: 14px;
+            color: #6b7280;
+        }
+
+        /* Report Info */
+        .report-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 30px;
+            padding: 15px;
+            background-color: #fef2f2;
+            border-radius: 8px;
+            border: 1px solid #fecaca;
+        }
+
+        .info-section {
+            flex: 1;
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #374151;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            color: #6b7280;
+        }
+
+        /* Summary Section */
+        .summary-section {
+            margin-bottom: 30px;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #991b1b;
+            margin-bottom: 15px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #fecaca;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .summary-card {
+            background: #fef2f2;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #fecaca;
+            text-align: center;
+        }
+
+        .summary-label {
+            font-size: 11px;
+            color: #6b7280;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .summary-value {
+            font-size: 14px;
+            font-weight: bold;
+            color: #991b1b;
+        }
+
+        /* Disposal Table */
+        .disposal-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            font-size: 10px;
+        }
+
+        .disposal-table th {
+            background: #dc2626;
+            color: white;
+            font-weight: bold;
+            padding: 10px 8px;
+            text-align: center;
+            border: 1px solid #991b1b;
+            font-size: 9px;
+            vertical-align: middle;
+        }
+
+        .disposal-table td {
+            padding: 8px 6px;
+            border: 1px solid #e5e7eb;
+            vertical-align: top;
+        }
+
+        .disposal-table tbody tr:nth-child(even) {
+            background: #fef2f2;
+        }
+
+        .disposal-table tbody tr:hover {
+            background: #fee2e2;
+        }
+
+        /* Column widths for disposal table */
+        .col-description { width: 20%; }
+        .col-year { width: 8%; }
+        .col-purchase-cost { width: 12%; }
+        .col-accumulated-depr { width: 12%; }
+        .col-nbv { width: 12%; }
+        .col-disposal-price { width: 12%; }
+        .col-profit { width: 12%; }
+        .col-loss { width: 12%; }
+
+        /* Number formatting */
+        .currency {
+            text-align: right;
+            font-family: 'Courier New', monospace;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .positive {
+            color: #059669;
+        }
+
+        .negative {
+            color: #dc2626;
+        }
+
+        .zero {
+            color: #6b7280;
+        }
+
+        /* No data message */
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            background: #f9fafb;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            color: #6b7280;
+            font-style: italic;
+        }
+
+        .no-data-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+            color: #d1d5db;
+        }
+
+        /* Total row styling */
+        .total-row {
+            background: #dc2626 !important;
+            color: white;
+            font-weight: bold;
+        }
+
+        .total-row td {
+            border-color: #991b1b;
+            padding: 10px 6px;
+        }
+
+        /* Footer */
+        .footer {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #fecaca;
+            text-align: center;
+            color: #6b7280;
+            font-size: 10px;
+        }
+
+        /* Page break utilities */
+        .page-break {
+            page-break-before: always;
+        }
+
+        .no-break {
+            page-break-inside: avoid;
+        }
+
+        /* Print styles */
+        @media print {
+            body {
+                font-size: 11px;
+            }
+            
+            .container {
+                padding: 15mm;
+            }
+            
+            .disposal-table {
+                font-size: 9px;
+            }
+            
+            .disposal-table th {
+                font-size: 8px;
+            }
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .summary-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .report-info {
+                flex-direction: column;
+                gap: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="company-name">{{companyName}}</div>
+            <div class="report-title">{{reportTitle}}</div>
+            <div class="report-subtitle">For the Financial Year Ended {{financialYear}}</div>
+        </div>
+
+        <!-- Report Information -->
+        <div class="report-info">
+            <div class="info-section">
+                <div class="info-label">Company Name:</div>
+                <div class="info-value">{{companyName}}</div>
+            </div>
+            <div class="info-section">
+                <div class="info-label">Tax File No:</div>
+                <div class="info-value">{{taxFileNo}}</div>
+            </div>
+            <div class="info-section">
+                <div class="info-label">Reporting Period:</div>
+                <div class="info-value">{{reportingPeriod}}</div>
+            </div>
+            <div class="info-section">
+                <div class="info-label">Report Date:</div>
+                <div class="info-value">{{reportDate}}</div>
+            </div>
+        </div>
+
+        {{#if hasDisposalAssets}}
+        <!-- Summary Section -->
+        <div class="summary-section">
+            <div class="section-title">Disposal Summary</div>
+            <div class="summary-grid">
+                <div class="summary-card">
+                    <div class="summary-label">Total Assets Disposed</div>
+                    <div class="summary-value">{{summary.totalAssets}}</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Purchase Cost</div>
+                    <div class="summary-value">{{formatCurrency summary.totalPurchaseCost}}</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Total Disposal Price</div>
+                    <div class="summary-value">{{formatCurrency summary.totalDisposalPrice}}</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-label">Net Gain/(Loss)</div>
+                    <div class="summary-value {{getCurrencyClass (subtract summary.totalProfitOnDisposal summary.totalLossOnDisposal)}}">
+                        {{formatCurrency (subtract summary.totalProfitOnDisposal summary.totalLossOnDisposal)}}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Disposal Assets Table -->
+        <div class="section-title">Schedule of Fixed Assets Disposal</div>
+        <table class="disposal-table">
+            <thead>
+                <tr>
+                    <th class="col-description">Description</th>
+                    <th class="col-year">Year<br>Acquired</th>
+                    <th class="col-purchase-cost">Purchase<br>Cost<br>({{currency}})</th>
+                    <th class="col-accumulated-depr">Accumulated<br>Depreciation<br>({{currency}})</th>
+                    <th class="col-nbv">Net Book<br>Value<br>({{currency}})</th>
+                    <th class="col-disposal-price">Disposal<br>Price<br>({{currency}})</th>
+                    <th class="col-profit">Profit on<br>Disposal<br>({{currency}})</th>
+                    <th class="col-loss">Loss on<br>Written Off<br>({{currency}})</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#each disposalAssets}}
+                <tr>
+                    <td>{{description}}</td>
+                    <td class="text-center">{{yearAcquired}}</td>
+                    <td class="currency {{getCurrencyClass purchaseCost}}">{{formatCurrency purchaseCost}}</td>
+                    <td class="currency {{getCurrencyClass accumulatedDepreciation}}">{{formatCurrency accumulatedDepreciation}}</td>
+                    <td class="currency {{getCurrencyClass netBookValue}}">{{formatCurrency netBookValue}}</td>
+                    <td class="currency {{getCurrencyClass disposalPrice}}">{{formatCurrency disposalPrice}}</td>
+                    <td class="currency {{getCurrencyClass profitOnDisposal}}">{{formatCurrency profitOnDisposal}}</td>
+                    <td class="currency {{getCurrencyClass lossOnWrittenOff}}">{{formatCurrency lossOnWrittenOff}}</td>
+                </tr>
+                {{/each}}
+                <!-- Total Row -->
+                <tr class="total-row">
+                    <td><strong>TOTAL</strong></td>
+                    <td class="text-center">-</td>
+                    <td class="currency"><strong>{{formatCurrency summary.totalPurchaseCost}}</strong></td>
+                    <td class="currency"><strong>{{formatCurrency summary.totalAccumulatedDepreciation}}</strong></td>
+                    <td class="currency"><strong>{{formatCurrency summary.totalNetBookValue}}</strong></td>
+                    <td class="currency"><strong>{{formatCurrency summary.totalDisposalPrice}}</strong></td>
+                    <td class="currency"><strong>{{formatCurrency summary.totalProfitOnDisposal}}</strong></td>
+                    <td class="currency"><strong>{{formatCurrency summary.totalLossOnWrittenOff}}</strong></td>
+                </tr>
+            </tbody>
+        </table>
+        {{else}}
+        <!-- No Disposal Assets Message -->
+        <div class="no-data">
+            <div class="no-data-icon">📋</div>
+            <h3>No Asset Disposals Found</h3>
+            <p>There are no fixed asset disposals for the selected reporting period.</p>
+            <p>This report will show assets that have been disposed of, partially disposed of, or written off.</p>
+        </div>
+        {{/if}}
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>This report was generated automatically by the FA System on {{reportDate}}</p>
+            <p>All amounts are in {{currency}} unless otherwise stated</p>
+            {{#if hasDisposalAssets}}
+            <p><strong>Note:</strong> This schedule includes all assets with disposal status of 'Disposed' or 'Partially Disposed', or assets with disposal costs/prices greater than zero.</p>
+            {{/if}}
+        </div>
+    </div>
+</body>
+</html>

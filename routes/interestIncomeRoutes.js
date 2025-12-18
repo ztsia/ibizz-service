@@ -2,8 +2,8 @@ const express = require('express');
 const router = express.Router();
 const { auth: protect, authorize } = require('../middleware/auth');
 const {
-    getInterestIncome,
-    upsertInterestIncome,
+  getInterestIncome,
+  upsertInterestIncome,
 } = require('../controllers/interestIncomeController');
 
 // Apply authentication to all routes
@@ -27,6 +27,24 @@ router.use(protect);
  *     responses:
  *       200:
  *         description: Interest income retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 items:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 interestIncurredNotRelated:
+ *                   type: number
+ *                 totalGrossInterest:
+ *                   type: number
+ *                 totals:
+ *                   type: object
+ *                   properties:
+ *                     totalAmount:
+ *                       type: number
  *       404:
  *         description: Interest income not found
  */
@@ -83,11 +101,6 @@ router.get('/:taxFilingId', getInterestIncome);
  *                       type: number
  *                     alrPercentage:
  *                       type: number
- *                     paymentDate:
- *                       type: string
- *                       format: date
- *                     warrantNo:
- *                       type: string
  *               interestIncurredNotRelated:
  *                 type: number
  *               totalGrossInterest:
@@ -102,7 +115,10 @@ router.get('/:taxFilingId', getInterestIncome);
  *         description: Interest income saved successfully
  *       400:
  *         description: Validation error
+ *       404:
+ *         description: Tax filing not found
  */
 router.put('/:taxFilingId', authorize('admin', 'tax_preparer'), upsertInterestIncome);
 
 module.exports = router;
+
