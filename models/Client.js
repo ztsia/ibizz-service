@@ -1,20 +1,13 @@
 const mongoose = require('mongoose');
 const ClientHistory = require('./ClientHistory');
 
-// Step 1 Schema
-const Step1Schema = new mongoose.Schema({
-  companyName: { type: String, required: true },
-  companyRegistrationNumber: { type: String, required: true },
-  characterizationOfBusinessActivity: { type: String, required: true },
+const clientSchema = new mongoose.Schema({
+  // Flat Form Fields
+  companyName: { type: String },
+  businessCode: { type: String },
   taxReferenceNo: { type: String },
   businessActivity: { type: String },
-  businessCode: { type: String },
   financialPeriod: { type: String },
-  website: { type: String },
-  contactPerson: { type: String, required: true },
-  contactEmail: { type: String, required: true },
-  contactPhone: { type: String, required: true },
-  contactFax: { type: String },
   street: { type: String },
   city: { type: String },
   province: { type: String },
@@ -22,131 +15,30 @@ const Step1Schema = new mongoose.Schema({
   country: { type: String },
   currency: { type: String },
   managementStructureText: { type: String },
-}, { _id: false });
+  website: { type: String },
+  contactPerson: { type: String },
+  contactEmail: { type: String },
+  contactPhone: { type: String },
+  contactFax: { type: String },
 
-// Step 2 Schema
-const Step2Schema = new mongoose.Schema({
-  localOrgChartFile: { type: String },
-  departmentsFile: { type: String },
-  departmentsTable: { type: mongoose.Schema.Types.Mixed },
-  totalHeadcount: { type: Number },
-  businessActivitiesOverview: { type: String },
-}, { _id: false });
-
-// Step 3 Schema
-const Step3Schema = new mongoose.Schema({
-  groupStructureFile: { type: String },
-  associatedPersonsFile: { type: String },
-  associatedPersonsTable: { type: mongoose.Schema.Types.Mixed },
-}, { _id: false });
-
-// Step 4 Schema
-const Step4Schema = new mongoose.Schema({
-  groupHistory: { type: String },
-  productsAndServices: { type: String },
-  geographicMarkets: { type: String },
-  supplyChains: { type: String },
-  restructuring: { type: String },
-  interEntityFinancialActivities: { type: String },
-  centralFinancingEntity: { type: String },
-  transferPricingPolicy: { type: String },
-}, { _id: false });
-
-const clientSchema = new mongoose.Schema({
-  // List view fields (required)
-  name: {
-    type: String,
-    required: true
-  },
-  email: {
-    type: String,
-    required: true
-  },
-  contactNumber: {
-    type: String,
-    required: true
-  },
-  company: {
-    type: String,
-    required: true
-  },
-  industry: {
-    type: String,
-    required: true
-  },
-  website: {
-    type: String
-  },
-  address: {
-    type: String
-  },
-  city: {
-    type: String
-  },
-  country: {
-    type: String
-  },
-  description: {
-    type: String
-  },
+  // Metadata
   status: {
     type: String,
     enum: ['ACTIVE', 'INACTIVE'],
-    required: true,
     default: 'ACTIVE'
-  },
-  image: {
-    type: String
-  },
-  lastContactTime: {
-    type: Date
-  },
-  
-  // Legacy fields (kept for backward compatibility)
-  primeSolutions: {
-    type: String
-  },
-  companyRegistrationNumber: {
-    type: String
-  },
-  latestFinancialYear: {
-    type: String
-  },
-  contactEmail: {
-    type: String
-  },
-  contactFax: {
-    type: String
-  },
-  ownership: {
-    type: String,
-    enum: ['General', 'Finance', 'Healthcare']
-  },
-  contactPerson: {
-    type: String
-  },
-  contactPhone: {
-    type: String
-  },
-  // Address Information (legacy - kept as Mixed for backward compatibility)
-  addressLegacy: {
-    type: mongoose.Schema.Types.Mixed,
-    default: {}
-  },
-  isActive: {
-    type: Boolean,
-    default: true
   },
   assignedPreparer: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User'
   },
-  
-  // Extended form data (optional)
-  step1: { type: Step1Schema },
-  step2: { type: Step2Schema },
-  step3: { type: Step3Schema },
-  step4: { type: Step4Schema },
+  image: { type: String },
+  lastContactTime: { type: Date },
+
+  // Legacy Data Support
+  // We keep step1 as a Mixed type to allow reading old records that used nested structure.
+  // We do NOT define schemas for step2/3/4 as they are no longer used.
+  step1: { type: mongoose.Schema.Types.Mixed },
+  addressLegacy: { type: mongoose.Schema.Types.Mixed, default: {} },
 }, {
   timestamps: true,
   toJSON: { virtuals: true },
@@ -154,8 +46,8 @@ const clientSchema = new mongoose.Schema({
 });
 
 // Virtual for client display name
-clientSchema.virtual('displayName').get(function() {
-  return this.name || 'Unnamed Client';
+clientSchema.virtual('displayName').get(function () {
+  return this.companyName || (this.step1 && this.step1.companyName) || 'Unnamed Client';
 });
 
 // Index for better query performance
@@ -172,7 +64,7 @@ clientSchema.index({ 'addressLegacy.city': 1 });
 clientSchema.index({ 'addressLegacy.province': 1 });
 
 // Pre-populate user data
-clientSchema.pre(/^find/, function(next) {
+clientSchema.pre(/^find/, function (next) {
   this.populate({
     path: 'assignedPreparer',
     select: 'firstName lastName email'
@@ -181,21 +73,21 @@ clientSchema.pre(/^find/, function(next) {
 });
 
 // Middleware to track changes
-clientSchema.pre('save', async function(next) {
+clientSchema.pre('save', async function (next) {
   if (this.isNew) {
     // For new documents, we'll log creation in post save
     return next();
   }
-  
-  // Store original document for comparison
-  this._original = await this.constructor.findById(this._id).lean();
+
+  // Store original document for comparison (raw MongoDB doc, no virtuals/population)
+  this._original = await this.constructor.collection.findOne({ _id: this._id });
   next();
 });
 
-clientSchema.post('save', async function(doc) {
+clientSchema.post('save', async function (doc) {
   try {
     const updatedBy = doc._updatedBy; // Use the explicitly set updatedBy
-    
+
     if (doc.isNew) {
       // Log creation of new client
       await ClientHistory.logChange(
@@ -208,9 +100,9 @@ clientSchema.post('save', async function(doc) {
         updatedBy
       );
     } else if (doc._original) {
-      // Compare and log changes
-      const changes = getChangedFields(doc._original, doc.toObject());
-      
+      // Compare and log changes (use clean data without virtuals/population)
+      const changes = getChangedFields(doc._original, doc.toObject({ virtuals: false, depopulate: true }));
+
       for (const change of changes) {
         await ClientHistory.logChange(
           doc._id,
@@ -231,16 +123,20 @@ clientSchema.post('save', async function(doc) {
 // Helper function to detect changed fields
 function getChangedFields(original, current, path = '', fieldName = '') {
   const changes = [];
-  
+
   // Skip certain fields from tracking
-  const skipFields = ['updatedAt', 'createdAt', '__v', '_id'];
-  
+  const skipFields = [
+    'updatedAt', 'createdAt', '__v', '_id', 'id', '_original',
+    // Legacy synced fields (duplicates of primary fields)
+    'name', 'company', 'email', 'contactNumber', 'industry', 'step1'
+  ];
+
   for (const key in current) {
     if (skipFields.includes(key)) continue;
-    
+
     const currentPath = path ? `${path}.${key}` : key;
     const currentFieldName = fieldName ? `${fieldName}.${key}` : key;
-    
+
     if (original[key] === undefined && current[key] !== undefined) {
       // New field added
       changes.push({
@@ -281,12 +177,12 @@ function getChangedFields(original, current, path = '', fieldName = '') {
       });
     }
   }
-  
+
   return changes;
 }
 
 // Method to set the user who is making the update
-clientSchema.methods.setUpdatedBy = function(userId) {
+clientSchema.methods.setUpdatedBy = function (userId) {
   this._updatedBy = userId;
   return this;
 };

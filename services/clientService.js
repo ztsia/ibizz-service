@@ -16,34 +16,37 @@ class ClientService {
    * Create a new client
    */
   static async createClient(clientData, userId, userRole) {
-    // Check if client with same name and email already exists
-    const existingClient = await Client.findOne({ 
-      $or: [
-        { name: clientData.name, email: clientData.email },
-        { email: clientData.email }
-      ]
-    });
-    
-    if (existingClient) {
-      throw new Error('CLIENT_ALREADY_EXISTS');
+    // Check if client with same company name already exists
+    if (clientData.companyName) {
+      const existingClient = await Client.findOne({
+        $or: [
+          { companyName: clientData.companyName },
+          { 'step1.companyName': clientData.companyName },
+          { name: clientData.companyName } // Include legacy field for completeness
+        ]
+      });
+
+      if (existingClient) {
+        throw new Error('CLIENT_ALREADY_EXISTS');
+      }
+    }
+
+    // Convert financialPeriod array to string (RangePicker returns array)
+    if (Array.isArray(clientData.financialPeriod)) {
+      clientData.financialPeriod = clientData.financialPeriod.join(' - ');
     }
 
     // Ensure status is set (default to ACTIVE if not provided)
     if (!clientData.status) {
       clientData.status = 'ACTIVE';
     }
-    // Sync isActive with status for backward compatibility
-    if (clientData.status === 'ACTIVE') {
-      clientData.isActive = true;
-    } else if (clientData.status === 'INACTIVE') {
-      clientData.isActive = false;
-    }
 
+    // Populate client data
     const finalClientData = {
       ...clientData,
       assignedPreparer: userRole === 'admin' ? clientData.assignedPreparer : userId
     };
-    
+
     const client = new Client(finalClientData);
     client.setUpdatedBy(userId);
     await client.save();
@@ -60,7 +63,7 @@ class ClientService {
 
     // Build query based on user role
     let query = {};
-    
+
     // If user is not admin, only show their assigned clients
     if (userRole.toLowerCase() !== 'admin') {
       query.assignedPreparer = userId;
@@ -69,20 +72,41 @@ class ClientService {
     // Apply filters
     // Status filter takes precedence over isActive
     if (filters.status) {
-      query.status = filters.status;
-      // Sync isActive for backward compatibility
-      query.isActive = filters.status === 'ACTIVE';
+      if (filters.status === 'ACTIVE') {
+        // Match explicitly ACTIVE or legacy clients without status field (default active)
+        query.$or = [
+          { status: 'ACTIVE' },
+          { status: { $exists: false }, isActive: { $ne: false } }
+        ];
+      } else {
+        // INACTIVE - must explicitly be set
+        query.$or = [
+          { status: 'INACTIVE' },
+          { isActive: false }
+        ];
+      }
     } else if (filters.isActive !== undefined) {
       // Legacy support: if isActive is provided, sync with status
       const isActiveValue = filters.isActive === 'true' || filters.isActive === true;
       query.isActive = isActiveValue;
       query.status = isActiveValue ? 'ACTIVE' : 'INACTIVE';
     }
-    if (filters.industry) {
-      query.industry = filters.industry;
+    if (filters.businessCode) {
+      query.$or = [
+        { businessCode: { $regex: filters.businessCode, $options: 'i' } },
+        { 'step1.businessCode': { $regex: filters.businessCode, $options: 'i' } }
+      ];
     }
-    if (filters.company) {
-      query.company = { $regex: filters.company, $options: 'i' };
+    if (filters.companyName) {
+      query.$or = [
+        { companyName: { $regex: filters.companyName, $options: 'i' } },
+        { 'step1.companyName': { $regex: filters.companyName, $options: 'i' } },
+        { company: { $regex: filters.companyName, $options: 'i' } },
+        { name: { $regex: filters.companyName, $options: 'i' } }
+      ];
+    }
+    if (filters.contactEmail) {
+      query.contactEmail = { $regex: filters.contactEmail, $options: 'i' };
     }
     if (filters.city) {
       query.city = { $regex: filters.city, $options: 'i' };
@@ -95,19 +119,21 @@ class ClientService {
     }
     if (filters.search) {
       query.$or = [
-        { name: { $regex: filters.search, $options: 'i' } },
-        { email: { $regex: filters.search, $options: 'i' } },
+        { companyName: { $regex: filters.search, $options: 'i' } },
+        { 'step1.companyName': { $regex: filters.search, $options: 'i' } },
         { company: { $regex: filters.search, $options: 'i' } },
-        { industry: { $regex: filters.search, $options: 'i' } },
-        { contactNumber: { $regex: filters.search, $options: 'i' } },
+        { name: { $regex: filters.search, $options: 'i' } },
         { contactEmail: { $regex: filters.search, $options: 'i' } },
-        { contactPerson: { $regex: filters.search, $options: 'i' } },
-        { companyRegistrationNumber: { $regex: filters.search, $options: 'i' } }
+        { taxReferenceNo: { $regex: filters.search, $options: 'i' } },
+        { businessCode: { $regex: filters.search, $options: 'i' } },
+        { 'step1.businessCode': { $regex: filters.search, $options: 'i' } },
+        { contactPhone: { $regex: filters.search, $options: 'i' } },
+        { contactPerson: { $regex: filters.search, $options: 'i' } }
       ];
     }
 
     // Use lean() for better performance on read operations
-    const [total, clients] = await Promise.all([
+    const [total, rawClients] = await Promise.all([
       Client.countDocuments(query),
       Client.find(query)
         .sort({ createdAt: -1 })
@@ -115,6 +141,24 @@ class ClientService {
         .limit(limit)
         .lean()
     ]);
+
+    // Lazy Read: Map clients to ensure backward compatibility
+    // Priority: Flat Field > Step 1 > Legacy Field
+    const clients = rawClients.map(client => {
+      const step1 = client.step1 || {};
+
+      return {
+        ...client,
+        id: client._id.toString(),
+        displayName: client.companyName || step1.companyName || client.company || client.name || 'Unnamed Client',
+        companyName: client.companyName || step1.companyName || client.company || client.name,
+        taxReferenceNo: client.taxReferenceNo || step1.taxReferenceNo,
+        businessCode: client.businessCode || step1.businessCode,
+        financialPeriod: client.financialPeriod || step1.financialPeriod,
+        contactEmail: client.contactEmail || step1.contactEmail || client.email,
+        contactPhone: client.contactPhone || step1.contactPhone || client.contactNumber,
+      };
+    });
 
     const paginationResult = {
       page,
@@ -131,7 +175,7 @@ class ClientService {
    */
   static async getClientById(clientId, userRole, userId) {
     let query = { _id: clientId };
-    
+
     // If user is not admin, only allow access to their assigned clients
     if (userRole !== 'admin') {
       query.assignedPreparer = userId;
@@ -142,7 +186,7 @@ class ClientService {
     const ClientDocumentRepository = require('../repositories/ClientDocumentRepository');
     const clientRepo = new ClientRepository();
     const docRepo = new ClientDocumentRepository();
-    
+
     // Try to find client first
     const client = await clientRepo.findOne(query, { lean: false }); // Need full document for toObject()
 
@@ -155,10 +199,13 @@ class ClientService {
       { client: client._id },
       { lean: true, sort: { createdAt: -1 } }
     );
-    
-    // Add documents to client response
+
+    // Add documents to client response and flatten step1 for backward compatibility
+    const clientObj = client.toObject();
     const clientWithDocuments = {
-      ...client.toObject(),
+      ...clientObj,
+      id: clientObj._id.toString(), // Map _id to id for frontend
+      ...(clientObj.step1 || {}),  // Spread step1 fields to root level
       documents: documents
     };
 
@@ -170,7 +217,7 @@ class ClientService {
    */
   static async updateClient(clientId, updateData, userRole, userId) {
     let query = { _id: clientId };
-    
+
     // If user is not admin, only allow updates to their assigned clients
     if (userRole !== 'admin') {
       query.assignedPreparer = userId;
@@ -182,16 +229,9 @@ class ClientService {
       throw new Error('CLIENT_NOT_FOUND');
     }
 
-    // Sync status and isActive for backward compatibility
-    if (updateData.status) {
-      if (updateData.status === 'ACTIVE') {
-        updateData.isActive = true;
-      } else if (updateData.status === 'INACTIVE') {
-        updateData.isActive = false;
-      }
-    } else if (updateData.isActive !== undefined) {
-      // Legacy support: if isActive is provided, sync with status
-      updateData.status = updateData.isActive ? 'ACTIVE' : 'INACTIVE';
+    // Convert financialPeriod array to string (RangePicker returns array)
+    if (Array.isArray(updateData.financialPeriod)) {
+      updateData.financialPeriod = updateData.financialPeriod.join(' - ');
     }
 
     // Set the user who is making the update for history tracking
@@ -203,22 +243,24 @@ class ClientService {
   }
 
   /**
-   * Delete (deactivate) a client
+   * Delete (hard delete) a client
    */
   static async deleteClient(clientId, userId) {
-    const client = await Client.findById(clientId);
+    const client = await Client.findByIdAndDelete(clientId);
 
     if (!client) {
       throw new Error('CLIENT_NOT_FOUND');
     }
 
-    // Soft delete by setting status to INACTIVE and isActive to false
-    client.status = 'INACTIVE';
-    client.isActive = false;
-    client.setUpdatedBy(userId);
-    await client.save();
-
     return client;
+  }
+
+  /**
+   * Get client history
+   */
+  static async getClientHistory(clientId) {
+    const ClientHistory = require('../models/ClientHistory');
+    return await ClientHistory.getClientHistory(clientId);
   }
 }
 
