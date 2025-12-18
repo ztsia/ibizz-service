@@ -3,6 +3,82 @@ const ExcelJS = require('exceljs')
 function toKey(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/ (.)/g, (_, c) => c.toUpperCase()) }
 function safeNumber(v) { if (v === null || v === undefined || v === '') return 0; const n = Number(v); return isNaN(n) ? 0 : n }
 
+/**
+ * Add record types to unified data - creates separate records for FA, HP, CA
+ * Each row in the unified template can represent:
+ * 1. A Fixed Asset (always created)
+ * 2. A Hire Purchase asset (if isHP column is 'y' or 'yes' or HP fields have data)
+ * 3. A Capital Allowance claim (always created)
+ */
+function addRecordTypes(rows, fileId, sheetIdx) {
+  const allRecords = []
+  let faCount = 0, hpCount = 0, caCount = 0
+
+  rows.forEach((row, rowIdx) => {
+    const baseId = row.id || `${fileId}_${sheetIdx}_${rowIdx + 2}`
+    
+    // Check if HP based on isHP column or HP-specific fields having data
+    const isHPColumn = row.isHP && (String(row.isHP).toLowerCase() === 'y' || String(row.isHP).toLowerCase() === 'yes' || row.isHP === true)
+    const hpHints = ['bank', 'interestMethod', 'loanPeriodMonth', 'monthlyPrincipal', 'monthlyInterest', 'principalBalanceBf', 'interestBalanceBf']
+    const hasHPData = hpHints.some(k => row[k] !== undefined && row[k] !== '' && row[k] !== 0)
+    const isHP = isHPColumn || hasHPData
+
+    // Calculate cost and depreciation values
+    const costBF = safeNumber(row.costBF)
+    const costAddition = safeNumber(row.costAddition)
+    const costDisposal = safeNumber(row.costDisposal)
+    const depreciationBF = safeNumber(row.depreciationBF)
+    const depreciationCharged = safeNumber(row.depreciationCharged)
+    const depreciationDeleted = safeNumber(row.depreciationDeleted)
+    const costCF = costBF + costAddition - costDisposal
+    const depreciationCF = depreciationBF + depreciationCharged - depreciationDeleted
+    const nbvCF = costCF - depreciationCF
+
+    // Create Fixed Asset record (always)
+    const faRecord = {
+      ...row,
+      id: `${baseId}_fa`,
+      recordType: 'fixedAsset',
+      costBF, costAddition, costDisposal, costCF,
+      depreciationBF, depreciationCharged, depreciationDeleted, depreciationCF,
+      nbvCF,
+      isHP: !!isHP,
+    }
+    allRecords.push(faRecord)
+    faCount++
+
+    // Create Hire Purchase record if applicable
+    if (isHP) {
+      const hpRecord = {
+        ...row,
+        id: `${baseId}_hp`,
+        recordType: 'hirePurchase',
+        costBF, costAddition, costDisposal, costCF,
+        depreciationBF, depreciationCharged, depreciationDeleted, depreciationCF,
+        nbvCF,
+        isHP: true,
+      }
+      allRecords.push(hpRecord)
+      hpCount++
+    }
+
+    // Create Capital Allowance record (always)
+    const caRecord = {
+      ...row,
+      id: `${baseId}_ca`,
+      recordType: 'capitalAllowance',
+      costBF, costAddition, costDisposal, costCF,
+      depreciationBF, depreciationCharged, depreciationDeleted, depreciationCF,
+      nbvCF,
+      isHP: !!isHP,
+    }
+    allRecords.push(caRecord)
+    caCount++
+  })
+
+  return { records: allRecords, faCount, hpCount, caCount }
+}
+
 async function processFile(fileId, buffer, progressCallback) {
   const timeoutMs = Number(process.env.FAHPCA_PROCESS_TIMEOUT_MS || 300000)
   const timeoutPromise = new Promise((_, reject) => { setTimeout(() => reject(new Error('Processing timed out')), timeoutMs) })
@@ -23,41 +99,29 @@ async function processFile(fileId, buffer, progressCallback) {
       if (progressCallback) progressCallback({ percentage: pct, message: `Extracting ${ws.name || 'Sheet'} (${idx}/${wsCount})` })
       const headerRow = ws.getRow(1)
       const headers = headerRow.values.filter(Boolean).map(h => toKey(h))
-      const rows = []
+      const rawRows = []
       const rowCount = ws.rowCount
       for (let r = 2; r <= rowCount; r++) {
         const row = ws.getRow(r)
         const vals = row.values
         const rec = {}
         headers.forEach((h, i) => { rec[h] = vals[i] })
-        const hpHints = ['bank','interestMethod','loanPeriodMonth','monthlyPrincipal','monthlyInterest']
-        const caHints = ['iaPercentage','aaPercentage','qualifyingCost','claimCA']
-        const isHP = hpHints.some(k => rec[k] !== undefined && rec[k] !== '')
-        const isCA = caHints.some(k => rec[k] !== undefined && rec[k] !== '')
-        rec.isHP = !!isHP
-        rec.claimCA = !!isCA
-        rec.recordType = isHP ? 'hirePurchase' : (isCA ? 'capitalAllowance' : 'fixedAsset')
-        const costBF = safeNumber(rec.costBF)
-        const costAddition = safeNumber(rec.costAddition)
-        const costDisposal = safeNumber(rec.costDisposal)
-        const depreciationBF = safeNumber(rec.depreciationBF)
-        const depreciationCharged = safeNumber(rec.depreciationCharged)
-        const depreciationDeleted = safeNumber(rec.depreciationDeleted)
-        rec.costCF = costBF + costAddition - costDisposal
-        rec.depreciationCF = depreciationBF + depreciationCharged - depreciationDeleted
-        rec.nbvCF = rec.costCF - rec.depreciationCF
-        rec.id = rec.id || `${fileId}_${ws.id || idx}_${r}`
-        rows.push(rec)
+        // Skip empty rows
+        const hasData = Object.values(rec).some(v => v !== undefined && v !== null && v !== '')
+        if (hasData) {
+          rawRows.push(rec)
+        }
       }
-      const faData = rows.filter(x => x.recordType === 'fixedAsset')
-      const hpData = rows.filter(x => x.recordType === 'hirePurchase')
-      const caData = rows.filter(x => x.recordType === 'capitalAllowance')
-      totalRecords += rows.length
-      faTotal += faData.length
-      hpTotal += hpData.length
-      caTotal += caData.length
-      processedSheets.push({ name: ws.name || `Sheet${idx}`, type: 'unifiedFormat', status: 'success', recordCount: rows.length, faRecords: faData.length, hpRecords: hpData.length, caRecords: caData.length, issues: [] })
-      sheetsOut.push({ name: ws.name || `Sheet${idx}`, classification: { type: 'unifiedFormat', confidence: 1 }, extractedData: rows, validation: [] })
+      
+      // Add record types - creates FA, HP, CA records from each row
+      const { records, faCount, hpCount, caCount } = addRecordTypes(rawRows, fileId, ws.id || idx)
+      
+      totalRecords += records.length
+      faTotal += faCount
+      hpTotal += hpCount
+      caTotal += caCount
+      processedSheets.push({ name: ws.name || `Sheet${idx}`, type: 'unifiedFormat', status: 'success', recordCount: records.length, faRecords: faCount, hpRecords: hpCount, caRecords: caCount, issues: [] })
+      sheetsOut.push({ name: ws.name || `Sheet${idx}`, classification: { type: 'unifiedFormat', confidence: 1 }, extractedData: records, validation: [] })
     }
     if (progressCallback) progressCallback({ percentage: 85, message: 'Summarizing' })
     const result = {

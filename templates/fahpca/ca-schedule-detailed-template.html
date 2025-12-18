@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Schedule of Capital Allowances</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.4;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            background-color: #fff;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #2c3e50;
+            padding-bottom: 20px;
+        }
+        
+        .company-info {
+            margin-bottom: 20px;
+        }
+        
+        .company-name {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        
+        .company-details {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .report-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: #34495e;
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        .report-period {
+            text-align: center;
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 30px;
+            font-style: italic;
+        }
+        
+        .section {
+            margin-bottom: 30px;
+        }
+        
+        .section-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            padding: 10px;
+            background-color: #ecf0f1;
+            border-left: 4px solid #3498db;
+        }
+        
+        .asset-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        
+        .info-group {
+            margin-bottom: 10px;
+        }
+        
+        .info-label {
+            font-weight: bold;
+            color: #555;
+            display: inline-block;
+            width: 150px;
+        }
+        
+        .info-value {
+            color: #333;
+        }
+        
+        .schedule-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            font-size: 12px;
+        }
+        
+        .schedule-table th {
+            background-color: #34495e;
+            color: white;
+            padding: 8px;
+            text-align: center;
+            border: 1px solid #ddd;
+            font-weight: bold;
+        }
+        
+        .schedule-table td {
+            padding: 6px;
+            border: 1px solid #ddd;
+            text-align: right;
+        }
+        
+        .schedule-table .text-left {
+            text-align: left;
+        }
+        
+        .schedule-table .text-center {
+            text-align: center;
+        }
+        
+        .total-row {
+            font-weight: bold;
+            background-color: #ecf0f1;
+        }
+        
+        .ca-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            font-size: 11px;
+        }
+        
+        .ca-table th {
+            background-color: #2c3e50;
+            color: white;
+            padding: 6px;
+            text-align: center;
+            border: 1px solid #ddd;
+            font-weight: bold;
+        }
+        
+        .ca-table td {
+            padding: 5px;
+            border: 1px solid #ddd;
+            text-align: right;
+        }
+        
+        .ca-table .text-left {
+            text-align: left;
+        }
+        
+        .ca-table .text-center {
+            text-align: center;
+        }
+        
+        .special-claim {
+            background-color: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 10px;
+            margin: 10px 0;
+        }
+        
+        .restricted-claim {
+            background-color: #f8d7da;
+            border-left: 4px solid #dc3545;
+            padding: 10px;
+            margin: 10px 0;
+        }
+        
+        .summary-section {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 5px;
+            margin-top: 30px;
+        }
+        
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+        
+        .summary-item {
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #28a745;
+        }
+        
+        .summary-label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        
+        .summary-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        
+        .footer {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+            font-size: 10px;
+            color: #666;
+            text-align: center;
+        }
+        
+        .page-break {
+            page-break-before: always;
+        }
+        
+        @media print {
+            body {
+                background-color: white;
+                padding: 0;
+            }
+            
+            .container {
+                box-shadow: none;
+                padding: 20px;
+            }
+            
+            .page-break {
+                page-break-before: always;
+            }
+            
+            .no-print {
+                display: none;
+            }
+        }
+        
+        .currency {
+            font-family: 'Courier New', monospace;
+        }
+        
+        .highlight {
+            background-color: #e3f2fd;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Company Information -->
+        <div class="header">
+            <div class="company-info">
+                <div class="company-name">{{companyInfo.name}}</div>
+                <div class="company-details">
+                    {{#if companyInfo.registrationNo}}Registration No: {{companyInfo.registrationNo}}{{/if}}
+                    {{#if companyInfo.taxReference}} | Tax Reference: {{companyInfo.taxReference}}{{/if}}
+                    {{#if companyInfo.address}}<br>{{companyInfo.address}}{{/if}}
+                </div>
+            </div>
+            <div class="report-title">SCHEDULE OF CAPITAL ALLOWANCES</div>
+            <div class="report-period">
+                Reporting Period: {{reportingPeriod.startDate}} to {{reportingPeriod.endDate}}
+                {{#if financialYear}}<br>Financial Year: {{financialYear}}{{/if}}
+            </div>
+        </div>
+
+        {{#if caAssets.length}}
+            {{#each caAssets}}
+                <div class="section">
+                    <div class="section-title">
+                        Asset {{@index}}: {{description}}
+                    </div>
+                    
+                    <!-- Asset Information -->
+                    <div class="asset-info">
+                        <div>
+                            <div class="info-group">
+                                <span class="info-label">Asset Description:</span>
+                                <span class="info-value">{{description}}</span>
+                            </div>
+                            <div class="info-group">
+                                <span class="info-label">Asset Type:</span>
+                                <span class="info-value">{{type}}</span>
+                            </div>
+                            <div class="info-group">
+                                <span class="info-label">Year Acquired:</span>
+                                <span class="info-value">{{yearAcquired}}</span>
+                            </div>
+                            <div class="info-group">
+                                <span class="info-label">Date Acquired:</span>
+                                <span class="info-value">{{dateAcquired}}</span>
+                            </div>
+                            {{#if disposalDate}}
+                            <div class="info-group">
+                                <span class="info-label">Disposal Date:</span>
+                                <span class="info-value">{{disposalDate}}</span>
+                            </div>
+                            <div class="info-group">
+                                <span class="info-label">Disposal Price:</span>
+                                <span class="info-value currency">{{formatCurrency disposalPrice}}</span>
+                            </div>
+                            {{/if}}
+                        </div>
+                        <div>
+                            <div class="info-group">
+                                <span class="info-label">IA Rate:</span>
+                                <span class="info-value">{{iaPercentage}}%</span>
+                            </div>
+                            <div class="info-group">
+                                <span class="info-label">AA Rate:</span>
+                                <span class="info-value">{{aaPercentage}}%</span>
+                            </div>
+                            {{#if claimRestrictedPercentage}}
+                            <div class="info-group">
+                                <span class="info-label">Claim Restricted:</span>
+                                <span class="info-value">{{claimRestrictedPercentage}}%</span>
+                            </div>
+                            {{/if}}
+                            {{#if specialClaimType}}
+                            <div class="info-group">
+                                <span class="info-label">Special Claim:</span>
+                                <span class="info-value">{{specialClaimType}}</span>
+                            </div>
+                            {{/if}}
+                        </div>
+                    </div>
+
+                    <!-- Qualifying Cost Movements -->
+                    <div class="section-title">Qualifying Cost Movements</div>
+                    <table class="schedule-table">
+                        <thead>
+                            <tr>
+                                <th class="text-left">Description</th>
+                                <th>Amount (RM)</th>
+                                <th class="text-left">Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="text-left">Qualifying Cost B/F</td>
+                                <td class="currency">{{formatCurrency qualifyingCostBF}}</td>
+                                <td class="text-left">Balance from previous year</td>
+                            </tr>
+                            <tr>
+                                <td class="text-left">Additions</td>
+                                <td class="currency">{{formatCurrency qualifyingCostAddition}}</td>
+                                <td class="text-left">New assets acquired</td>
+                            </tr>
+                            <tr>
+                                <td class="text-left">Disposals</td>
+                                <td class="currency">{{formatCurrency qualifyingCostDisposal}}</td>
+                                <td class="text-left">Assets disposed</td>
+                            </tr>
+                            <tr class="total-row">
+                                <td class="text-left"><strong>Qualifying Cost C/F</strong></td>
+                                <td class="currency"><strong>{{formatCurrency qualifyingCostCF}}</strong></td>
+                                <td class="text-left">Balance carried forward</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <!-- Capital Allowances Claims -->
+                    <div class="section-title">Capital Allowances Claims</div>
+                    <table class="ca-table">
+                        <thead>
+                            <tr>
+                                <th class="text-left">Allowance Type</th>
+                                <th>Qualifying Cost (RM)</th>
+                                <th>Rate (%)</th>
+                                <th>Allowance (RM)</th>
+                                <th class="text-left">Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{#if initialAllowance}}
+                            <tr>
+                                <td class="text-left">Initial Allowance (IA)</td>
+                                <td class="currency">{{formatCurrency qualifyingCostAddition}}</td>
+                                <td class="text-center">{{iaPercentage}}%</td>
+                                <td class="currency">{{formatCurrency initialAllowance}}</td>
+                                <td class="text-left">First year allowance</td>
+                            </tr>
+                            {{/if}}
+                            {{#if annualAllowance}}
+                            <tr>
+                                <td class="text-left">Annual Allowance (AA)</td>
+                                <td class="currency">{{formatCurrency qualifyingCostAddition}}</td>
+                                <td class="text-center">{{aaPercentage}}%</td>
+                                <td class="currency">{{formatCurrency annualAllowance}}</td>
+                                <td class="text-left">Depreciation allowance</td>
+                            </tr>
+                            {{/if}}
+                            {{#if balancingAllowance}}
+                            <tr class="highlight">
+                                <td class="text-left">Balancing Allowance</td>
+                                <td class="currency">-</td>
+                                <td class="text-center">-</td>
+                                <td class="currency">{{formatCurrency balancingAllowance}}</td>
+                                <td class="text-left">Loss on disposal</td>
+                            </tr>
+                            {{/if}}
+                            {{#if balancingCharge}}
+                            <tr class="highlight">
+                                <td class="text-left">Balancing Charge</td>
+                                <td class="currency">-</td>
+                                <td class="text-center">-</td>
+                                <td class="currency">{{formatCurrency balancingCharge}}</td>
+                                <td class="text-left">Profit on disposal</td>
+                            </tr>
+                            {{/if}}
+                            <tr class="total-row">
+                                <td class="text-left"><strong>Total Allowances</strong></td>
+                                <td class="currency"><strong>-</strong></td>
+                                <td class="text-center"><strong>-</strong></td>
+                                <td class="currency"><strong>{{formatCurrency totalAllowance}}</strong></td>
+                                <td class="text-left"><strong>Total claims for the year</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <!-- Special Claims and Restrictions -->
+                    {{#if specialClaimType}}
+                        <div class="special-claim">
+                            <strong>Special Claim Applied:</strong> {{specialClaimType}}
+                            {{#if notionalAllowanceApplied}}<br><em>Notional allowance applied</em>{{/if}}
+                            {{#if para71Sch3Applied}}<br><em>Paragraph 71 Schedule 3 applied</em>{{/if}}
+                        </div>
+                    {{/if}}
+
+                    {{#if claimRestrictedPercentage}}
+                        <div class="restricted-claim">
+                            <strong>Claim Restricted:</strong> {{claimRestrictedPercentage}}% = {{formatCurrency claimRestrictedAmount}}
+                            <br><em>Motor vehicle or other restricted claim applied</em>
+                        </div>
+                    {{/if}}
+                </div>
+            {{/each}}
+
+            <!-- Summary Section -->
+            <div class="summary-section">
+                <div class="section-title">Summary of Capital Allowances</div>
+                <div class="summary-grid">
+                    <div class="summary-item">
+                        <div class="summary-label">Total Assets</div>
+                        <div class="summary-value">{{summary.totalAssets}}</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">Total Qualifying Cost</div>
+                        <div class="summary-value currency">{{formatCurrency summary.totalQualifyingCostCF}}</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">Total Initial Allowance</div>
+                        <div class="summary-value currency">{{formatCurrency summary.totalInitialAllowance}}</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">Total Annual Allowance</div>
+                        <div class="summary-value currency">{{formatCurrency summary.totalAnnualAllowance}}</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">Total Balancing Allowance</div>
+                        <div class="summary-value currency">{{formatCurrency summary.totalBalancingAllowance}}</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">Total Balancing Charge</div>
+                        <div class="summary-value currency">{{formatCurrency summary.totalBalancingCharge}}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Asset Type Breakdown -->
+            {{#if summary.assetTypeBreakdown}}
+            <div class="section">
+                <div class="section-title">Asset Type Breakdown</div>
+                <table class="ca-table">
+                    <thead>
+                        <tr>
+                            <th class="text-left">Asset Type</th>
+                            <th>Count</th>
+                            <th>Total Qualifying Cost (RM)</th>
+                            <th>Total IA (RM)</th>
+                            <th>Total AA (RM)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#each summary.assetTypeBreakdown}}
+                        <tr>
+                            <td class="text-left">@key</td>
+                            <td class="text-center">{{count}}</td>
+                            <td class="currency">{{formatCurrency totalQualifyingCost}}</td>
+                            <td class="currency">{{formatCurrency totalInitialAllowance}}</td>
+                            <td class="currency">{{formatCurrency totalAnnualAllowance}}</td>
+                        </tr>
+                        {{/each}}
+                    </tbody>
+                </table>
+            </div>
+            {{/if}}
+
+        {{else}}
+            <div class="section">
+                <div class="section-title">No Capital Allowance Assets Found</div>
+                <p style="text-align: center; color: #666; padding: 40px;">
+                    No assets qualifying for capital allowances were found for the specified reporting period.
+                </p>
+            </div>
+        {{/if}}
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>Report generated on {{generatedAt}} | Report ID: {{reportId}}</p>
+            <p>This report is generated by the Fixed Assets and Capital Allowances System</p>
+        </div>
+    </
