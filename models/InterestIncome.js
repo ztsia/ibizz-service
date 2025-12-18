@@ -12,6 +12,8 @@ const InterestIncomeItemSchema = new mongoose.Schema({
   month: { type: String },
   loanAdvanceBalance: { type: Number },
   alrPercentage: { type: Number },
+  paymentDate: { type: Date },
+  warrantNo: { type: String },
 }, { _id: false });
 
 const InterestIncomeSchema = new mongoose.Schema({
