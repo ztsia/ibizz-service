@@ -168,7 +168,6 @@ function loadRoutes() {
     'aiDocumentRoutes': '/api/ai/documents',
     'worksheetRoutes': '/api/worksheets',
     'worksheetPdfRoutes': '/api/worksheets/pdf',
-    'userRoutes': '/api/users',
     'aiProxyRoutes': '/api/ai' // Proxy route for AI service - must be loaded after other AI routes
   };
 
