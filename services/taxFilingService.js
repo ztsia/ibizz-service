@@ -1,6 +1,6 @@
-const { 
-  TaxFilingRepository, 
-  ClientRepository, 
+const {
+  TaxFilingRepository,
+  ClientRepository,
   TaxCalculationRepository,
   TaxFilingWorkflowRepository,
   TaxFilingConversationRepository,
@@ -105,10 +105,10 @@ class TaxFilingService {
    */
   static async getTaxFilings(filters, pagination, userRole, userId) {
     const { page, limit } = pagination;
-    
+
     // Build query based on user role
     let query = {};
-    
+
     // Role-based filtering
     if (userRole === 'tax_preparer') {
       query.userId = userId;
@@ -141,7 +141,7 @@ class TaxFilingService {
     // Transform to list view format - use company as the primary name field
     const taxFilings = result.docs.map(doc => {
       const clientId = doc.clientId || {};
-      const companyName = clientId.company || '';
+      const companyName = clientId.companyName || clientId.displayName || clientId.company || clientId.name || '';
       return {
         _id: doc._id,
         id: doc._id.toString(),
@@ -270,7 +270,7 @@ class TaxFilingService {
           ...msg,
           timestamp: msg.timestamp ? new Date(msg.timestamp) : new Date(),
         };
-        
+
         // For workflow messages, ensure all workflow data is preserved
         if (msg.type === 'workflow' || msg.component || msg.workflowStep) {
           processedMsg.type = msg.type || 'workflow';
@@ -280,7 +280,7 @@ class TaxFilingService {
           if (msg.component) processedMsg.component = msg.component;
           if (msg.data) processedMsg.data = msg.data;
         }
-        
+
         return processedMsg;
       });
     }
@@ -298,27 +298,27 @@ class TaxFilingService {
       selectedAccountingPeriod: workflow?.selectedAccountingPeriod,
       selectedDataEntryMethod: workflow?.selectedDataEntryMethod,
       extractedData: workflow?.extractedData,
-      
+
       // Conversation data - messages include workflow messages with full state
       messages: processedMessages,
-      
+
       // Document data
       uploadedFiles: documents?.uploadedFiles || [],
-      
+
       // Financial items - aggregated from new models
       pLItems: aggregatedFinancialItems.pLItems,
       bSItems: aggregatedFinancialItems.bSItems,
-      
+
       // Review statuses - convert array back to Map format for frontend
       reviewStatuses: reviewStatuses?.statuses && reviewStatuses.statuses.length > 0
         ? new Map(reviewStatuses.statuses.map(s => [s.key, s.status || s]))
         : (reviewStatuses?.statusesMap ? new Map(Object.entries(reviewStatuses.statusesMap)) : new Map()),
-      
+
       // Income data
       dividendIncomeItems: dividends?.items || [],
       interestIncomeItems: interestIncome?.items || [],
       rentalIncomeItems: rentalIncome?.items || [],
-      
+
       // Capital allowance - convert assets to items format
       capitalAllowanceItems: capitalAllowance?.assets ? capitalAllowance.assets.map(asset => ({
         id: asset.id,
@@ -332,25 +332,25 @@ class TaxFilingService {
         year: asset.yearAcquired,
         remarks: asset.remarks,
       })) : [],
-      
+
       // Adjustments
       adjustmentNotes: adjustments?.adjustmentNotes,
       adjustmentsClaimsData: adjustments?.adjustmentsClaimsData,
       groupReliefItems: adjustments?.groupReliefItems || [],
-      
+
       // Manual entry
       manualEntryData: manualEntry?.manualEntryData,
-      
+
       // Tax results
       taxResults: taxResults?.taxResults,
-      
+
       // Extraction records - include full documents for visualization
       extractionRecords: {
         incomeStatement: incomeStatements,
         balanceSheet: balanceSheets,
         manufacturingAccount: manufacturingAccounts,
       },
-      
+
       // Full extraction records (DocumentExtraction) - for comparison view
       documentExtractions: documentExtractions || [],
     };
@@ -414,22 +414,22 @@ class TaxFilingService {
     // Handle financials field - split data into multiple collections
     const updateQuery = { ...updateData };
     const financials = updateData.data.financials || {};
-    
+
     // Remove financials from main update query (will be handled separately)
     delete updateQuery.financials;
-    
+
     // Update main tax filing document (basic fields only)
     const updatedTaxFiling = await taxFilingRepo.update(taxFilingId, updateQuery);
-    
+
     // Save data to separate collections in parallel
     const collectionUpdates = [];
-    
+
     // 1. Workflow data
-    if (financials.workflowStep !== undefined || financials.workflowActive !== undefined || 
-        financials.currentWorkflowStep !== undefined || financials.workflowSteps !== undefined ||
-        financials.selectedClient !== undefined || financials.selectedAccountingPeriod !== undefined ||
-        financials.selectedDataEntryMethod !== undefined || financials.sidebarCollapsed !== undefined ||
-        financials.worksheetsSidebarVisible !== undefined || financials.extractedData !== undefined) {
+    if (financials.workflowStep !== undefined || financials.workflowActive !== undefined ||
+      financials.currentWorkflowStep !== undefined || financials.workflowSteps !== undefined ||
+      financials.selectedClient !== undefined || financials.selectedAccountingPeriod !== undefined ||
+      financials.selectedDataEntryMethod !== undefined || financials.sidebarCollapsed !== undefined ||
+      financials.worksheetsSidebarVisible !== undefined || financials.extractedData !== undefined) {
       const workflowRepo = new TaxFilingWorkflowRepository();
       collectionUpdates.push(
         workflowRepo.upsertWorkflow(taxFilingId, {
@@ -446,27 +446,27 @@ class TaxFilingService {
         })
       );
     }
-    
+
     // 2. Conversation data (messages) - store all message types including workflow
     // All messages (chat + workflow) go to messages array - no conversationHistory
     // Always save messages if provided (even if empty array) to ensure new messages are persisted
     if (financials.messages !== undefined && financials.messages !== null) {
       const conversationRepo = new TaxFilingConversationRepository();
-      
+
       // Process messages to ensure proper structure before saving
       const processedMessages = (Array.isArray(financials.messages) ? financials.messages : []).map((msg) => {
         const processedMsg = {
           ...msg,
           // Ensure timestamp is properly formatted (convert to Date object for MongoDB)
-          timestamp: msg.timestamp 
-            ? (msg.timestamp instanceof Date 
-                ? msg.timestamp 
-                : (typeof msg.timestamp === 'string' 
-                    ? new Date(msg.timestamp) 
-                    : new Date(msg.timestamp)))
+          timestamp: msg.timestamp
+            ? (msg.timestamp instanceof Date
+              ? msg.timestamp
+              : (typeof msg.timestamp === 'string'
+                ? new Date(msg.timestamp)
+                : new Date(msg.timestamp)))
             : new Date(),
         };
-        
+
         // For workflow messages, ensure type is set correctly and all fields preserved
         if (msg.component || msg.workflowStep) {
           processedMsg.type = msg.type || 'workflow';
@@ -476,10 +476,10 @@ class TaxFilingService {
           if (msg.component) processedMsg.component = msg.component;
           if (msg.data) processedMsg.data = msg.data;
         }
-        
+
         return processedMsg;
       });
-      
+
       collectionUpdates.push(
         conversationRepo.upsertConversation(taxFilingId, {
           messages: processedMessages,
@@ -487,7 +487,7 @@ class TaxFilingService {
         })
       );
     }
-    
+
     // 3. Document data (uploaded files)
     if (financials.uploadedFiles !== undefined) {
       const documentRepo = new TaxFilingDocumentRepository();
@@ -497,8 +497,8 @@ class TaxFilingService {
         })
       );
     }
-    
-    
+
+
     // 5. Review statuses
     if (financials.reviewStatuses !== undefined) {
       const reviewStatusesRepo = new TaxFilingReviewStatusesRepository();
@@ -529,7 +529,7 @@ class TaxFilingService {
         })
       );
     }
-    
+
     // 6. Dividend income
     if (financials.dividendIncomeItems !== undefined) {
       const dividendsRepo = new TaxFilingDividendsRepository();
@@ -537,7 +537,7 @@ class TaxFilingService {
         dividendsRepo.upsertDividendsByTaxFilingId(taxFilingId, financials.dividendIncomeItems)
       );
     }
-    
+
     // 7. Interest and rental income
     if (financials.interestIncomeItems !== undefined) {
       const interestIncomeRepo = new InterestIncomeRepository();
@@ -555,7 +555,7 @@ class TaxFilingService {
         })
       );
     }
-    
+
     // 8. Capital allowance
     if (financials.capitalAllowanceItems !== undefined) {
       const capitalAllowanceRepo = new CapitalAllowanceRepository();
@@ -578,10 +578,10 @@ class TaxFilingService {
         })
       );
     }
-    
+
     // 10. Adjustments
     if (financials.adjustmentNotes !== undefined || financials.adjustmentsClaimsData !== undefined ||
-        financials.groupReliefItems !== undefined) {
+      financials.groupReliefItems !== undefined) {
       const adjustmentsRepo = new TaxFilingAdjustmentsRepository();
       collectionUpdates.push(
         adjustmentsRepo.upsertAdjustmentsByTaxFilingId(taxFilingId, {
@@ -591,7 +591,7 @@ class TaxFilingService {
         })
       );
     }
-    
+
     // 11. Manual entry data
     if (financials.manualEntryData !== undefined) {
       const manualEntryRepo = new TaxFilingManualEntryRepository();
@@ -601,7 +601,7 @@ class TaxFilingService {
         })
       );
     }
-    
+
     // 12. Tax results
     if (financials.taxResults !== undefined) {
       const taxResultsRepo = new TaxFilingTaxResultsRepository();
@@ -611,7 +611,7 @@ class TaxFilingService {
         })
       );
     }
-    
+
     // Execute all collection updates in parallel
     if (collectionUpdates.length > 0) {
       try {
@@ -621,7 +621,7 @@ class TaxFilingService {
         throw new Error(`Failed to save some data to collections: ${error.message}`);
       }
     }
-    
+
     return updatedTaxFiling;
   }
 
@@ -648,14 +648,14 @@ class TaxFilingService {
 
     // Check access permissions (only admin or owner can delete)
     //if (userRole !== 'admin') {
-     // if (!taxFiling.userId) {
-//throw new Error('TAX_FILING_NOT_FOUND');
-//}
-//const filingUserId = taxFiling.userId.toString ? taxFiling.userId.toString() : String(taxFiling.userId);
-//if (filingUserId !== userId) {
-//throw new Error('TAX_FILING_NOT_FOUND');
-//}
-   // }
+    // if (!taxFiling.userId) {
+    //throw new Error('TAX_FILING_NOT_FOUND');
+    //}
+    //const filingUserId = taxFiling.userId.toString ? taxFiling.userId.toString() : String(taxFiling.userId);
+    //if (filingUserId !== userId) {
+    //throw new Error('TAX_FILING_NOT_FOUND');
+    //}
+    // }
 
     await taxFilingRepo.delete(taxFilingId);
     return true;
@@ -759,7 +759,7 @@ class TaxFilingService {
    */
   static async getTaxFilingStatistics(filters, userRole, userId) {
     const taxFilingRepo = new TaxFilingRepository();
-    
+
     // Build base query based on user role
     let baseQuery = {};
     if (userRole === 'tax_preparer') {
@@ -826,7 +826,7 @@ class TaxFilingService {
    */
   static async getTaxFilingProgress(taxFilingId, userRole, userId) {
     const taxFiling = await this.getTaxFilingById(taxFilingId, userRole, userId);
-    
+
     return {
       progressPercentage: taxFiling.progressPercentage,
       currentStep: taxFiling.currentWorkflowStep,
@@ -844,13 +844,13 @@ class TaxFilingService {
    */
   static extractItemsFromRawData(obj, excludeKeys = ['Total', 'total', 'TOTAL', 'Page', 'Year', 'RM'], path = '', items = []) {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return items;
-    
+
     for (const [key, value] of Object.entries(obj)) {
       // Skip excluded keys
       if (excludeKeys.some(exclude => key.includes(exclude))) continue;
-      
+
       const currentPath = path ? `${path}.${key}` : key;
-      
+
       if (typeof value === 'number') {
         // Found a numeric value - create an item
         items.push({
@@ -864,7 +864,7 @@ class TaxFilingService {
         this.extractItemsFromRawData(value, excludeKeys, currentPath, items);
       }
     }
-    
+
     return items;
   }
 
@@ -900,18 +900,18 @@ class TaxFilingService {
     // Helper function to dynamically extract and categorize items from rawData
     const extractFromRawData = (rawData, sheetSource) => {
       if (!rawData || typeof rawData !== 'object') return { pl: [], bs: [] };
-      
+
       const plItems = [];
       const bsItems = [];
-      
+
       // Extract all numeric items from rawData
       const allItems = TaxFilingService.extractItemsFromRawData(rawData);
-      
+
       // Categorize items based on common patterns in description or path
       allItems.forEach((item, index) => {
         const desc = item.description?.toLowerCase() || '';
         const path = item.path?.toLowerCase() || '';
-        
+
         // Categorize as P&L items
         if (
           desc.includes('revenue') || desc.includes('sales') || desc.includes('income') ||
@@ -925,7 +925,7 @@ class TaxFilingService {
           if (desc.includes('revenue') || desc.includes('sales')) type = 'sales';
           else if (desc.includes('other income') || (desc.includes('income') && !desc.includes('expense'))) type = 'other-income';
           else if (desc.includes('cost of sales') || desc.includes('cost')) type = 'direct-cost';
-          
+
           plItems.push({
             id: `pl-${index}-${Date.now()}`,
             description: item.description,
@@ -951,7 +951,7 @@ class TaxFilingService {
             type = desc.includes('long-term') || desc.includes('non-current') ? 'long-term-liability' : 'current-liability';
           }
           else if (desc.includes('capital') || desc.includes('equity')) type = 'capital';
-          
+
           bsItems.push({
             id: `bs-${index}-${Date.now()}`,
             description: item.description,
@@ -963,13 +963,13 @@ class TaxFilingService {
           });
         }
       });
-      
+
       return { pl: plItems, bs: bsItems };
     };
 
     // Process IncomeStatement (Profit & Loss)
     if (incomeStatements) {
-      const sheetSource = incomeStatements.sourceFileName 
+      const sheetSource = incomeStatements.sourceFileName
         ? `Income Statement - ${incomeStatements.sourceFileName}`
         : 'Income Statement';
 
@@ -977,44 +977,44 @@ class TaxFilingService {
       if (incomeStatements.profitAndLoss) {
         const pl = incomeStatements.profitAndLoss;
 
-      // Revenue items (sales)
-      if (pl.revenueItems && Array.isArray(pl.revenueItems) && pl.revenueItems.length > 0) {
-        pl.revenueItems.forEach((item, index) => {
-          pLItems.push(createFinancialItem(item, 'sales', sheetSource, index));
-        });
-      }
+        // Revenue items (sales)
+        if (pl.revenueItems && Array.isArray(pl.revenueItems) && pl.revenueItems.length > 0) {
+          pl.revenueItems.forEach((item, index) => {
+            pLItems.push(createFinancialItem(item, 'sales', sheetSource, index));
+          });
+        }
 
-      // Cost of Sales items (COGS)
-      if (pl.costOfSalesItems && Array.isArray(pl.costOfSalesItems) && pl.costOfSalesItems.length > 0) {
-        pl.costOfSalesItems.forEach((item, index) => {
-          pLItems.push(createFinancialItem(item, 'direct-cost', sheetSource, index));
-        });
-      } else if (pl.costOfSales && pl.costOfSales !== 0) {
-        // Fallback: if stored as a single value, create an item
-        pLItems.push({
-          id: `direct-cost-${Date.now()}`,
-          description: 'Cost of Sales',
-          amount: pl.costOfSales,
-          sheet_source: sheetSource,
-          type: 'direct-cost',
-          editable: true,
-          isReviewed: false,
-        });
-      }
+        // Cost of Sales items (COGS)
+        if (pl.costOfSalesItems && Array.isArray(pl.costOfSalesItems) && pl.costOfSalesItems.length > 0) {
+          pl.costOfSalesItems.forEach((item, index) => {
+            pLItems.push(createFinancialItem(item, 'direct-cost', sheetSource, index));
+          });
+        } else if (pl.costOfSales && pl.costOfSales !== 0) {
+          // Fallback: if stored as a single value, create an item
+          pLItems.push({
+            id: `direct-cost-${Date.now()}`,
+            description: 'Cost of Sales',
+            amount: pl.costOfSales,
+            sheet_source: sheetSource,
+            type: 'direct-cost',
+            editable: true,
+            isReviewed: false,
+          });
+        }
 
-      // Other income items
-      if (pl.otherIncomeItems && Array.isArray(pl.otherIncomeItems) && pl.otherIncomeItems.length > 0) {
-        pl.otherIncomeItems.forEach((item, index) => {
-          pLItems.push(createFinancialItem(item, 'other-income', sheetSource, index));
-        });
-      }
+        // Other income items
+        if (pl.otherIncomeItems && Array.isArray(pl.otherIncomeItems) && pl.otherIncomeItems.length > 0) {
+          pl.otherIncomeItems.forEach((item, index) => {
+            pLItems.push(createFinancialItem(item, 'other-income', sheetSource, index));
+          });
+        }
 
-      // Operating expense items
-      if (pl.operatingExpenseItems && Array.isArray(pl.operatingExpenseItems) && pl.operatingExpenseItems.length > 0) {
-        pl.operatingExpenseItems.forEach((item, index) => {
-          pLItems.push(createFinancialItem(item, 'operating-expense', sheetSource, index));
-        });
-      }
+        // Operating expense items
+        if (pl.operatingExpenseItems && Array.isArray(pl.operatingExpenseItems) && pl.operatingExpenseItems.length > 0) {
+          pl.operatingExpenseItems.forEach((item, index) => {
+            pLItems.push(createFinancialItem(item, 'operating-expense', sheetSource, index));
+          });
+        }
       }
 
       // If no structured items found, extract dynamically from rawData
@@ -1026,7 +1026,7 @@ class TaxFilingService {
 
     // Process BalanceSheet
     if (balanceSheets) {
-      const sheetSource = balanceSheets.sourceFileName 
+      const sheetSource = balanceSheets.sourceFileName
         ? `Balance Sheet - ${balanceSheets.sourceFileName}`
         : 'Balance Sheet';
 
@@ -1105,7 +1105,7 @@ class TaxFilingService {
 
     // Process ManufacturingAccount (if needed for P&L)
     if (manufacturingAccounts) {
-      const sheetSource = manufacturingAccounts.sourceFileName 
+      const sheetSource = manufacturingAccounts.sourceFileName
         ? `Manufacturing Account - ${manufacturingAccounts.sourceFileName}`
         : 'Manufacturing Account';
 
@@ -1116,7 +1116,7 @@ class TaxFilingService {
         // Raw materials items can be part of cost of sales
         if (ma.rawMaterials) {
           const raw = ma.rawMaterials;
-          
+
           // Opening stock items
           if (raw.openingStockItems && Array.isArray(raw.openingStockItems) && raw.openingStockItems.length > 0) {
             raw.openingStockItems.forEach((item, index) => {

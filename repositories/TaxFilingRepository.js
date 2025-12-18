@@ -20,9 +20,9 @@ class TaxFilingRepository extends BaseRepository {
   async findById(id, options = {}) {
     try {
       // Check if clientId needs to be populated using aggregation
-      const needsClientAggregation = options.populate && 
-        options.populate.some(p => 
-          (typeof p === 'object' && p.path === 'clientId') || 
+      const needsClientAggregation = options.populate &&
+        options.populate.some(p =>
+          (typeof p === 'object' && p.path === 'clientId') ||
           (typeof p === 'string' && p === 'clientId')
         );
 
@@ -30,13 +30,13 @@ class TaxFilingRepository extends BaseRepository {
         // Use aggregation to handle clientId population with string to ObjectId conversion
         const mongoose = require('mongoose');
         const objectId = typeof id === 'string' ? new mongoose.Types.ObjectId(id) : id;
-        
+
         // Extract clientId populate options
-        const clientPopulate = options.populate.find(p => 
-          (typeof p === 'object' && p.path === 'clientId') || 
+        const clientPopulate = options.populate.find(p =>
+          (typeof p === 'object' && p.path === 'clientId') ||
           (typeof p === 'string' && p === 'clientId')
         );
-        const clientSelect = typeof clientPopulate === 'object' && clientPopulate.select 
+        const clientSelect = typeof clientPopulate === 'object' && clientPopulate.select
           ? clientPopulate.select.split(' ').filter(s => s)
           : ['company'];
 
@@ -123,14 +123,14 @@ class TaxFilingRepository extends BaseRepository {
 
         otherPopulates.forEach(pop => {
           const path = typeof pop === 'object' ? pop.path : pop;
-          const select = typeof pop === 'object' && pop.select 
+          const select = typeof pop === 'object' && pop.select
             ? pop.select.split(' ').filter(s => s)
             : [];
-          
+
           const pathProjection = {
             _id: `$${path}_populated._id`
           };
-          
+
           if (select.length > 0) {
             select.forEach(field => {
               pathProjection[field] = `$${path}_populated.${field}`;
@@ -141,7 +141,7 @@ class TaxFilingRepository extends BaseRepository {
             populatedFields[path] = `$${path}_populated`;
             return;
           }
-          
+
           populatedFields[path] = pathProjection;
         });
 
@@ -379,10 +379,13 @@ class TaxFilingRepository extends BaseRepository {
             _id: 1,
             clientId: {
               _id: '$clientId_populated._id',
-              company: '$clientId_populated.company'
+              company: '$clientId_populated.company',
+              companyName: '$clientId_populated.companyName',
+              displayName: '$clientId_populated.displayName',
+              name: '$clientId_populated.name'
             },
             taxYear: 1,
-            year:1 ,
+            year: 1,
             filingType: 1,
             status: { $ifNull: ['$status', '$filingStatus', 'draft'] },
             filingStatus: 1,
@@ -467,7 +470,7 @@ class TaxFilingRepository extends BaseRepository {
       // Assuming April 30th is the deadline for previous year's filing
       const currentYear = currentDate.getFullYear();
       const deadline = new Date(currentYear, 3, 30); // April 30th
-      
+
       return await this.find({
         taxYear: { $lt: currentYear },
         filingStatus: { $nin: ['submitted', 'approved'] },
@@ -515,12 +518,12 @@ class TaxFilingRepository extends BaseRepository {
   async updateSubmissionStatus(filingId, status) {
     try {
       const updateData = { submissionStatus: status };
-      
+
       if (status === 'submitted') {
         updateData.submissionDate = new Date();
         updateData.isSubmitted = true;
       }
-      
+
       return await this.update(filingId, updateData);
     } catch (error) {
       throw new Error(`Failed to update submission status: ${error.message}`);
@@ -591,7 +594,7 @@ class TaxFilingRepository extends BaseRepository {
 
       // Use the model's calculation method
       const taxLiability = filing.calculateTaxLiability();
-      
+
       return await this.update(filingId, {
         taxLiability,
         refundAmount: Math.max(0, filing.totalDeductions - taxLiability)
@@ -609,7 +612,7 @@ class TaxFilingRepository extends BaseRepository {
   async getStatistics(filters = {}) {
     try {
       const matchStage = { ...filters };
-      
+
       const stats = await this.aggregate([
         { $match: matchStage },
         {

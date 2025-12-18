@@ -72,20 +72,41 @@ class ClientService {
     // Apply filters
     // Status filter takes precedence over isActive
     if (filters.status) {
-      query.status = filters.status;
-      // Sync isActive for backward compatibility
-      query.isActive = filters.status === 'ACTIVE';
+      if (filters.status === 'ACTIVE') {
+        // Match explicitly ACTIVE or legacy clients without status field (default active)
+        query.$or = [
+          { status: 'ACTIVE' },
+          { status: { $exists: false }, isActive: { $ne: false } }
+        ];
+      } else {
+        // INACTIVE - must explicitly be set
+        query.$or = [
+          { status: 'INACTIVE' },
+          { isActive: false }
+        ];
+      }
     } else if (filters.isActive !== undefined) {
       // Legacy support: if isActive is provided, sync with status
       const isActiveValue = filters.isActive === 'true' || filters.isActive === true;
       query.isActive = isActiveValue;
       query.status = isActiveValue ? 'ACTIVE' : 'INACTIVE';
     }
-    if (filters.industry) {
-      query.industry = filters.industry;
+    if (filters.businessCode) {
+      query.$or = [
+        { businessCode: { $regex: filters.businessCode, $options: 'i' } },
+        { 'step1.businessCode': { $regex: filters.businessCode, $options: 'i' } }
+      ];
     }
-    if (filters.company) {
-      query.company = { $regex: filters.company, $options: 'i' };
+    if (filters.companyName) {
+      query.$or = [
+        { companyName: { $regex: filters.companyName, $options: 'i' } },
+        { 'step1.companyName': { $regex: filters.companyName, $options: 'i' } },
+        { company: { $regex: filters.companyName, $options: 'i' } },
+        { name: { $regex: filters.companyName, $options: 'i' } }
+      ];
+    }
+    if (filters.contactEmail) {
+      query.contactEmail = { $regex: filters.contactEmail, $options: 'i' };
     }
     if (filters.city) {
       query.city = { $regex: filters.city, $options: 'i' };
@@ -99,9 +120,13 @@ class ClientService {
     if (filters.search) {
       query.$or = [
         { companyName: { $regex: filters.search, $options: 'i' } },
+        { 'step1.companyName': { $regex: filters.search, $options: 'i' } },
+        { company: { $regex: filters.search, $options: 'i' } },
+        { name: { $regex: filters.search, $options: 'i' } },
         { contactEmail: { $regex: filters.search, $options: 'i' } },
         { taxReferenceNo: { $regex: filters.search, $options: 'i' } },
         { businessCode: { $regex: filters.search, $options: 'i' } },
+        { 'step1.businessCode': { $regex: filters.search, $options: 'i' } },
         { contactPhone: { $regex: filters.search, $options: 'i' } },
         { contactPerson: { $regex: filters.search, $options: 'i' } }
       ];

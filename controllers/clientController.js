@@ -33,8 +33,13 @@ const getClients = ApiResponse.asyncHandler(async (req, res, next) => {
   const filters = {
     clientType: req.query.clientType,
     isActive: req.query.isActive,
+    status: req.query.status,
     assignedPreparer: req.query.assignedPreparer,
-    search: req.query.search
+    search: req.query.search,
+    companyName: req.query.companyName,
+    contactEmail: req.query.contactEmail,
+    businessCode: req.query.businessCode,
+    city: req.query.city,
   };
 
   const pagination = { page, limit };
