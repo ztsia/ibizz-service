@@ -185,6 +185,24 @@ router.post('/reports/ca/schedule/generate', async (req, res) => {
   }
 })
 
+// Generate Unabsorbed Losses Report
+router.post('/reports/unabsorbed-losses/generate', async (req, res) => {
+  try {
+    const { entries, totals, companyInfo, taxYear } = req.body
+    if (!entries || !Array.isArray(entries)) {
+      return res.status(400).json({ error: 'entries array is required' })
+    }
+    const out = await ReportService.generateUnabsorbedLossesReport(
+      { entries, totals },
+      companyInfo || {},
+      taxYear || new Date().getFullYear()
+    )
+    return res.json({ reportId: out.reportId, status: 'completed' })
+  } catch (e) {
+    return res.status(500).json({ error: e.message })
+  }
+})
+
 router.get('/reports/:type/status/:reportId', (req, res) => {
   const out = ReportService.getReportStatus(req.params.reportId)
   res.json(out)

@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Summary of Unabsorbed Business Losses b/f</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.4;
+            color: #333;
+            padding: 30px 40px;
+            background-color: #fff;
+            font-size: 11px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #2c3e50;
+        }
+        
+        .company-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 3px;
+        }
+        
+        .company-details {
+            font-size: 11px;
+            color: #666;
+            margin-bottom: 2px;
+        }
+        
+        .report-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #34495e;
+            margin: 20px 0 10px 0;
+            text-align: center;
+        }
+        
+        .report-period {
+            text-align: center;
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 25px;
+        }
+        
+        .losses-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        
+        .losses-table th {
+            background-color: #f5f5f5;
+            padding: 10px 8px;
+            text-align: center;
+            font-weight: 600;
+            color: #333;
+            border-bottom: 2px solid #ccc;
+            font-size: 10px;
+            line-height: 1.3;
+        }
+        
+        .losses-table th .sub-header {
+            font-weight: normal;
+            color: #666;
+            font-size: 9px;
+        }
+        
+        .losses-table td {
+            padding: 8px;
+            border-bottom: 1px solid #e0e0e0;
+            vertical-align: middle;
+        }
+        
+        .losses-table td.year-col {
+            text-align: left;
+            font-weight: 500;
+        }
+        
+        .losses-table td.amount-col {
+            text-align: right;
+            font-family: 'Consolas', 'Courier New', monospace;
+        }
+        
+        .losses-table td.center-col {
+            text-align: center;
+        }
+        
+        .losses-table tr.total-row {
+            background-color: #f8f9fa;
+            font-weight: bold;
+            border-top: 2px solid #333;
+        }
+        
+        .losses-table tr.total-row td {
+            padding: 10px 8px;
+            border-bottom: none;
+        }
+        
+        .losses-table tr:hover:not(.total-row) {
+            background-color: #fafafa;
+        }
+        
+        .expiring-row {
+            background-color: #fff5f5;
+        }
+        
+        .expiring-text {
+            color: #c0392b;
+            font-weight: 600;
+        }
+        
+        .footer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e0e0e0;
+        }
+        
+        .footer-section {
+            margin-bottom: 20px;
+        }
+        
+        .footer-title {
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 8px;
+            font-size: 11px;
+        }
+        
+        .footer-text {
+            color: #666;
+            font-size: 10px;
+            line-height: 1.5;
+        }
+        
+        .footer-text ul {
+            margin-left: 20px;
+            margin-top: 5px;
+        }
+        
+        .footer-text li {
+            margin-bottom: 3px;
+        }
+        
+        .signature-section {
+            margin-top: 50px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .signature-box {
+            width: 45%;
+        }
+        
+        .signature-line {
+            border-top: 1px solid #333;
+            margin-top: 50px;
+            padding-top: 5px;
+            font-size: 10px;
+        }
+        
+        .generated-info {
+            text-align: right;
+            font-size: 9px;
+            color: #999;
+            margin-top: 20px;
+        }
+        
+        @media print {
+            body {
+                padding: 15px 20px;
+            }
+            
+            .losses-table {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="company-name">{{companyName}}</div>
+        <div class="company-details">{{companyRegistrationNo}}</div>
+        <div class="company-details">{{companyAddress}}</div>
+    </div>
+    
+    <div class="report-title">Summary of Unabsorbed Business Losses b/f</div>
+    <div class="report-period">Year of Assessment {{taxYear}}</div>
+    
+    <table class="losses-table">
+        <thead>
+            <tr>
+                <th style="width: 12%;">
+                    YA in Which Loss is Incurred
+                </th>
+                <th style="width: 13%;">
+                    Unabsorbed Losses b/f
+                    <div class="sub-header">RM</div>
+                </th>
+                <th style="width: 12%;">
+                    Current Year Losses
+                    <div class="sub-header">RM</div>
+                </th>
+                <th style="width: 13%;">
+                    Accumulated Amount Absorbed
+                    <div class="sub-header">RM</div>
+                </th>
+                <th style="width: 12%;">
+                    Disregarded During The Year
+                    <div class="sub-header">RM</div>
+                </th>
+                <th style="width: 13%;">
+                    Unabsorbed Losses c/f
+                    <div class="sub-header">RM</div>
+                </th>
+                <th style="width: 12%;">
+                    Last YA Losses Can be Utilised
+                </th>
+                <th style="width: 13%;">
+                    Losses Will be Disregarded in YA
+                </th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#each entries}}
+            <tr class="{{#if isExpiring}}expiring-row{{/if}}">
+                <td class="year-col">{{yearLabel}}</td>
+                <td class="amount-col">{{formatNumber unabsorbedLossesBf}}</td>
+                <td class="amount-col">{{formatNumber currentYearLosses}}</td>
+                <td class="amount-col">{{formatNumber accumulatedAmountAbsorbed}}</td>
+                <td class="amount-col">{{formatNumber disregardedDuringYear}}</td>
+                <td class="amount-col">{{formatNumber unabsorbedLossesCf}}</td>
+                <td class="center-col {{#if isExpiring}}expiring-text{{/if}}">{{lastYACanBeUtilised}}</td>
+                <td class="center-col {{#if isExpiring}}expiring-text{{/if}}">{{lossesDisregardedInYA}}</td>
+            </tr>
+            {{/each}}
+            <tr class="total-row">
+                <td class="year-col">Total</td>
+                <td class="amount-col">{{formatNumber totals.totalUnabsorbedLossesBf}}</td>
+                <td class="amount-col">{{formatNumber totals.totalCurrentYearLosses}}</td>
+                <td class="amount-col">{{formatNumber totals.totalAccumulatedAbsorbed}}</td>
+                <td class="amount-col">{{formatNumber totals.totalDisregarded}}</td>
+                <td class="amount-col">{{formatNumber totals.totalUnabsorbedLossesCf}}</td>
+                <td class="center-col">-</td>
+                <td class="center-col">-</td>
+            </tr>
+        </tbody>
+    </table>
+    
+    <div class="footer">
+        <div class="footer-section">
+            <div class="footer-title">Notes - Section 44(5F) Business Loss Carry Forward Rules:</div>
+            <div class="footer-text">
+                <ul>
+                    <li><strong>10-Year Limit:</strong> Business losses can only be carried forward for 10 consecutive years of assessment from the year of assessment in which the loss was incurred.</li>
+                    <li><strong>Last YA Losses Can be Utilised:</strong> This is calculated as Year of Assessment + 10 years (e.g., losses incurred in 2018 can be utilised until YA 2028).</li>
+                    <li><strong>Losses Will be Disregarded:</strong> This is calculated as Year of Assessment + 11 years. After this year, any unabsorbed losses will be disregarded and removed from the schedule.</li>
+                    <li><strong>Absorption Priority:</strong> Losses should be absorbed in chronological order, starting with the oldest losses first.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <div class="signature-section">
+        <div class="signature-box">
+            <div class="signature-line">
+                Prepared by: ________________________<br/>
+                Date: ________________________
+            </div>
+        </div>
+        <div class="signature-box">
+            <div class="signature-line">
+                Reviewed by: ________________________<br/>
+                Date: ________________________
+            </div>
+        </div>
+    </div>
+    
+    <div class="generated-info">
+        Generated on: {{generatedDate}} | iBizzTax
+    </div>
+</body>
+</html>
+

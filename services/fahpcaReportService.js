@@ -94,6 +94,66 @@ async function generateCAScheduleReport(result, companyInfo, reportingPeriod) {
   return { reportId, filePath: pdfPath }
 }
 
+// Register Handlebars helper for number formatting
+Handlebars.registerHelper('formatNumber', function(value) {
+  if (value === null || value === undefined || value === 0) return '-'
+  return Number(value).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
+})
+
+/**
+ * Generate Unabsorbed Losses Report
+ * @param {Object} data - The unabsorbed losses data
+ * @param {Array} data.entries - Array of loss entries
+ * @param {Object} data.totals - Totals object
+ * @param {Object} companyInfo - Company information
+ * @param {number} taxYear - Tax year
+ */
+async function generateUnabsorbedLossesReport(data, companyInfo, taxYear) {
+  const reportId = uuidv4()
+  reportMeta.set(reportId, { reportId, type: 'unabsorbed-losses', status: 'generating', createdAt: new Date().toISOString() })
+  
+  // Process entries to add isExpiring flag
+  const currentYear = taxYear || new Date().getFullYear()
+  const processedEntries = (data.entries || []).map(entry => {
+    const baseYear = entry.yearOfAssessment === '2018 & before' ? 2018 : Number(entry.yearOfAssessment)
+    const lastYACanBeUtilised = baseYear + 10
+    const lossesDisregardedInYA = baseYear + 11
+    const unabsorbedLossesCf = (entry.unabsorbedLossesBf || 0) + (entry.currentYearLosses || 0) - (entry.accumulatedAmountAbsorbed || 0) - (entry.disregardedDuringYear || 0)
+    
+    return {
+      ...entry,
+      unabsorbedLossesCf,
+      lastYACanBeUtilised,
+      lossesDisregardedInYA,
+      isExpiring: lossesDisregardedInYA <= currentYear + 2
+    }
+  })
+  
+  // Calculate totals
+  const totals = data.totals || {
+    totalUnabsorbedLossesBf: processedEntries.reduce((sum, e) => sum + (e.unabsorbedLossesBf || 0), 0),
+    totalCurrentYearLosses: processedEntries.reduce((sum, e) => sum + (e.currentYearLosses || 0), 0),
+    totalAccumulatedAbsorbed: processedEntries.reduce((sum, e) => sum + (e.accumulatedAmountAbsorbed || 0), 0),
+    totalDisregarded: processedEntries.reduce((sum, e) => sum + (e.disregardedDuringYear || 0), 0),
+    totalUnabsorbedLossesCf: processedEntries.reduce((sum, e) => sum + (e.unabsorbedLossesCf || 0), 0)
+  }
+  
+  const tplPath = path.resolve(process.cwd(), 'templates', 'fahpca', 'unabsorbed-losses-report-template.html')
+  const html = compileTemplate(tplPath, {
+    companyName: companyInfo?.name || companyInfo?.companyName || 'Company',
+    companyRegistrationNo: companyInfo?.registrationNo || companyInfo?.companyRegistrationNo || '',
+    companyAddress: companyInfo?.address || companyInfo?.companyAddress || '',
+    taxYear: currentYear,
+    entries: processedEntries,
+    totals,
+    generatedDate: new Date().toLocaleDateString('en-MY', { year: 'numeric', month: 'long', day: 'numeric' })
+  })
+  
+  const pdfPath = await renderPdf(html, reportId)
+  reportMeta.set(reportId, { reportId, type: 'unabsorbed-losses', status: 'completed', completedAt: new Date().toISOString(), filePath: pdfPath })
+  return { reportId, filePath: pdfPath }
+}
+
 function getReportStatus(reportId) { const meta = reportMeta.get(reportId); if (!meta) return { reportId, status: 'not_found' }; const progress = meta.status === 'completed' ? 100 : (meta.status === 'generating' ? 50 : 0); return { reportId, status: meta.status, progress } }
 function getReportFilePath(reportId) { const meta = reportMeta.get(reportId); return meta?.filePath || null }
 function getReportHistory() { const history = Array.from(reportMeta.values()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)); return { history } }
@@ -128,4 +188,4 @@ function buildWorkbook(result) {
 
 async function streamXlsx(res, workbook, filename) { const buffer = await workbook.xlsx.writeBuffer(); res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', `attachment; filename="${filename}"`); res.send(Buffer.from(buffer)) }
 
-module.exports = { queueReport, generateFAReport, generateHPScheduleReport, generateCAScheduleReport, getReportStatus, getReportFilePath, getReportHistory, buildWorkbook, streamXlsx }
+module.exports = { queueReport, generateFAReport, generateHPScheduleReport, generateCAScheduleReport, generateUnabsorbedLossesReport, getReportStatus, getReportFilePath, getReportHistory, buildWorkbook, streamXlsx }
