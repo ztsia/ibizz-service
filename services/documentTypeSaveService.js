@@ -5,7 +5,6 @@ const BalanceSheet = require('../models/BalanceSheet');
 const ManufacturingAccount = require('../models/ManufacturingAccount');
 const NotificationService = require('./notificationService');
 const TaxFiling = require('../models/TaxFiling');
-const TaxFilingService = require('./taxFilingService');
 
 // Try to use logger if available, otherwise use console
 let logger;
@@ -136,24 +135,7 @@ class DocumentTypeSaveService {
               model: saveResult.model
             });
 
-            // Extract and save financial items to tax filing
-            try {
-              const financialItems = this.extractFinancialItemsFromSection(docType, sectionData, {
-                fileName: fileInfo.fileName || 'document',
-                documentType: docType
-              });
-              
-              if (financialItems.plItems.length > 0 || financialItems.bsItems.length > 0) {
-                await TaxFilingService.updateTaxFilingFromExtraction(taxFilingId, {
-                  pLItems: financialItems.plItems,
-                  bSItems: financialItems.bsItems
-                });
-                logger.info(`Saved ${financialItems.plItems.length} P&L items and ${financialItems.bsItems.length} Balance Sheet items for ${docType}`);
-              }
-            } catch (itemError) {
-              logger.error(`Error saving financial items for ${docType}:`, itemError);
-              // Don't fail the save if items extraction fails
-            }
+          
 
             // Create notification for successful save
             await this.createSaveNotification({
@@ -256,6 +238,17 @@ class DocumentTypeSaveService {
     // If section already has merged data, use it
     if (section.data) {
       let mergedData = JSON.parse(JSON.stringify(section.data)); // Deep copy
+      
+      // Log to verify data structure
+      logger.debug('mergeSectionData: Processing section data', {
+        docType,
+        hasManufacturingAccount: !!mergedData.manufacturingAccount,
+        hasProfitAndLoss: !!mergedData.profitAndLoss,
+        hasBalanceSheet: !!mergedData.balanceSheet,
+        manufacturingAccountItems: mergedData.manufacturingAccount?.rawMaterials?.openingStockItems?.length || 0,
+        profitAndLossItems: mergedData.profitAndLoss?.revenueItems?.length || 0,
+        balanceSheetItems: mergedData.balanceSheet?.currentAssetItems?.length || 0
+      });
       
       // Merge with root level data if it exists
       if (rootLevelData) {
@@ -542,6 +535,16 @@ class DocumentTypeSaveService {
         // AI returned structured format directly
         profitAndLossData = sectionData.profitAndLoss;
         companyInfoFromData = sectionData.companyInformation || sectionData.companyInfo;
+        
+        // Log to verify items are present
+        logger.debug('IncomeStatement: Found structured data', {
+          hasRevenueItems: !!(profitAndLossData.revenueItems?.length),
+          revenueItemsCount: profitAndLossData.revenueItems?.length || 0,
+          hasCostOfSalesItems: !!(profitAndLossData.costOfSalesItems?.length),
+          costOfSalesItemsCount: profitAndLossData.costOfSalesItems?.length || 0,
+          hasOperatingExpenseItems: !!(profitAndLossData.operatingExpenseItems?.length),
+          operatingExpenseItemsCount: profitAndLossData.operatingExpenseItems?.length || 0
+        });
       } else {
         // Fallback: Use dynamic extraction for backward compatibility
         const revenueItems = this.extractRevenueItems(sectionData);
@@ -603,16 +606,32 @@ class DocumentTypeSaveService {
 
       let incomeStatement;
       if (existing) {
-        // Update existing
-        Object.assign(existing, incomeStatementData);
+        // Update existing - use set() for nested objects to ensure proper merging
+        existing.set(incomeStatementData);
         existing.calculateTotals(); // Recalculate totals
         incomeStatement = await existing.save();
+        
+        // Log to verify items were saved
+        logger.debug('IncomeStatement: After update', {
+          id: incomeStatement._id,
+          revenueItemsCount: incomeStatement.profitAndLoss?.revenueItems?.length || 0,
+          costOfSalesItemsCount: incomeStatement.profitAndLoss?.costOfSalesItems?.length || 0,
+          operatingExpenseItemsCount: incomeStatement.profitAndLoss?.operatingExpenseItems?.length || 0
+        });
         logger.info(`Updated IncomeStatement ${incomeStatement._id} for tax filing ${taxFilingId}`);
       } else {
         // Create new
         incomeStatement = new IncomeStatement(incomeStatementData);
         incomeStatement.calculateTotals(); // Calculate totals before saving
         incomeStatement = await incomeStatement.save();
+        
+        // Log to verify items were saved
+        logger.debug('IncomeStatement: After create', {
+          id: incomeStatement._id,
+          revenueItemsCount: incomeStatement.profitAndLoss?.revenueItems?.length || 0,
+          costOfSalesItemsCount: incomeStatement.profitAndLoss?.costOfSalesItems?.length || 0,
+          operatingExpenseItemsCount: incomeStatement.profitAndLoss?.operatingExpenseItems?.length || 0
+        });
         logger.info(`Created IncomeStatement ${incomeStatement._id} for tax filing ${taxFilingId}`);
       }
 
@@ -674,6 +693,18 @@ class DocumentTypeSaveService {
         // AI returned structured format directly
         balanceSheetData = sectionData.balanceSheet;
         companyInfoFromData = sectionData.companyInformation || sectionData.companyInfo;
+        
+        // Log to verify items are present
+        logger.debug('BalanceSheet: Found structured data', {
+          hasFixedAssetItems: !!(balanceSheetData.fixedAssetItems?.length),
+          fixedAssetItemsCount: balanceSheetData.fixedAssetItems?.length || 0,
+          hasCurrentAssetItems: !!(balanceSheetData.currentAssetItems?.length),
+          currentAssetItemsCount: balanceSheetData.currentAssetItems?.length || 0,
+          hasCurrentLiabilityItems: !!(balanceSheetData.currentLiabilityItems?.length),
+          currentLiabilityItemsCount: balanceSheetData.currentLiabilityItems?.length || 0,
+          hasCapitalItems: !!(balanceSheetData.capitalItems?.length),
+          capitalItemsCount: balanceSheetData.capitalItems?.length || 0
+        });
       } else {
         // Fallback: Use dynamic extraction for backward compatibility
         const {
@@ -741,16 +772,34 @@ class DocumentTypeSaveService {
 
       let balanceSheet;
       if (existing) {
-        // Update existing
-        Object.assign(existing, balanceSheetDoc);
+        // Update existing - use set() for nested objects to ensure proper merging
+        existing.set(balanceSheetDoc);
         existing.calculateTotals(); // Recalculate totals
         balanceSheet = await existing.save();
+        
+        // Log to verify items were saved
+        logger.debug('BalanceSheet: After update', {
+          id: balanceSheet._id,
+          fixedAssetItemsCount: balanceSheet.balanceSheet?.fixedAssetItems?.length || 0,
+          currentAssetItemsCount: balanceSheet.balanceSheet?.currentAssetItems?.length || 0,
+          currentLiabilityItemsCount: balanceSheet.balanceSheet?.currentLiabilityItems?.length || 0,
+          capitalItemsCount: balanceSheet.balanceSheet?.capitalItems?.length || 0
+        });
         logger.info(`Updated BalanceSheet ${balanceSheet._id} for tax filing ${taxFilingId}`);
       } else {
         // Create new
         balanceSheet = new BalanceSheet(balanceSheetDoc);
         balanceSheet.calculateTotals(); // Calculate totals before saving
         balanceSheet = await balanceSheet.save();
+        
+        // Log to verify items were saved
+        logger.debug('BalanceSheet: After create', {
+          id: balanceSheet._id,
+          fixedAssetItemsCount: balanceSheet.balanceSheet?.fixedAssetItems?.length || 0,
+          currentAssetItemsCount: balanceSheet.balanceSheet?.currentAssetItems?.length || 0,
+          currentLiabilityItemsCount: balanceSheet.balanceSheet?.currentLiabilityItems?.length || 0,
+          capitalItemsCount: balanceSheet.balanceSheet?.capitalItems?.length || 0
+        });
         logger.info(`Created BalanceSheet ${balanceSheet._id} for tax filing ${taxFilingId}`);
       }
 
@@ -847,6 +896,17 @@ class DocumentTypeSaveService {
         // AI returned structured format directly
         manufacturingAccountData = sectionData.manufacturingAccount;
         companyInfoFromData = sectionData.companyInformation || sectionData.companyInfo;
+        
+        // Log to verify items are present
+        logger.debug('ManufacturingAccount: Found structured data', {
+          hasRawMaterials: !!manufacturingAccountData.rawMaterials,
+          hasOpeningStockItems: !!(manufacturingAccountData.rawMaterials?.openingStockItems?.length),
+          openingStockItemsCount: manufacturingAccountData.rawMaterials?.openingStockItems?.length || 0,
+          hasDirectLabourItems: !!(manufacturingAccountData.directLabourItems?.length),
+          directLabourItemsCount: manufacturingAccountData.directLabourItems?.length || 0,
+          hasFactoryOverheadItems: !!(manufacturingAccountData.factoryOverheadItems?.length),
+          factoryOverheadItemsCount: manufacturingAccountData.factoryOverheadItems?.length || 0
+        });
       } else {
         // Fallback: Use dynamic extraction for backward compatibility
         const {
@@ -914,16 +974,34 @@ class DocumentTypeSaveService {
 
       let manufacturingAccount;
       if (existing) {
-        // Update existing
-        Object.assign(existing, manufacturingAccountDoc);
+        // Update existing - use set() for nested objects to ensure proper merging
+        existing.set(manufacturingAccountDoc);
         existing.calculateTotals(); // Recalculate totals
         manufacturingAccount = await existing.save();
+        
+        // Log to verify items were saved
+        logger.debug('ManufacturingAccount: After update', {
+          id: manufacturingAccount._id,
+          hasRawMaterials: !!manufacturingAccount.manufacturingAccount?.rawMaterials,
+          openingStockItemsCount: manufacturingAccount.manufacturingAccount?.rawMaterials?.openingStockItems?.length || 0,
+          directLabourItemsCount: manufacturingAccount.manufacturingAccount?.directLabourItems?.length || 0,
+          factoryOverheadItemsCount: manufacturingAccount.manufacturingAccount?.factoryOverheadItems?.length || 0
+        });
         logger.info(`Updated ManufacturingAccount ${manufacturingAccount._id} for tax filing ${taxFilingId}`);
       } else {
         // Create new
         manufacturingAccount = new ManufacturingAccount(manufacturingAccountDoc);
         manufacturingAccount.calculateTotals(); // Calculate totals before saving
         manufacturingAccount = await manufacturingAccount.save();
+        
+        // Log to verify items were saved
+        logger.debug('ManufacturingAccount: After create', {
+          id: manufacturingAccount._id,
+          hasRawMaterials: !!manufacturingAccount.manufacturingAccount?.rawMaterials,
+          openingStockItemsCount: manufacturingAccount.manufacturingAccount?.rawMaterials?.openingStockItems?.length || 0,
+          directLabourItemsCount: manufacturingAccount.manufacturingAccount?.directLabourItems?.length || 0,
+          factoryOverheadItemsCount: manufacturingAccount.manufacturingAccount?.factoryOverheadItems?.length || 0
+        });
         logger.info(`Created ManufacturingAccount ${manufacturingAccount._id} for tax filing ${taxFilingId}`);
       }
 

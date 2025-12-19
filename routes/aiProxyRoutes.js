@@ -128,9 +128,6 @@ router.post('/extraction/webhook', async (req, res) => {
               }
             });
 
-            // Small delay to ensure the update is sent and visible
-            // Give the stream time to flush the previous message
-            await new Promise(resolve => setTimeout(resolve, 300));
 
             // Save to DocumentExtraction
             await DocumentExtractionService.saveExtractionResultAsync(result, {
