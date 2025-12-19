@@ -17,22 +17,32 @@ function addRecordTypes(rows, fileId, sheetIdx) {
   rows.forEach((row, rowIdx) => {
     const baseId = row.id || `${fileId}_${sheetIdx}_${rowIdx + 2}`
     
-    // Check if HP based on isHP column or HP-specific fields having data
-    const isHPColumn = row.isHP && (String(row.isHP).toLowerCase() === 'y' || String(row.isHP).toLowerCase() === 'yes' || row.isHP === true)
-    const hpHints = ['bank', 'interestMethod', 'loanPeriodMonth', 'monthlyPrincipal', 'monthlyInterest', 'principalBalanceBf', 'interestBalanceBf']
+    // Check if HP based on isHP column (handles "isHp" from toKey transformation) or HP-specific fields having data
+    const isHPValue = row.isHp || row.isHP || row.ishp
+    const isHPColumn = isHPValue && (String(isHPValue).toLowerCase() === 'y' || String(isHPValue).toLowerCase() === 'yes' || isHPValue === true)
+    // HP field hints - check for any HP-related data in the row
+    const hpHints = ['bank', 'interestMethod', 'loanPeriodMonth', 'monthlyPrincipal', 'monthlyInterest', 
+                     'principalBalanceBf', 'principalBalanceBF', 'interestBalanceBf', 'interestBalanceBF',
+                     'installmentBalanceBf', 'downPayment', 'financeCharges']
     const hasHPData = hpHints.some(k => row[k] !== undefined && row[k] !== '' && row[k] !== 0)
     const isHP = isHPColumn || hasHPData
 
-    // Calculate cost and depreciation values
-    const costBF = safeNumber(row.costBF)
-    const costAddition = safeNumber(row.costAddition)
-    const costDisposal = safeNumber(row.costDisposal)
-    const depreciationBF = safeNumber(row.depreciationBF)
-    const depreciationCharged = safeNumber(row.depreciationCharged)
-    const depreciationDeleted = safeNumber(row.depreciationDeleted)
+    // Calculate cost and depreciation values (handling various column name formats)
+    // "Cost BF" -> costBf, "Cost B/F" -> costBF
+    const costBF = safeNumber(row.costBf || row.costBF || row.cost_bf || 0)
+    // "Cost Addition Charged" -> costAdditionCharged, "Addition" -> addition
+    const costAddition = safeNumber(row.costAdditionCharged || row.costAddition || row.addition || 0)
+    // "Disposal Price" -> disposalPrice, "Cost Disposal" -> costDisposal
+    const costDisposal = safeNumber(row.disposalPrice || row.costDisposal || row.disposal || 0)
+    // "Depreciation BF" -> depreciationBf
+    const depreciationBF = safeNumber(row.depreciationBf || row.depreciationBF || row.depreciation_bf || 0)
+    const depreciationCharged = safeNumber(row.depreciationCharged || 0)
+    // "Written Off" -> writtenOff
+    const depreciationDeleted = safeNumber(row.writtenOff || row.depreciationDeleted || 0)
     const costCF = costBF + costAddition - costDisposal
     const depreciationCF = depreciationBF + depreciationCharged - depreciationDeleted
-    const nbvCF = costCF - depreciationCF
+    // "NBV" column or calculated
+    const nbvCF = safeNumber(row.nbv) || (costCF - depreciationCF)
 
     // Create Fixed Asset record (always)
     const faRecord = {
@@ -63,17 +73,68 @@ function addRecordTypes(rows, fileId, sheetIdx) {
     }
 
     // Create Capital Allowance record (always)
+    // Check if this asset should have CA claimed (based on "Is CA" column or default to true)
+    const claimCA = row.isCa === 'Y' || row.isCa === 'y' || row.isCa === 'Yes' || row.isCa === 'yes' || 
+                    row.isCa === true || row.claimCa === true || row.claimCA === true ||
+                    (row.isCa === undefined && row.claimCa === undefined && row.claimCA === undefined) // default to true if not specified
+    
+    // Extract CA-specific fields from the row (handling various column name formats)
+    // "Qualifying" column or "Qualifying Cost" or fallback to costCF
+    const qualifyingCost = safeNumber(row.qualifying || row.qualifyingCost || row.qualifying_cost || row.acquisitionCost || costCF)
+    // "Qualifying Cost BF" -> qualifyingCostBf (note lowercase 'f')
+    const qualifyingCostBF = safeNumber(row.qualifyingCostBf || row.qualifyingCostBF || row.qualifying_cost_bf || 0)
+    const qualifyingCostAddition = safeNumber(row.qualifyingCostAddition || row.qualifying_cost_addition || costAddition)
+    // "IA%" -> "ia", "AA%" -> "aa"
+    const iaPercentage = safeNumber(row.ia || row.iaPercentage || row.ia_percentage || row.initialAllowancePercentage || 20)
+    const aaPercentage = safeNumber(row.aa || row.aaPercentage || row.aa_percentage || row.annualAllowancePercentage || 14)
+    // "RV IA Applied" -> rvIaApplied (Residue Value with IA Applied)
+    const residueValueBF = safeNumber(row.rvIaApplied || row.residueValueBF || row.residue_value_bf || row.residueValueBf || 0)
+    // "Claim Restricted" -> claimRestricted
+    const claimRestrictedPercentage = safeNumber(row.claimRestricted || row.claimRestrictedPercentage || row.claim_restricted_percentage || 0)
+    const claimRestrictedAmount = safeNumber(row.claimRestrictedAmount || row.claim_restricted_amount || 0)
+    const specialClaimType = row.specialClaimType || row.special_claim_type || ''
+    
+    // Calculate CA values
+    const qualifyingCostCF = qualifyingCostBF + qualifyingCostAddition - costDisposal
+    const initialAllowance = qualifyingCostAddition * (iaPercentage / 100)
+    const annualAllowance = qualifyingCostCF * (aaPercentage / 100)
+    const residueValueCF = residueValueBF + qualifyingCostAddition - initialAllowance - annualAllowance
+    
     const caRecord = {
       ...row,
       id: `${baseId}_ca`,
       recordType: 'capitalAllowance',
+      // FA fields for reference
       costBF, costAddition, costDisposal, costCF,
       depreciationBF, depreciationCharged, depreciationDeleted, depreciationCF,
       nbvCF,
       isHP: !!isHP,
+      claimCA: !!claimCA,
+      // CA-specific fields
+      qualifyingCost,
+      qualifyingCostBF,
+      qualifyingCostAddition,
+      qualifyingCostCF,
+      iaPercentage,
+      aaPercentage,
+      initialAllowance,
+      annualAllowance,
+      residueValueBF,
+      residueValueCF,
+      claimRestrictedPercentage,
+      claimRestrictedAmount,
+      specialClaimType,
+      // Additional fields from template
+      acquisitionCost: safeNumber(row.acquisitionCost),
+      assetType: row.assetType || '',
+      yearAcquired: row.yearAcquired || '',
+      dateAcquired: row.dateAcquisition || row.dateAcquired || '',
     }
-    allRecords.push(caRecord)
-    caCount++
+    // Only add CA record if claimCA is true or there's qualifying cost data
+    if (claimCA || qualifyingCost > 0) {
+      allRecords.push(caRecord)
+      caCount++
+    }
   })
 
   return { records: allRecords, faCount, hpCount, caCount }
