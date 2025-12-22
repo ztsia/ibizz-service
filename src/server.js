@@ -240,6 +240,92 @@ function loadRoutes() {
 // Load all routes dynamically
 loadRoutes();
 
+// Additional route for /api/chat to proxy to AI service
+// This allows frontend to call /api/chat through the main service
+// The route is added here after other routes to avoid conflicts
+const axios = require('axios');
+const { auth } = require('../middleware/auth');
+
+app.post('/api/chat', auth, async (req, res) => {
+  try {
+    const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:3001';
+    const token = req.header('Authorization');
+    
+    const aiRequest = axios.create({
+      baseURL: AI_SERVICE_URL,
+      timeout: 300000, // 5 minutes
+      headers: {
+        'Authorization': token,
+        'Content-Type': req.headers['content-type'] || 'application/json',
+        'X-User-Id': req.user?.id,
+        'X-Request-ID': req.headers['x-request-id'] || `req-${Date.now()}`
+      }
+    });
+
+    const { stream } = req.body;
+
+    // Handle SSE streaming
+    if (stream === true) {
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+
+      try {
+        const response = await aiRequest.post('/api/chat', req.body, {
+          responseType: 'stream',
+          headers: {
+            ...aiRequest.defaults.headers,
+            'Accept': 'text/event-stream',
+          }
+        });
+
+        response.data.pipe(res);
+
+        response.data.on('error', (error) => {
+          if (!res.headersSent) {
+            res.write(`data: ${JSON.stringify({ error: error.message, isComplete: true })}\n\n`);
+          }
+          if (!res.writableEnded) {
+            res.end();
+          }
+        });
+
+        req.on('close', () => {
+          if (response.data && !response.data.destroyed) {
+            response.data.destroy();
+          }
+        });
+      } catch (streamError) {
+        if (!res.headersSent) {
+          res.write(`data: ${JSON.stringify({ error: streamError.message, isComplete: true })}\n\n`);
+        }
+        if (!res.writableEnded) {
+          res.end();
+        }
+      }
+      return;
+    }
+
+    // Regular non-streaming response
+    const response = await aiRequest.post('/api/chat', req.body);
+    
+    // Transform response to match expected format
+    if (response.data && response.data.data) {
+      return ApiResponse.success(res, response.data.data, response.data.message);
+    }
+    return ApiResponse.success(res, response.data, 'Chat response received');
+  } catch (error) {
+    if (error.response) {
+      return res.status(error.response.status).json(error.response.data);
+    } else if (error.request) {
+      return ApiResponse.error(res, 'AI_SERVICE_UNAVAILABLE', 'AI service is not available');
+    } else {
+      return ApiResponse.error(res, 'INTERNAL_SERVER_ERROR', error.message);
+    }
+  }
+});
+
 // Error handling middleware
 app.use(notFound);
 app.use(errorHandler);

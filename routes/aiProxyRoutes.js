@@ -866,6 +866,8 @@ router.post('/rag/search', async (req, res) => {
  * @route POST /api/ai/chat
  * @desc Chat with AI (intention-aware)
  * Supports SSE streaming when stream: true in request body
+ * 
+ * NOTE: This route is mounted at /api/ai, so the full path is /api/ai/chat
  */
 router.post('/chat', async (req, res) => {
   try {
