@@ -1183,6 +1183,70 @@ router.get('/rag/tax-analysis/stream/:jobId', async (req, res) => {
   }
 });
 
+/**
+ * @route POST /api/ai/rag/rental-income-analysis
+ * @desc Analyze other income items to identify rental income
+ * @body {string} taxFilingId - Tax filing ID
+ * @body {Array} items - Array of income items to analyze
+ */
+router.post('/rag/rental-income-analysis', async (req, res) => {
+  try {
+    const aiRequest = createAIRequest(req);
+    const response = await aiRequest.post('/api/ai/rag/rental-income-analysis', req.body);
+    return sendSuccessResponse(res, response);
+  } catch (error) {
+    return handleProxyError(error, res);
+  }
+});
+
+/**
+ * @route POST /api/ai/rag/interest-income-analysis
+ * @desc Analyze other income items to identify interest income
+ * @body {string} taxFilingId - Tax filing ID
+ * @body {Array} items - Array of income items to analyze
+ */
+router.post('/rag/interest-income-analysis', async (req, res) => {
+  try {
+    const aiRequest = createAIRequest(req);
+    const response = await aiRequest.post('/api/ai/rag/interest-income-analysis', req.body);
+    return sendSuccessResponse(res, response);
+  } catch (error) {
+    return handleProxyError(error, res);
+  }
+});
+
+/**
+ * @route POST /api/ai/rag/dividend-income-analysis
+ * @desc Analyze other income items to identify dividend income
+ * @body {string} taxFilingId - Tax filing ID
+ * @body {Array} items - Array of income items to analyze
+ */
+router.post('/rag/dividend-income-analysis', async (req, res) => {
+  try {
+    const aiRequest = createAIRequest(req);
+    const response = await aiRequest.post('/api/ai/rag/dividend-income-analysis', req.body);
+    return sendSuccessResponse(res, response);
+  } catch (error) {
+    return handleProxyError(error, res);
+  }
+});
+
+/**
+ * @route POST /api/ai/rag/other-income-analysis
+ * @desc Analyze other income items to identify other income types (discounts, royalties, premiums, etc.)
+ * @body {string} taxFilingId - Tax filing ID
+ * @body {Array} items - Array of income items to analyze
+ */
+router.post('/rag/other-income-analysis', async (req, res) => {
+  try {
+    const aiRequest = createAIRequest(req);
+    const response = await aiRequest.post('/api/ai/rag/other-income-analysis', req.body);
+    return sendSuccessResponse(res, response);
+  } catch (error) {
+    return handleProxyError(error, res);
+  }
+});
+
 // ============================================================================
 // CHAT ROUTES
 // ============================================================================
@@ -1446,6 +1510,23 @@ router.post('/balance-sheet/review', async (req, res) => {
   try {
     const aiRequest = createAIRequest(req);
     const response = await aiRequest.post('/api/ai/balance-sheet/review', req.body);
+    return sendSuccessResponse(res, response);
+  } catch (error) {
+    return handleProxyError(error, res);
+  }
+});
+
+/**
+ * @route POST /api/ai/fixed-assets/extract
+ * @desc Extract Fixed Assets from Balance Sheet using AI
+ * @body {Object} balanceSheet - Balance sheet data
+ * @body {string} taxFilingId - Tax filing ID
+ * @body {string} userId - User ID
+ */
+router.post('/fixed-assets/extract', async (req, res) => {
+  try {
+    const aiRequest = createAIRequest(req);
+    const response = await aiRequest.post('/api/ai/fixed-assets/extract', req.body);
     return sendSuccessResponse(res, response);
   } catch (error) {
     return handleProxyError(error, res);
