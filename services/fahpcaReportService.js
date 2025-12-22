@@ -140,10 +140,18 @@ async function generateUnabsorbedLossesReport(data, companyInfo, taxYear) {
   
   const tplPath = path.resolve(process.cwd(), 'templates', 'fahpca', 'unabsorbed-losses-report-template.html')
   const html = compileTemplate(tplPath, {
+    // Company Information
     companyName: companyInfo?.name || companyInfo?.companyName || 'Company',
-    companyRegistrationNo: companyInfo?.registrationNo || companyInfo?.companyRegistrationNo || '',
-    companyAddress: companyInfo?.address || companyInfo?.companyAddress || '',
+    companyNo: companyInfo?.registrationNo || companyInfo?.companyRegistrationNo || companyInfo?.companyNo || '',
+    taxFileNo: companyInfo?.taxFileNo || companyInfo?.taxIdentificationNumber || '',
+    businessCode: companyInfo?.businessCode || companyInfo?.msicCode || '',
+    
+    // Report Information
+    refNo: companyInfo?.refNo || '',
+    basisPeriod: companyInfo?.basisPeriod || companyInfo?.accountingPeriod || '',
     taxYear: currentYear,
+    
+    // Data
     entries: processedEntries,
     totals,
     generatedDate: new Date().toLocaleDateString('en-MY', { year: 'numeric', month: 'long', day: 'numeric' })

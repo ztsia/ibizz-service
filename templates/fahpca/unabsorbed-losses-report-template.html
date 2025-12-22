@@ -21,23 +21,38 @@
         }
         
         .header {
-            text-align: center;
-            margin-bottom: 25px;
+            margin-bottom: 20px;
             padding-bottom: 15px;
-            border-bottom: 2px solid #2c3e50;
+            border-bottom: 2px solid #000;
         }
         
-        .company-name {
-            font-size: 18px;
-            font-weight: bold;
-            color: #2c3e50;
-            margin-bottom: 3px;
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 4px;
+            font-size: 10px;
+            line-height: 1.4;
         }
         
-        .company-details {
-            font-size: 11px;
-            color: #666;
-            margin-bottom: 2px;
+        .header-row .left {
+            text-align: left;
+            flex: 1;
+        }
+        
+        .header-row .right {
+            text-align: right;
+            flex: 1;
+        }
+        
+        .header-label {
+            font-weight: normal;
+            color: #000;
+        }
+        
+        .header-value {
+            font-weight: normal;
+            color: #000;
         }
         
         .report-title {
@@ -191,9 +206,45 @@
 </head>
 <body>
     <div class="header">
-        <div class="company-name">{{companyName}}</div>
-        <div class="company-details">{{companyRegistrationNo}}</div>
-        <div class="company-details">{{companyAddress}}</div>
+        <div class="header-row">
+            <div class="left">
+                <span class="header-label">NAME : </span>
+                <span class="header-value">{{companyName}}</span>
+            </div>
+            <div class="right">
+                <span class="header-value">Unabsorbed Business Losses</span>
+            </div>
+        </div>
+        <div class="header-row">
+            <div class="left">
+                <span class="header-label">TAX FILE NO. : </span>
+                <span class="header-value">{{taxFileNo}}</span>
+            </div>
+            <div class="right">
+                <span class="header-label">REF NO. : </span>
+                <span class="header-value">{{refNo}}</span>
+            </div>
+        </div>
+        <div class="header-row">
+            <div class="left">
+                <span class="header-label">BASIS PERIOD : </span>
+                <span class="header-value">{{basisPeriod}}</span>
+            </div>
+            <div class="right">
+                <span class="header-label">CO. NO. : </span>
+                <span class="header-value">{{companyNo}}</span>
+            </div>
+        </div>
+        <div class="header-row">
+            <div class="left">
+                <span class="header-label">YEAR OF ASSESSMENT : </span>
+                <span class="header-value">{{taxYear}}</span>
+            </div>
+            <div class="right">
+                <span class="header-label">B/CODE : </span>
+                <span class="header-value">{{businessCode}}</span>
+            </div>
+        </div>
     </div>
     
     <div class="report-title">Summary of Unabsorbed Business Losses b/f</div>

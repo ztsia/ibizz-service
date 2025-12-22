@@ -208,10 +208,26 @@ router.get('/reports/:type/status/:reportId', (req, res) => {
   res.json(out)
 })
 router.get('/reports/:type/download/:reportId', (req, res) => {
-  const pdfPath = ReportService.getReportFilePath(req.params.reportId)
+  const { type, reportId } = req.params
+  const pdfPath = ReportService.getReportFilePath(reportId)
   if (!pdfPath || !fs.existsSync(pdfPath)) return res.status(404).json({ error: 'Report not found' })
+  
+  // Generate a friendly filename based on report type
+  const timestamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+  const filenameMap = {
+    'unabsorbed-losses': `Summary_of_Unabsorbed_Business_Losses_${timestamp}.pdf`,
+    'fa': `Fixed_Assets_Report_${timestamp}.pdf`,
+    'fa-summary': `Fixed_Assets_Summary_${timestamp}.pdf`,
+    'fa-disposal': `Fixed_Assets_Disposal_Report_${timestamp}.pdf`,
+    'hp': `Hire_Purchase_Report_${timestamp}.pdf`,
+    'hp-schedule': `Hire_Purchase_Schedule_${timestamp}.pdf`,
+    'ca': `Capital_Allowance_Report_${timestamp}.pdf`,
+    'ca-schedule': `Capital_Allowance_Schedule_${timestamp}.pdf`,
+  }
+  const filename = filenameMap[type] || `Report_${type}_${timestamp}.pdf`
+  
   res.setHeader('Content-Type', 'application/pdf')
-  res.setHeader('Content-Disposition', `attachment; filename="${path.basename(pdfPath)}"`)
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
   return res.sendFile(pdfPath)
 })
 router.get('/reports/fa/history', (req, res) => { res.json(ReportService.getReportHistory()) })
