@@ -39,7 +39,9 @@ const userSchema = new mongoose.Schema({
     match: [/^\+?[1-9]\d{1,14}$/, 'Please enter a valid phone number']
   },
   address: {
-    street: String,
+    address1: String,
+    address2: String,
+    address3: String,
     city: String,
     state: String,
     zipCode: String,
@@ -68,6 +70,22 @@ const userSchema = new mongoose.Schema({
   },
   resetPasswordToken: String,
   resetPasswordExpire: Date,
+  // Tax Profile Fields
+  taxAgentNo: {
+    type: String,
+    trim: true
+  },
+  taxAgentNric: {
+    type: String,
+    trim: true
+  },
+  position: {
+    type: Number
+  },
+  tin: {
+    type: String,
+    trim: true
+  },
   // Credit Control Fields
   creditBalance: {
     type: Number,
@@ -90,12 +108,12 @@ const userSchema = new mongoose.Schema({
 });
 
 // Virtual for full name
-userSchema.virtual('fullName').get(function() {
+userSchema.virtual('fullName').get(function () {
   return `${this.firstName} ${this.lastName}`;
 });
 
 // Pre-save middleware to hash password
-userSchema.pre('save', async function(next) {
+userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) {
     next();
   }
@@ -106,12 +124,12 @@ userSchema.pre('save', async function(next) {
 });
 
 // Method to check password
-userSchema.methods.matchPassword = async function(enteredPassword) {
+userSchema.methods.matchPassword = async function (enteredPassword) {
   return await bcrypt.compare(enteredPassword, this.password);
 };
 
 // Method to generate JWT token
-userSchema.methods.getSignedJwtToken = function() {
+userSchema.methods.getSignedJwtToken = function () {
   if (!process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET is not configured. Please set JWT_SECRET environment variable.');
   }
@@ -121,33 +139,33 @@ userSchema.methods.getSignedJwtToken = function() {
 };
 
 // Method to generate password reset token
-userSchema.methods.getResetPasswordToken = function() {
+userSchema.methods.getResetPasswordToken = function () {
   const resetToken = crypto.randomBytes(20).toString('hex');
-  
+
   this.resetPasswordToken = crypto
     .createHash('sha256')
     .update(resetToken)
     .digest('hex');
-  
+
   this.resetPasswordExpire = Date.now() + 10 * 60 * 1000; // 10 minutes
-  
+
   return resetToken;
 };
 
 // Method to check if user has sufficient credit
-userSchema.methods.hasSufficientCredit = function(amount) {
+userSchema.methods.hasSufficientCredit = function (amount) {
   return this.creditBalance >= amount && this.creditStatus === 'active';
 };
 
 // Method to deduct credit
-userSchema.methods.deductCredit = async function(amount, description = 'Credit deduction') {
+userSchema.methods.deductCredit = async function (amount, description = 'Credit deduction') {
   if (!this.hasSufficientCredit(amount)) {
     throw new Error('Insufficient credit balance');
   }
-  
+
   this.creditBalance -= amount;
   this.lastCreditUpdate = new Date();
-  
+
   // Create credit history record
   const UserCreditHistory = require('./UserCreditHistory');
   await UserCreditHistory.create({
@@ -157,15 +175,15 @@ userSchema.methods.deductCredit = async function(amount, description = 'Credit d
     description: description,
     balanceAfter: this.creditBalance
   });
-  
+
   return await this.save();
 };
 
 // Method to add credit
-userSchema.methods.addCredit = async function(amount, description = 'Credit addition') {
+userSchema.methods.addCredit = async function (amount, description = 'Credit addition') {
   this.creditBalance += amount;
   this.lastCreditUpdate = new Date();
-  
+
   // Create credit history record
   const UserCreditHistory = require('./UserCreditHistory');
   await UserCreditHistory.create({
@@ -175,20 +193,20 @@ userSchema.methods.addCredit = async function(amount, description = 'Credit addi
     description: description,
     balanceAfter: this.creditBalance
   });
-  
+
   return await this.save();
 };
 
 // Method to get available credit
-userSchema.methods.getAvailableCredit = function() {
+userSchema.methods.getAvailableCredit = function () {
   return this.creditStatus === 'active' ? this.creditBalance : 0;
 };
 
 // Method to suspend credit
-userSchema.methods.suspendCredit = async function(reason = 'Credit suspended') {
+userSchema.methods.suspendCredit = async function (reason = 'Credit suspended') {
   this.creditStatus = 'suspended';
   this.lastCreditUpdate = new Date();
-  
+
   // Create credit history record
   const UserCreditHistory = require('./UserCreditHistory');
   await UserCreditHistory.create({
@@ -199,15 +217,15 @@ userSchema.methods.suspendCredit = async function(reason = 'Credit suspended') {
     balanceAfter: this.creditBalance,
     metadata: { newStatus: 'suspended' }
   });
-  
+
   return await this.save();
 };
 
 // Method to activate credit
-userSchema.methods.activateCredit = async function(reason = 'Credit activated') {
+userSchema.methods.activateCredit = async function (reason = 'Credit activated') {
   this.creditStatus = 'active';
   this.lastCreditUpdate = new Date();
-  
+
   // Create credit history record
   const UserCreditHistory = require('./UserCreditHistory');
   await UserCreditHistory.create({
@@ -218,12 +236,12 @@ userSchema.methods.activateCredit = async function(reason = 'Credit activated') 
     balanceAfter: this.creditBalance,
     metadata: { newStatus: 'active' }
   });
-  
+
   return await this.save();
 };
 
 // Virtual for credit balance display
-userSchema.virtual('formattedCreditBalance').get(function() {
+userSchema.virtual('formattedCreditBalance').get(function () {
   if (this.creditBalance == null) {
     return '0.00';
   }

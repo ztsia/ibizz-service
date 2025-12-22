@@ -111,11 +111,11 @@ class UserService {
   static async getUserById(userId) {
     // Use lean() for read-only operations unless we need Mongoose document methods
     const user = await User.findById(userId).lean();
-    
+
     if (!user) {
       throw new Error('USER_NOT_FOUND');
     }
-    
+
     return user;
   }
 
@@ -127,8 +127,19 @@ class UserService {
       firstName: updateData.firstName,
       lastName: updateData.lastName,
       phone: updateData.phone,
-      address: updateData.address,
-      dateOfBirth: updateData.dateOfBirth
+      dateOfBirth: updateData.dateOfBirth,
+      // Nested address updates
+      'address.address1': updateData.address?.address1,
+      'address.address2': updateData.address?.address2,
+      'address.address3': updateData.address?.address3,
+      'address.city': updateData.address?.city,
+      'address.state': updateData.address?.state,
+      'address.zipCode': updateData.address?.zipCode,
+      // Tax profile fields
+      taxAgentNo: updateData.taxAgentNo,
+      taxAgentNric: updateData.taxAgentNric,
+      position: updateData.position,
+      tin: updateData.tin,
     };
 
     // Remove undefined fields
@@ -159,7 +170,7 @@ class UserService {
    */
   static async changePassword(userId, currentPassword, newPassword) {
     const user = await User.findById(userId).select('+password');
-    
+
     if (!user) {
       throw new Error('USER_NOT_FOUND');
     }
@@ -281,7 +292,7 @@ class UserService {
    */
   static async addCredit(userId, amount, description = 'Credit addition') {
     const user = await User.findById(userId);
-    
+
     if (!user) {
       throw new Error('USER_NOT_FOUND');
     }
@@ -295,7 +306,7 @@ class UserService {
    */
   static async deductCredit(userId, amount, description = 'Credit deduction') {
     const user = await User.findById(userId);
-    
+
     if (!user) {
       throw new Error('USER_NOT_FOUND');
     }
@@ -310,7 +321,7 @@ class UserService {
   static async getCreditHistory(userId, limit = 20, skip = 0) {
     // Check if user exists (use lean for read-only check)
     const user = await User.findById(userId).select('_id').lean();
-    
+
     if (!user) {
       throw new Error('USER_NOT_FOUND');
     }
@@ -327,7 +338,7 @@ class UserService {
     const user = await User.findById(userId)
       .select('creditBalance creditStatus lastCreditUpdate')
       .lean();
-    
+
     if (!user) {
       throw new Error('USER_NOT_FOUND');
     }
