@@ -96,7 +96,9 @@ class FormLookupService {
             throw new Error('LOOKUP_TABLE_NOT_FOUND');
         }
 
-        const item = lookupTable.rows.find(row => row.id === itemId);
+        // Convert to string for consistent matching (handles number/string ID mismatches)
+        const itemIdStr = String(itemId);
+        const item = lookupTable.rows.find(row => String(row.id) === itemIdStr);
 
         if (!item) {
             throw new Error('LOOKUP_ITEM_NOT_FOUND');
@@ -163,16 +165,40 @@ class FormLookupService {
      * Delete item from lookup table using atomic $pull
      */
     static async deleteItem(slug, itemId) {
+        // Ensure itemId is a string for consistent matching
+        const itemIdStr = String(itemId);
+        
         // First verify item exists
-        await this.getItem(slug, itemId);
+        const existingItem = await this.getItem(slug, itemIdStr);
+        
+        if (!existingItem) {
+            throw new Error('LOOKUP_ITEM_NOT_FOUND');
+        }
 
-        // Use atomic $pull to remove item from rows array
-        const result = await formLookupTableRepo.updateBySlug(slug, {
-            $pull: { rows: { id: itemId } }
-        });
+        // Use updateMany to get accurate result information
+        // This allows us to verify the item was actually deleted
+        const updateResult = await formLookupTableRepo.updateMany(
+            { slug },
+            { $pull: { rows: { id: itemIdStr } } }
+        );
 
-        if (!result) {
+        // Verify table exists (matchedCount > 0) and item was found and removed (modifiedCount > 0)
+        if (updateResult.matchedCount === 0) {
             throw new Error('LOOKUP_TABLE_NOT_FOUND');
+        }
+
+        if (updateResult.modifiedCount === 0) {
+            // Item was verified to exist but couldn't be deleted
+            // This can happen if the item was deleted between getItem and deleteItem calls
+            // Or if there's an ID mismatch - try to verify item still exists
+            const verifyItem = await this.getItem(slug, itemIdStr).catch(() => null);
+            if (verifyItem) {
+                // Item still exists, deletion failed - this is unexpected
+                console.error(`[FormLookupService] Failed to delete item ${itemIdStr} from ${slug} - item still exists after delete attempt`);
+                throw new Error('DELETE_FAILED');
+            }
+            // Item no longer exists, assume it was deleted (race condition)
+            return { deleted: true };
         }
 
         return { deleted: true };
@@ -189,19 +215,39 @@ class FormLookupService {
             throw new Error('LOOKUP_TABLE_NOT_FOUND');
         }
 
-        const initialLength = lookupTable.rows.filter(row => !row.soft_delete).length;
+        // Ensure all IDs are strings for consistent matching
+        const itemIdStrings = itemIds.map(id => String(id));
 
-        // Use atomic $pull with $in to remove multiple items
-        await formLookupTableRepo.updateBySlug(slug, {
-            $pull: { rows: { id: { $in: itemIds } } }
-        });
+        // Count how many of the requested items actually exist
+        // Use string comparison to ensure type consistency
+        const existingItemIds = lookupTable.rows
+            .filter(row => {
+                const rowId = String(row.id);
+                return itemIdStrings.includes(rowId);
+            })
+            .map(row => String(row.id));
+        
+        const itemsToDelete = existingItemIds.length;
 
-        // Fetch updated table to get accurate count
-        const updatedTable = await formLookupTableRepo.findBySlug(slug);
-        const finalLength = updatedTable.rows.filter(row => !row.soft_delete).length;
-        const deletedCount = initialLength - finalLength;
+        if (itemsToDelete === 0) {
+            return { deleted: 0 };
+        }
 
-        return { deleted: deletedCount };
+        // Use updateMany with $pull to remove multiple items
+        const updateResult = await formLookupTableRepo.updateMany(
+            { slug },
+            { $pull: { rows: { id: { $in: itemIdStrings } } } }
+        );
+
+        // Verify table was found
+        if (updateResult.matchedCount === 0) {
+            throw new Error('LOOKUP_TABLE_NOT_FOUND');
+        }
+
+        // Return the number of items that were actually deleted
+        // Note: modifiedCount indicates the document was modified, but we count existing items
+        // to get accurate deletion count
+        return { deleted: itemsToDelete };
     }
 
     /**

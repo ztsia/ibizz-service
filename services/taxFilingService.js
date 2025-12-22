@@ -216,6 +216,7 @@ class TaxFilingService {
 
     // Load all related data from separate collections in parallel
     const DocumentExtraction = require('../models/DocumentExtraction');
+    const NotesToAccount = require('../models/NotesToAccount');
     const [
       workflow,
       conversation,
@@ -232,7 +233,7 @@ class TaxFilingService {
       incomeStatements,
       balanceSheets,
       manufacturingAccounts,
-      documentExtractions,
+      notesToAccount,
     ] = await Promise.all([
       new TaxFilingWorkflowRepository().getWorkflowByTaxFilingId(taxFilingId).catch(() => null),
       new TaxFilingConversationRepository().getConversationByTaxFilingId(taxFilingId).catch(() => null),
@@ -249,16 +250,10 @@ class TaxFilingService {
       IncomeStatement.getLatestByTaxFiling(taxFilingId).catch(() => null),
       BalanceSheet.getLatestByTaxFiling(taxFilingId).catch(() => null),
       ManufacturingAccount.getLatestByTaxFiling(taxFilingId).catch(() => null),
-      DocumentExtraction.getByTaxFiling(taxFilingId).catch(() => []),
+     
+      NotesToAccount.find({ taxFilingId }).sort({ itemIdOrKey: 1, sequence: 1, createdAt: 1 }).lean().catch(() => []),
     ]);
 
-    // Aggregate financial items from new models
-    const aggregatedFinancialItems = this.aggregateFinancialItemsFromModels({
-      incomeStatements,
-      balanceSheets,
-      manufacturingAccounts,
-      legacyFinancialItems: financialItems,
-    });
 
     // Process messages to ensure proper structure and restore workflow messages
     // All messages (chat + workflow) are stored in messages array - no conversationHistory
@@ -305,9 +300,6 @@ class TaxFilingService {
       // Document data
       uploadedFiles: documents?.uploadedFiles || [],
 
-      // Financial items - aggregated from new models
-      pLItems: aggregatedFinancialItems.pLItems,
-      bSItems: aggregatedFinancialItems.bSItems,
 
       // Review statuses - convert array back to Map format for frontend
       reviewStatuses: reviewStatuses?.statuses && reviewStatuses.statuses.length > 0
@@ -351,8 +343,7 @@ class TaxFilingService {
         manufacturingAccount: manufacturingAccounts,
       },
 
-      // Full extraction records (DocumentExtraction) - for comparison view
-      documentExtractions: documentExtractions || [],
+      notesToAccount: notesToAccount,
     };
 
     return taxFiling;
@@ -1173,6 +1164,63 @@ class TaxFilingService {
     }
 
     return { pLItems, bSItems };
+  }
+
+  /**
+   * Aggregate notes to account from NotesToAccount collection
+   * Converts array of notes to Map format grouped by itemIdOrKey
+   * @param {Array} notesToAccount - Array of notes from NotesToAccount collection
+   * @param {Object} legacyAdjustmentNotes - Legacy adjustment notes from TaxFilingAdjustments (for backward compatibility)
+   * @returns {Object} Map of itemIdOrKey to array of notes
+   */
+  static aggregateNotesToAccount(notesToAccount, legacyAdjustmentNotes) {
+    const aggregated = {};
+
+    // Process notes from NotesToAccount collection
+    if (Array.isArray(notesToAccount) && notesToAccount.length > 0) {
+      notesToAccount.forEach((note) => {
+        const itemIdOrKey = note.itemIdOrKey || 'standalone';
+        if (!aggregated[itemIdOrKey]) {
+          aggregated[itemIdOrKey] = [];
+        }
+
+        // Convert to AdjustmentNote format
+        aggregated[itemIdOrKey].push({
+          id: note._id ? note._id.toString() : note.id,
+          date: note.date || null,
+          payee: note.payee || '',
+          s390: note.s390 || false,
+          s60f: note.s60f || false,
+          absorb: note.absorb || 0,
+          amount: note.amount || 0,
+          description: note.description || '',
+          deductionItems: note.deductionItems || [],
+          linkedItem: note.linkedItem || undefined,
+          sequence: note.sequence || 0, // Preserve sequence
+        });
+      });
+    }
+
+    // Merge with legacy adjustment notes if they exist (for backward compatibility)
+    if (legacyAdjustmentNotes && typeof legacyAdjustmentNotes === 'object') {
+      // If legacy notes is a Map, convert to object
+      let legacyNotesObj = legacyAdjustmentNotes;
+      if (legacyAdjustmentNotes instanceof Map) {
+        legacyNotesObj = {};
+        legacyAdjustmentNotes.forEach((value, key) => {
+          legacyNotesObj[key] = value;
+        });
+      }
+
+      // Merge legacy notes (only if no notes exist for that key in new collection)
+      Object.entries(legacyNotesObj).forEach(([key, notes]) => {
+        if (!aggregated[key] || aggregated[key].length === 0) {
+          aggregated[key] = Array.isArray(notes) ? notes : [];
+        }
+      });
+    }
+
+    return aggregated;
   }
 }
 
