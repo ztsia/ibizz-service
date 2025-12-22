@@ -10,13 +10,19 @@ const auth = async (req, res, next) => {
       return ApiResponse.error(res, ERROR_CODES.INTERNAL_SERVER_ERROR, 'Server configuration error');
     }
 
+    // Check for token in Authorization header first (standard)
+    let token = null;
     const authHeader = req.header('Authorization');
     
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return ApiResponse.unauthorized(res, 'No token provided, authorization denied');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.replace('Bearer ', '').trim();
     }
-
-    const token = authHeader.replace('Bearer ', '').trim();
+    
+    // Fallback: Check query parameters for SSE endpoints (EventSource doesn't support custom headers)
+    // This is needed for Server-Sent Events (SSE) streams
+    if (!token && req.query && req.query.token) {
+      token = req.query.token.trim();
+    }
 
     if (!token) {
       return ApiResponse.unauthorized(res, 'No token provided, authorization denied');
@@ -61,11 +67,18 @@ const authorize = (...roles) => {
       return ApiResponse.unauthorized(res, 'Authentication required');
     }
 
-    const userRole = req.user.role?.toLowerCase();
-    const allowedRoles = roles.map(r => r.toLowerCase());
+    // Safely get user role, default to empty string if not a string
+    const userRole = (req.user.role && typeof req.user.role === 'string') 
+      ? req.user.role.toLowerCase() 
+      : '';
+    
+    // Safely map roles, filtering out non-string values
+    const allowedRoles = roles
+      .filter(r => r && typeof r === 'string')
+      .map(r => r.toLowerCase());
 
     if (!allowedRoles.includes(userRole)) {
-      return ApiResponse.forbidden(res, `User role '${userRole}' is not authorized to access this route`);
+      return ApiResponse.forbidden(res, `User role '${userRole || 'unknown'}' is not authorized to access this route`);
     }
     next();
   };

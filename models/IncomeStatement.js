@@ -49,7 +49,18 @@ const incomeStatementSchema = new mongoose.Schema({
     revenueItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
-      isReviewed: { type: Boolean, default: false }
+      isReviewed: { type: Boolean, default: false },
+      // Tax analysis result
+      analysisResult: {
+        isDeductible: { type: Boolean },
+        section39Compliant: { type: Boolean },
+        confidence: { type: Number, min: 0, max: 1 },
+        ragAnswer: { type: String },
+        legalBasis: { type: String },
+        recommendations: [{ type: String }],
+        analyzedAt: { type: Date },
+        analysisJobId: { type: String }
+      }
     }],
     costOfSales: {
       type: Number,
@@ -59,7 +70,18 @@ const incomeStatementSchema = new mongoose.Schema({
     costOfSalesItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
-      isReviewed: { type: Boolean, default: false }
+      isReviewed: { type: Boolean, default: false },
+      // Tax analysis result
+      analysisResult: {
+        isDeductible: { type: Boolean },
+        section39Compliant: { type: Boolean },
+        confidence: { type: Number, min: 0, max: 1 },
+        ragAnswer: { type: String },
+        legalBasis: { type: String },
+        recommendations: [{ type: String }],
+        analyzedAt: { type: Date },
+        analysisJobId: { type: String }
+      }
     }],
     grossProfit: {
       type: Number,
@@ -73,7 +95,18 @@ const incomeStatementSchema = new mongoose.Schema({
     otherIncomeItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
-      isReviewed: { type: Boolean, default: false }
+      isReviewed: { type: Boolean, default: false },
+      // Tax analysis result
+      analysisResult: {
+        isDeductible: { type: Boolean },
+        section39Compliant: { type: Boolean },
+        confidence: { type: Number, min: 0, max: 1 },
+        ragAnswer: { type: String },
+        legalBasis: { type: String },
+        recommendations: [{ type: String }],
+        analyzedAt: { type: Date },
+        analysisJobId: { type: String }
+      }
     }],
     operatingExpenses: {
       type: Number,
@@ -83,7 +116,18 @@ const incomeStatementSchema = new mongoose.Schema({
     operatingExpenseItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
-      isReviewed: { type: Boolean, default: false }
+      isReviewed: { type: Boolean, default: false },
+      // Tax analysis result
+      analysisResult: {
+        isDeductible: { type: Boolean },
+        section39Compliant: { type: Boolean },
+        confidence: { type: Number, min: 0, max: 1 },
+        ragAnswer: { type: String },
+        legalBasis: { type: String },
+        recommendations: [{ type: String }],
+        analyzedAt: { type: Date },
+        analysisJobId: { type: String }
+      }
     }],
     netProfit: {
       type: Number,
@@ -108,8 +152,7 @@ const incomeStatementSchema = new mongoose.Schema({
     },
     // Changed to String to support AI service jobIds (e.g., "job_xxx")
     extractionJobId: {
-      type: String, // Changed from ObjectId to String
-      type: String
+      type: String // Changed from ObjectId to String
     },
     confidence: {
       type: Number,

@@ -355,9 +355,8 @@ router.use((req, res, next) => {
     return next();
   }
   
-
-  
   // Apply auth for all other routes
+  // Note: The auth middleware now supports tokens from query params (for SSE compatibility)
   return auth(req, res, next);
 });
 
@@ -365,15 +364,24 @@ router.use((req, res, next) => {
  * Helper function to create axios instance with user token
  */
 function createAIRequest(req) {
-  const token = req.header('Authorization');
+  // Get token from Authorization header or query params (for SSE compatibility)
+  let token = req.header('Authorization');
+  
+  // If no token in header, check query params (needed for SSE)
+  if (!token && req.query && req.query.token) {
+    token = `Bearer ${req.query.token}`;
+  }
+  
+  // Extract user ID from req.user if available
+  const userId = req.user?.id || req.user?._id || null;
   
   return axios.create({
     baseURL: AI_SERVICE_URL,
     timeout: AI_SERVICE_TIMEOUT,
     headers: {
-      'Authorization': token, // Forward the user's token to AI service
+      'Authorization': token || undefined, // Forward the user's token to AI service (or undefined if not available)
       'Content-Type': req.headers['content-type'] || 'application/json',
-      'X-User-Id': req.user.id, // Add user ID for tracking
+      ...(userId && { 'X-User-Id': userId }), // Add user ID for tracking (only if available)
       'X-Request-ID': req.headers['x-request-id'] || `req-${Date.now()}`
     }
   });
@@ -855,6 +863,323 @@ router.post('/rag/search', async (req, res) => {
     return sendSuccessResponse(res, response);
   } catch (error) {
     return handleProxyError(error, res);
+  }
+});
+
+/**
+ * @route POST /api/ai/rag/tax-analysis/start
+ * @desc Start background tax analysis job
+ * @body {string} taxFilingId - Tax filing ID
+ * @body {Array} taxItems - Array of tax items to analyze
+ * @body {Object} options - Analysis options (optional)
+ */
+router.post('/rag/tax-analysis/start', async (req, res) => {
+  try {
+    const aiRequest = createAIRequest(req);
+    const response = await aiRequest.post('/api/ai/rag/tax-analysis/start', req.body);
+    return sendSuccessResponse(res, response);
+  } catch (error) {
+    return handleProxyError(error, res);
+  }
+});
+
+/**
+ * @route GET /api/ai/rag/tax-analysis/progress/:jobId
+ * @desc Get tax analysis job progress (non-streaming)
+ * @param {string} jobId - Job ID
+ * @query {string} taxFilingId - Tax filing ID (optional, for auto-resume incomplete jobs)
+ * 
+ * This route proxies to the AI service and passes taxFilingId so the AI service
+ * can auto-check and resume incomplete jobs if the requested job is not found or stuck.
+ */
+router.get('/rag/tax-analysis/progress/:jobId', async (req, res) => {
+  try {
+    const aiRequest = createAIRequest(req);
+    const { jobId } = req.params;
+    const { taxFilingId } = req.query; // Get taxFilingId from query params
+    
+    // Build URL with taxFilingId query param if provided (for auto-resume functionality)
+    let progressUrl = `/api/ai/rag/tax-analysis/progress/${jobId}`;
+    if (taxFilingId) {
+      progressUrl += `?taxFilingId=${encodeURIComponent(taxFilingId)}`;
+    }
+    
+    const response = await aiRequest.get(progressUrl);
+    
+    // If job is completed, save results to IncomeStatement in background
+    const jobData = response.data?.data || response.data?.items || response.data;
+    if (jobData && (jobData.status === 'completed' || jobData.result)) {
+      // Get taxFilingId from jobData or query param
+      const finalTaxFilingId = jobData.taxFilingId || taxFilingId || jobData.metadata?.taxFilingId;
+      
+      if (finalTaxFilingId) {
+        // Save in background (don't block the response)
+        setImmediate(async () => {
+          try {
+            const TaxAnalysisResultService = require('../services/taxAnalysisResultService');
+            await TaxAnalysisResultService.saveAnalysisResultsToIncomeStatement(
+              finalTaxFilingId,
+              jobData
+            );
+            logger?.info('Tax analysis results saved to IncomeStatement (from progress endpoint)', {
+              jobId,
+              taxFilingId: finalTaxFilingId
+            });
+          } catch (saveError) {
+            logger?.error('Error saving tax analysis results to IncomeStatement:', {
+              jobId,
+              taxFilingId: finalTaxFilingId,
+              error: saveError.message
+            });
+          }
+        });
+      }
+    }
+    
+    return sendSuccessResponse(res, response);
+  } catch (error) {
+    return handleProxyError(error, res);
+  }
+});
+
+/**
+ * @route GET /api/ai/rag/tax-analysis/stream/:jobId
+ * @desc Stream tax analysis job progress via SSE
+ * @param {string} jobId - Job ID
+ * 
+ * This route proxies the SSE stream from the AI service to the client.
+ * It handles the streaming connection and pipes events in real-time.
+ * When job completes, it saves results to IncomeStatement items in DB.
+ */
+router.get('/rag/tax-analysis/stream/:jobId', async (req, res) => {
+  try {
+    const { jobId } = req.params;
+    // For SSE, token comes from query params (EventSource limitation)
+    const tokenFromQuery = req.query.token;
+    const tokenFromHeader = req.header('Authorization')?.replace('Bearer ', '');
+    const token = tokenFromQuery || tokenFromHeader;
+    
+    if (!token) {
+      return ApiResponse.unauthorized(res, 'No token provided');
+    }
+    
+    // Create AI request - ensure it includes token from query params if header is missing
+    // The createAIRequest will check query params as fallback
+    const aiRequest = createAIRequest(req);
+    
+    // Import service for saving analysis results
+    const TaxAnalysisResultService = require('../services/taxAnalysisResultService');
+    
+    // Set SSE headers
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no'); // Disable nginx buffering
+    
+    // Enable CORS for SSE
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'Cache-Control');
+    
+    // Send initial connection message
+    res.write(`: connected\n\n`);
+    
+    let taxFilingId = null;
+    let hasSavedResults = false; // Track if we've already saved results
+    
+    try {
+      // Build the stream URL with token if provided
+      // Note: EventSource doesn't support custom headers, so token must be in query params
+      let streamUrl = `/api/ai/rag/tax-analysis/stream/${jobId}`;
+      
+      if (token) {
+        // Add token as query parameter for SSE (required since EventSource can't send headers)
+        streamUrl += `?token=${encodeURIComponent(token)}`;
+      }
+      
+      // Forward streaming request to AI service
+      // The AI service auth middleware will check query params for token (SSE compatibility)
+      const response = await aiRequest.get(streamUrl, {
+        responseType: 'stream',
+        headers: {
+          ...aiRequest.defaults.headers,
+          'Accept': 'text/event-stream',
+        },
+        // Token is passed in query params, not Authorization header (for SSE compatibility)
+      });
+      
+      // Pipe the stream directly to the client with minimal processing
+      // This ensures real-time updates without buffering delays
+      let buffer = '';
+      let currentEventType = 'progress'; // Default event type
+      
+      // Process stream data line by line to track events for completion handling
+      response.data.on('data', async (chunk) => {
+        buffer += chunk.toString();
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || ''; // Keep incomplete line in buffer
+        
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          
+          // Track event type for processing
+          if (line.startsWith('event:')) {
+            currentEventType = line.substring(6).trim();
+          }
+          
+          // Write all lines immediately to ensure real-time streaming
+          res.write(`${line}\n`);
+          
+          // Process data lines for completion detection
+          if (line.startsWith('data:')) {
+            const dataStr = line.substring(5).trim();
+            
+            // Forward empty line after data (SSE format requirement)
+            if (i + 1 < lines.length && lines[i + 1].trim() === '') {
+              res.write(`\n`);
+              i++; // Skip the empty line we just wrote
+            }
+            
+            // Parse and check for completion
+            try {
+              const eventData = JSON.parse(dataStr);
+              
+              // Extract taxFilingId from progress events
+              if (!taxFilingId) {
+                taxFilingId = eventData.taxFilingId || 
+                             eventData.metadata?.taxFilingId ||
+                             eventData.result?.taxFilingId ||
+                             null;
+              }
+              
+              // Log progress updates for debugging
+              if (currentEventType === 'progress' && eventData.progress !== undefined) {
+                logger?.debug('Forwarding progress update', {
+                  jobId,
+                  progress: eventData.progress,
+                  processedItems: eventData.processedItems,
+                  totalItems: eventData.totalItems
+                });
+              }
+              
+              // Check if job is completed (from complete event or status)
+              if ((currentEventType === 'complete' || eventData.status === 'completed') && !hasSavedResults && taxFilingId) {
+                hasSavedResults = true;
+                
+                // Save to DB in background
+                setImmediate(async () => {
+                  try {
+                    const jobResponse = await aiRequest.get(`/api/ai/rag/tax-analysis/progress/${jobId}`);
+                    const jobData = jobResponse.data?.data || jobResponse.data?.items || jobResponse.data;
+                    
+                    if (jobData) {
+                      await TaxAnalysisResultService.saveAnalysisResultsToIncomeStatement(
+                        taxFilingId,
+                        jobData
+                      );
+                      logger?.info('Tax analysis results saved to IncomeStatement (from SSE)', {
+                        jobId,
+                        taxFilingId
+                      });
+                    }
+                  } catch (saveError) {
+                    logger?.error('Error saving tax analysis results to IncomeStatement (from SSE):', {
+                      jobId,
+                      taxFilingId,
+                      error: saveError.message
+                    });
+                  }
+                });
+              }
+            } catch (parseError) {
+              // Ignore parse errors for non-JSON data (e.g., comments, empty data)
+            }
+          } else if (line.trim() === '') {
+            // Write empty lines (required for SSE format)
+            res.write(`\n`);
+          }
+        }
+        
+        // Force flush to ensure immediate delivery
+        if (res.flush) {
+          res.flush();
+        }
+      });
+      
+      // Handle stream errors
+      response.data.on('error', (error) => {
+        logger?.error('SSE stream error in proxy:', error);
+        if (!res.headersSent) {
+          res.write(`event: error\ndata: ${JSON.stringify({ error: error.message })}\n\n`);
+        }
+        if (!res.writableEnded) {
+          res.end();
+        }
+      });
+      
+      // Handle client disconnect
+      req.on('close', () => {
+        logger?.debug('SSE client disconnected for tax analysis', { jobId });
+        if (response.data && !response.data.destroyed) {
+          response.data.destroy();
+        }
+      });
+      
+      // Handle stream end
+      response.data.on('end', () => {
+        // Try to save results one more time if not already saved (for completion events)
+        if (!hasSavedResults) {
+          setImmediate(async () => {
+            try {
+              const jobResponse = await aiRequest.get(`/api/ai/rag/tax-analysis/progress/${jobId}`);
+              const jobData = jobResponse.data?.data || jobResponse.data?.items || jobResponse.data;
+              
+              if (jobData && (jobData.status === 'completed' || jobData.result)) {
+                const finalTaxFilingId = taxFilingId || 
+                                        jobData.taxFilingId || 
+                                        jobData.metadata?.taxFilingId ||
+                                        null;
+                
+                if (finalTaxFilingId) {
+                  await TaxAnalysisResultService.saveAnalysisResultsToIncomeStatement(
+                    finalTaxFilingId,
+                    jobData
+                  );
+                  logger?.info('Tax analysis results saved to IncomeStatement (on stream end)', {
+                    jobId,
+                    taxFilingId: finalTaxFilingId
+                  });
+                }
+              }
+            } catch (saveError) {
+              logger?.error('Error saving tax analysis results to IncomeStatement (on stream end):', {
+                jobId,
+                error: saveError.message
+              });
+            }
+          });
+        }
+        
+        if (!res.writableEnded) {
+          res.end();
+        }
+      });
+      
+    } catch (streamError) {
+      logger?.error('Error setting up SSE stream for tax analysis:', streamError);
+      // Stream setup error
+      if (!res.headersSent) {
+        res.write(`event: error\ndata: ${JSON.stringify({ error: streamError.message })}\n\n`);
+      }
+      if (!res.writableEnded) {
+        res.end();
+      }
+    }
+  } catch (error) {
+    logger?.error('Tax analysis SSE proxy error:', error);
+    if (!res.headersSent) {
+      res.write(`event: error\ndata: ${JSON.stringify({ error: error.message })}\n\n`);
+      res.end();
+    }
   }
 });
 
