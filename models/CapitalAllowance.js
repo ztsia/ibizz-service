@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 const CapitalAllowanceAssetSchema = new mongoose.Schema({
   id: { type: String, required: true },
-  description: { type: String, required: true },
+  description: { type: String },
   assetType: { type: String, required: true },
   yearAcquired: { type: Number, required: true },
   dateAcquired: { type: String },
