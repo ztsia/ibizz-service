@@ -14,6 +14,12 @@ const InterestIncomeItemSchema = new mongoose.Schema({
   alrPercentage: { type: Number },
   paymentDate: { type: Date },
   warrantNo: { type: String },
+  // Link to NotesToAccount parent record
+  notesToAccountId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'NotesToAccount',
+    index: true,
+  },
 }, { _id: false });
 
 const InterestIncomeSchema = new mongoose.Schema({

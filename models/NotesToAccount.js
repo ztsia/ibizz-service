@@ -1,16 +1,5 @@
 const mongoose = require('mongoose');
 
-const DeductionItemSchema = new mongoose.Schema({
-  description: { type: String },
-  amount: { type: Number },
-  type: {
-    type: String,
-    enum: ['disallowable', 'claimable'],
-  },
-  section: { type: String },
-  editable: { type: Boolean },
-}, { _id: false });
-
 const NotesToAccountSchema = new mongoose.Schema(
   {
     taxFilingId: {
@@ -19,27 +8,20 @@ const NotesToAccountSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    itemIdOrKey: {
-      type: String,
-      required: true,
-      index: true,
-    },
-    // Note details
-    date: { type: String },
-    payee: { type: String },
-    s390: { type: Boolean, default: false },
-    s60f: { type: Boolean, default: false },
-    absorb: { type: Number, default: 0 },
-    amount: { type: Number, default: 0 },
-    description: { type: String },
-    deductionItems: { type: [DeductionItemSchema], default: [] },
+    // Linked item information (shared across all detail items)
+    // For standalone notes, description contains the standalone name
     linkedItem: {
-      id: { type: String },
-      description: { type: String },
+      id: { type: String, required: true, index: true },
+      description: { type: String, required: true },
       amount: { type: Number },
       type: { type: String },
     },
-    // Sequence for ordering
+    // Summary fields (calculated from detail items)
+    totalS390: { type: Number, default: 0 },
+    totalS60F: { type: Number, default: 0 },
+    totalAmount: { type: Number, default: 0 },
+    notesCount: { type: Number, default: 0 },
+    // Sequence for ordering items within tax filing
     sequence: { type: Number, default: 0 },
     // Metadata
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
@@ -52,12 +34,10 @@ const NotesToAccountSchema = new mongoose.Schema(
   }
 );
 
-// Indexes for query performance
-NotesToAccountSchema.index({ taxFilingId: 1, itemIdOrKey: 1 });
+// Unique index to ensure one parent per linkedItem.id per taxFilingId
+NotesToAccountSchema.index({ taxFilingId: 1, 'linkedItem.id': 1 }, { unique: true });
 NotesToAccountSchema.index({ taxFilingId: 1, sequence: 1 });
 NotesToAccountSchema.index({ taxFilingId: 1, createdAt: -1 });
-// Text search indexes
-NotesToAccountSchema.index({ payee: 'text', description: 'text' });
 
 module.exports = mongoose.models.NotesToAccount || mongoose.model('NotesToAccount', NotesToAccountSchema);
 

@@ -344,7 +344,16 @@ class TaxFilingService {
       },
 
       notesToAccount: notesToAccount,
+
+      // Income selections - return directly from TaxFiling model
+      incomeSelections: Array.isArray(taxFiling.incomeSelections) ? taxFiling.incomeSelections : [],
+      
+      // Also include full workflowData for backward compatibility
+      workflowData: taxFiling.workflowData || {},
     };
+
+    // Ensure incomeSelections is directly accessible on taxFiling object
+    taxFiling.incomeSelections = Array.isArray(taxFiling.incomeSelections) ? taxFiling.incomeSelections : [];
 
     return taxFiling;
   }
@@ -404,12 +413,24 @@ class TaxFilingService {
 
     // Handle financials field - split data into multiple collections
     const updateQuery = { ...updateData };
-    const financials = updateData.data.financials || {};
+    const financials = updateData.data?.financials || {};
+    
+    // Handle incomeSelections directly (store directly on TaxFiling model, not in workflowData)
+    const incomeSelections = updateData.data?.incomeSelections;
 
-    // Remove financials from main update query (will be handled separately)
+    // Remove financials and incomeSelections from main update query (will be handled separately)
     delete updateQuery.financials;
+    delete updateQuery.incomeSelections;
+    if (updateQuery.data) {
+      delete updateQuery.data.financials;
+    }
 
-    // Update main tax filing document (basic fields only)
+    // Add incomeSelections directly to update query (not nested in workflowData)
+    if (incomeSelections !== undefined) {
+      updateQuery.incomeSelections = incomeSelections;
+    }
+
+    // Update main tax filing document (incomeSelections is saved directly on the model)
     const updatedTaxFiling = await taxFilingRepo.update(taxFilingId, updateQuery);
 
     // Save data to separate collections in parallel

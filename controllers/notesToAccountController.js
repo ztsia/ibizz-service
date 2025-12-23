@@ -1,13 +1,65 @@
 const mongoose = require('mongoose');
 const NotesToAccount = require('../models/NotesToAccount');
+const NotesToAccountDetail = require('../models/NotesToAccountDetail');
 const ApiResponse = require('../utils/apiResponse');
 
-// Create a new note
+// Helper function to calculate and update parent summary
+const updateParentSummary = async (taxFilingId, linkedItemId) => {
+  const parent = await NotesToAccount.findOne({
+    taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+    'linkedItem.id': linkedItemId,
+  }).lean();
+  
+  if (!parent) return;
+  
+  const details = await NotesToAccountDetail.find({
+    parentId: parent._id,
+  }).lean();
+
+  const summary = {
+    totalS390: 0,
+    totalS60F: 0,
+    totalAmount: 0,
+    notesCount: details.length,
+  };
+
+  details.forEach((detail) => {
+    const amount = Number(detail.amount) || 0;
+    const absorb = Number(detail.absorb) || 0;
+    
+    summary.totalAmount += amount;
+    
+    if (detail.s390) {
+      summary.totalS390 += amount * (absorb / 100);
+    }
+    
+    if (detail.s60f) {
+      summary.totalS60F += amount * (absorb / 100);
+    }
+  });
+
+  await NotesToAccount.findByIdAndUpdate(
+    parent._id,
+    {
+      $set: {
+        totalS390: summary.totalS390,
+        totalS60F: summary.totalS60F,
+        totalAmount: summary.totalAmount,
+        notesCount: summary.notesCount,
+        updatedAt: new Date(),
+      },
+    },
+    { new: true }
+  );
+
+  return summary;
+};
+
+// Create or get parent, then create detail
 const create = async (req, res) => {
   try {
     const {
       taxFilingId,
-      itemIdOrKey,
       date,
       payee,
       s390,
@@ -15,30 +67,72 @@ const create = async (req, res) => {
       absorb,
       amount,
       description,
-      deductionItems,
       linkedItem,
       sequence,
     } = req.body;
 
-    if (!taxFilingId || !itemIdOrKey) {
-      return ApiResponse.validationError(res, [{ msg: 'taxFilingId and itemIdOrKey are required' }]);
+    if (!taxFilingId || !linkedItem || !linkedItem.id) {
+      return ApiResponse.validationError(res, [{ msg: 'taxFilingId and linkedItem.id are required' }]);
     }
 
-    // Get max sequence for this taxFilingId and itemIdOrKey
-    let maxSequence = 0;
-    if (sequence === undefined || sequence === null) {
-      const maxNote = await NotesToAccount.findOne(
-        { taxFilingId, itemIdOrKey },
+    // Ensure parent exists (create or get) using linkedItem.id
+    let parent = await NotesToAccount.findOne({
+      taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+      'linkedItem.id': linkedItem.id,
+    });
+
+    if (!parent) {
+      // Get max parent sequence for this tax filing
+      const maxParent = await NotesToAccount.findOne(
+        { taxFilingId: new mongoose.Types.ObjectId(taxFilingId) },
         { sequence: 1 }
       ).sort({ sequence: -1 });
-      maxSequence = maxNote ? (maxNote.sequence || 0) + 1 : 1;
+      const parentSequence = maxParent ? (maxParent.sequence || 0) + 1 : 1;
+
+      parent = await NotesToAccount.create({
+        taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+        linkedItem: {
+          id: linkedItem.id,
+          description: linkedItem.description || '',
+          amount: linkedItem.amount || 0,
+          type: linkedItem.type || '',
+        },
+        totalS390: 0,
+        totalS60F: 0,
+        totalAmount: 0,
+        notesCount: 0,
+        sequence: parentSequence,
+        createdBy: req.user?.id,
+      });
+    } else if (linkedItem) {
+      // Update linkedItem if provided (especially description for standalone notes)
+      parent.linkedItem = {
+        id: linkedItem.id,
+        description: linkedItem.description || parent.linkedItem.description || '',
+        amount: linkedItem.amount !== undefined ? linkedItem.amount : parent.linkedItem.amount,
+        type: linkedItem.type || parent.linkedItem.type || '',
+      };
+      parent.updatedBy = req.user?.id;
+      await parent.save();
+    }
+
+    // Get max sequence for this parent
+    let maxSequence = 0;
+    if (sequence === undefined || sequence === null) {
+      const maxDetail = await NotesToAccountDetail.findOne(
+        { parentId: parent._id },
+        { sequence: 1 }
+      ).sort({ sequence: -1 });
+      maxSequence = maxDetail ? (maxDetail.sequence || 0) + 1 : 1;
     } else {
       maxSequence = sequence;
     }
 
-    const doc = await NotesToAccount.create({
-      taxFilingId,
-      itemIdOrKey,
+    // Create detail item
+    const detail = await NotesToAccountDetail.create({
+      parentId: parent._id,
+      notesToAccountId: parent._id, // Set for easy aggregation by other models
+      taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
       date: date || null,
       payee: payee || '',
       s390: s390 || false,
@@ -46,32 +140,57 @@ const create = async (req, res) => {
       absorb: absorb || 0,
       amount: amount || 0,
       description: description || '',
-      deductionItems: deductionItems || [],
-      linkedItem: linkedItem || null,
       sequence: maxSequence,
       createdBy: req.user?.id,
     });
 
-    return ApiResponse.created(res, doc, 'Note to account created');
+    // Update parent summary
+    await updateParentSummary(taxFilingId, linkedItem.id);
+
+    // Return detail with parent info for compatibility
+    const detailObj = detail.toObject();
+    detailObj.linkedItem = parent.linkedItem;
+
+    return ApiResponse.created(res, detailObj, 'Note to account detail created');
   } catch (error) {
-    console.error('Create NotesToAccount error:', error);
+    console.error('Create NotesToAccountDetail error:', error);
     return ApiResponse.internalError(res, 'Internal server error');
   }
 };
 
-// List notes with pagination and search
+// List detail items with pagination and search
 const list = async (req, res) => {
   try {
-    const { taxFilingId, itemIdOrKey, page = 1, limit = 10, search, sortBy = 'sequence', sortOrder = 'asc' } = req.query;
+    const { taxFilingId, linkedItemId, page = 1, limit = 10, search, sortBy = 'sequence', sortOrder = 'asc' } = req.query;
 
     if (!taxFilingId) {
       return ApiResponse.validationError(res, [{ msg: 'taxFilingId is required' }]);
     }
 
-    const query = { taxFilingId: new mongoose.Types.ObjectId(taxFilingId) };
+    let parent = null;
+    let query = { taxFilingId: new mongoose.Types.ObjectId(taxFilingId) };
     
-    if (itemIdOrKey) {
-      query.itemIdOrKey = itemIdOrKey;
+    if (linkedItemId) {
+      // Get parent by linkedItem.id
+      parent = await NotesToAccount.findOne({
+        taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+        'linkedItem.id': linkedItemId,
+      }).lean();
+      
+      if (parent) {
+        query.parentId = parent._id;
+      } else {
+        // No parent found, return empty result
+        return ApiResponse.success(res, {
+          notes: [],
+          pagination: {
+            page: parseInt(page, 10),
+            limit: parseInt(limit, 10),
+            total: 0,
+            totalPages: 0,
+          },
+        }, 'Notes to account details retrieved');
+      }
     }
 
     // Search functionality
@@ -94,14 +213,28 @@ const list = async (req, res) => {
     const limitNum = parseInt(limit, 10);
     const skip = (pageNum - 1) * limitNum;
 
-    const [notes, total] = await Promise.all([
-      NotesToAccount.find(query)
+    const [details, total] = await Promise.all([
+      NotesToAccountDetail.find(query)
         .sort(sortOptions)
         .skip(skip)
         .limit(limitNum)
         .lean(),
-      NotesToAccount.countDocuments(query),
+      NotesToAccountDetail.countDocuments(query),
     ]);
+
+    // If no parent found from linkedItemId, try to find parent from detail's parentId
+    if (!parent && details.length > 0) {
+      const parentIds = [...new Set(details.map(d => d.parentId))];
+      if (parentIds.length > 0) {
+        parent = await NotesToAccount.findById(parentIds[0]).lean();
+      }
+    }
+
+    // Add linkedItem from parent to each detail
+    const notes = details.map(detail => ({
+      ...detail,
+      linkedItem: parent?.linkedItem || null,
+    }));
 
     // ApiResponse.success returns { success: true, message: "...", items: data }
     return ApiResponse.success(res, {
@@ -112,37 +245,52 @@ const list = async (req, res) => {
         total,
         totalPages: Math.ceil(total / limitNum),
       },
-    }, 'Notes to account retrieved');
+    }, 'Notes to account details retrieved');
   } catch (error) {
-    console.error('List NotesToAccount error:', error);
+    console.error('List NotesToAccountDetail error:', error);
     return ApiResponse.internalError(res, 'Internal server error');
   }
 };
 
-// Get notes grouped by itemIdOrKey
+// Get detail items by linkedItem.id
 const listByItem = async (req, res) => {
   try {
-    const { taxFilingId, itemIdOrKey } = req.query;
+    const { taxFilingId, linkedItemId } = req.query;
 
-    if (!taxFilingId || !itemIdOrKey) {
-      return ApiResponse.validationError(res, [{ msg: 'taxFilingId and itemIdOrKey are required' }]);
+    if (!taxFilingId || !linkedItemId) {
+      return ApiResponse.validationError(res, [{ msg: 'taxFilingId and linkedItemId are required' }]);
     }
 
-    const notes = await NotesToAccount.find({
+    // Get parent for linkedItem
+    const parent = await NotesToAccount.findOne({
       taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
-      itemIdOrKey,
+      'linkedItem.id': linkedItemId,
+    }).lean();
+
+    if (!parent) {
+      return ApiResponse.success(res, [], 'Notes to account details retrieved');
+    }
+
+    const details = await NotesToAccountDetail.find({
+      parentId: parent._id,
     })
       .sort({ sequence: 1, createdAt: 1 })
       .lean();
 
-    return ApiResponse.success(res, notes, 'Notes to account retrieved');
+    // Add linkedItem from parent to each detail
+    const notes = details.map(detail => ({
+      ...detail,
+      linkedItem: parent.linkedItem || null,
+    }));
+
+    return ApiResponse.success(res, notes, 'Notes to account details retrieved');
   } catch (error) {
-    console.error('List NotesToAccount by item error:', error);
+    console.error('List NotesToAccountDetail by item error:', error);
     return ApiResponse.internalError(res, 'Internal server error');
   }
 };
 
-// Get all notes grouped by itemIdOrKey for a tax filing
+// Get all parents with their details (no grouping needed)
 const listGrouped = async (req, res) => {
   try {
     const { taxFilingId } = req.query;
@@ -151,20 +299,33 @@ const listGrouped = async (req, res) => {
       return ApiResponse.validationError(res, [{ msg: 'taxFilingId is required' }]);
     }
 
-    const notes = await NotesToAccount.find({
+    // Get all parents for this tax filing, sorted by sequence
+    const parents = await NotesToAccount.find({
       taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
     })
-      .sort({ itemIdOrKey: 1, sequence: 1, createdAt: 1 })
+      .sort({ sequence: 1, createdAt: 1 })
       .lean();
 
-    // Group by itemIdOrKey and sort each group by sequence
+    // Get all details for this tax filing, grouped by parent
+    const parentIds = parents.map(p => p._id);
+    const allDetails = await NotesToAccountDetail.find({
+      taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+      parentId: { $in: parentIds },
+    })
+      .sort({ sequence: 1, createdAt: 1 })
+      .lean();
+
+    // Group details by linkedItem.id and add linkedItem from parent
     const grouped = {};
-    notes.forEach((note) => {
-      const key = note.itemIdOrKey;
-      if (!grouped[key]) {
-        grouped[key] = [];
-      }
-      grouped[key].push(note);
+    parents.forEach((parent) => {
+      const key = parent.linkedItem.id;
+      const details = allDetails.filter(d => d.parentId.toString() === parent._id.toString());
+      
+      // Add linkedItem from parent to each detail
+      grouped[key] = details.map(detail => ({
+        ...detail,
+        linkedItem: parent.linkedItem || null,
+      }));
     });
 
     // Sort each group by sequence to ensure proper order
@@ -181,71 +342,129 @@ const listGrouped = async (req, res) => {
     });
 
     // ApiResponse.success returns { success: true, message: "...", items: data }
-    return ApiResponse.success(res, grouped, 'Notes to account grouped by item');
+    return ApiResponse.success(res, grouped, 'Notes to account with details retrieved');
   } catch (error) {
     console.error('List grouped NotesToAccount error:', error);
     return ApiResponse.internalError(res, 'Internal server error');
   }
 };
 
-// Update note by id
+// Update detail by id
 const update = async (req, res) => {
   try {
     const { id } = req.params;
     const updateData = { ...req.body };
     delete updateData._id;
+    delete updateData.parentId;
     delete updateData.taxFilingId;
+    delete updateData.notesToAccountId;
     delete updateData.createdAt;
     delete updateData.createdBy;
 
     updateData.updatedBy = req.user?.id;
 
-    const doc = await NotesToAccount.findByIdAndUpdate(
+    // If linkedItem is provided, update parent (especially description for standalone notes)
+    const detail = await NotesToAccountDetail.findById(id);
+    if (detail && updateData.linkedItem) {
+      const parent = await NotesToAccount.findById(detail.parentId);
+      if (parent) {
+        parent.linkedItem = {
+          id: updateData.linkedItem.id || parent.linkedItem.id,
+          description: updateData.linkedItem.description !== undefined 
+            ? updateData.linkedItem.description 
+            : parent.linkedItem.description,
+          amount: updateData.linkedItem.amount !== undefined 
+            ? updateData.linkedItem.amount 
+            : parent.linkedItem.amount,
+          type: updateData.linkedItem.type || parent.linkedItem.type || '',
+        };
+        parent.updatedBy = req.user?.id;
+        await parent.save();
+      }
+      delete updateData.linkedItem; // Don't update linkedItem in detail
+    }
+    
+    // Note: sequence in updateData is for detail sequence, not parent sequence
+
+    const doc = await NotesToAccountDetail.findByIdAndUpdate(
       id,
       updateData,
       { new: true, runValidators: true }
     );
 
     if (!doc) {
-      return ApiResponse.notFound(res, 'NotesToAccount');
+      return ApiResponse.notFound(res, 'NotesToAccountDetail');
     }
 
-    return ApiResponse.success(res, doc, 'Note to account updated');
+    // Update parent summary - get parent to get linkedItem.id
+    const parentForSummary = await NotesToAccount.findById(doc.parentId).lean();
+    if (parentForSummary) {
+      await updateParentSummary(doc.taxFilingId.toString(), parentForSummary.linkedItem.id);
+    }
+
+    // Get parent to include linkedItem in response
+    const parent = await NotesToAccount.findById(doc.parentId).lean();
+    const detailObj = doc.toObject();
+    detailObj.linkedItem = parent?.linkedItem || null;
+
+    return ApiResponse.success(res, detailObj, 'Note to account detail updated');
   } catch (error) {
-    console.error('Update NotesToAccount error:', error);
+    console.error('Update NotesToAccountDetail error:', error);
     return ApiResponse.internalError(res, 'Internal server error');
   }
 };
 
-// Delete note by id
+// Delete detail by id
 const remove = async (req, res) => {
   try {
     const { id } = req.params;
-    const doc = await NotesToAccount.findByIdAndDelete(id);
+    const doc = await NotesToAccountDetail.findByIdAndDelete(id);
 
     if (!doc) {
-      return ApiResponse.notFound(res, 'NotesToAccount');
+      return ApiResponse.notFound(res, 'NotesToAccountDetail');
     }
 
-    return ApiResponse.success(res, null, 'Note to account deleted');
+    // Update parent summary - get parent to get linkedItem.id
+    const parentForSummary = await NotesToAccount.findById(doc.parentId).lean();
+    if (parentForSummary) {
+      await updateParentSummary(doc.taxFilingId.toString(), parentForSummary.linkedItem.id);
+    }
+
+    // If no more details, optionally delete parent (or keep it for linkedItem info)
+    const remainingDetails = await NotesToAccountDetail.countDocuments({ parentId: doc.parentId });
+    if (remainingDetails === 0) {
+      await NotesToAccount.findByIdAndDelete(doc.parentId);
+    }
+
+    return ApiResponse.success(res, null, 'Note to account detail deleted');
   } catch (error) {
-    console.error('Delete NotesToAccount error:', error);
+    console.error('Delete NotesToAccountDetail error:', error);
     return ApiResponse.internalError(res, 'Internal server error');
   }
 };
 
-// Reorder notes (update sequence)
+// Reorder detail items (update sequence)
 const reorder = async (req, res) => {
   try {
-    const { taxFilingId, itemIdOrKey, noteIds } = req.body;
+    const { taxFilingId, linkedItemId, noteIds } = req.body;
 
-    if (!taxFilingId || !itemIdOrKey || !Array.isArray(noteIds)) {
-      return ApiResponse.validationError(res, [{ msg: 'taxFilingId, itemIdOrKey, and noteIds array are required' }]);
+    if (!taxFilingId || !linkedItemId || !Array.isArray(noteIds)) {
+      return ApiResponse.validationError(res, [{ msg: 'taxFilingId, linkedItemId, and noteIds array are required' }]);
     }
 
-    // Update sequence for each note
+    // Get parent first
+    const parent = await NotesToAccount.findOne({
+      taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+      'linkedItem.id': linkedItemId,
+    }).lean();
+
+    if (!parent) {
+      return ApiResponse.notFound(res, 'NotesToAccount parent');
+    }
+
+    // Update sequence for each detail
     const updatePromises = noteIds.map((noteId, index) =>
-      NotesToAccount.findByIdAndUpdate(
+      NotesToAccountDetail.findByIdAndUpdate(
         noteId,
         { sequence: index + 1, updatedBy: req.user?.id },
         { new: true }
@@ -254,22 +473,27 @@ const reorder = async (req, res) => {
 
     await Promise.all(updatePromises);
 
-    // Fetch updated notes
-    const notes = await NotesToAccount.find({
-      taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
-      itemIdOrKey,
+    // Fetch updated details
+    const details = await NotesToAccountDetail.find({
+      parentId: parent._id,
     })
       .sort({ sequence: 1 })
       .lean();
 
+    // Add linkedItem from parent to each detail
+    const notes = details.map(detail => ({
+      ...detail,
+      linkedItem: parent.linkedItem || null,
+    }));
+
     return ApiResponse.success(res, notes, 'Notes reordered');
   } catch (error) {
-    console.error('Reorder NotesToAccount error:', error);
+    console.error('Reorder NotesToAccountDetail error:', error);
     return ApiResponse.internalError(res, 'Internal server error');
   }
 };
 
-// Bulk delete notes
+// Bulk delete detail items
 const bulkDelete = async (req, res) => {
   try {
     const { ids } = req.body;
@@ -278,13 +502,48 @@ const bulkDelete = async (req, res) => {
       return ApiResponse.validationError(res, [{ msg: 'ids array is required' }]);
     }
 
-    const result = await NotesToAccount.deleteMany({
+    // Get details before deletion to update parent summaries
+    const detailsToDelete = await NotesToAccountDetail.find({
+      _id: { $in: ids.map(id => new mongoose.Types.ObjectId(id)) },
+    }).lean();
+
+    const result = await NotesToAccountDetail.deleteMany({
       _id: { $in: ids.map(id => new mongoose.Types.ObjectId(id)) },
     });
 
+    // Update parent summaries for affected items
+    const affectedParents = new Set();
+    detailsToDelete.forEach((detail) => {
+      if (detail.parentId) {
+        affectedParents.add(detail.parentId.toString());
+      }
+    });
+
+    // Get parents and update summaries
+    if (affectedParents.size > 0) {
+      const parents = await NotesToAccount.find({
+        _id: { $in: Array.from(affectedParents).map(id => new mongoose.Types.ObjectId(id)) },
+      }).lean();
+
+      await Promise.all(
+        parents.map(parent =>
+          updateParentSummary(parent.taxFilingId.toString(), parent.linkedItem.id)
+        )
+      );
+    }
+
+    // Clean up empty parents
+    const parentIds = [...new Set(detailsToDelete.map(d => d.parentId))];
+    for (const parentId of parentIds) {
+      const remainingCount = await NotesToAccountDetail.countDocuments({ parentId });
+      if (remainingCount === 0) {
+        await NotesToAccount.findByIdAndDelete(parentId);
+      }
+    }
+
     return ApiResponse.success(res, { deletedCount: result.deletedCount }, 'Notes deleted');
   } catch (error) {
-    console.error('Bulk delete NotesToAccount error:', error);
+    console.error('Bulk delete NotesToAccountDetail error:', error);
     return ApiResponse.internalError(res, 'Internal server error');
   }
 };
