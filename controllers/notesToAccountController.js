@@ -548,6 +548,43 @@ const bulkDelete = async (req, res) => {
   }
 };
 
+// Reorder parent NotesToAccount items (update parent sequence)
+const reorderParents = async (req, res) => {
+  try {
+    const { taxFilingId, parentIds } = req.body;
+
+    if (!taxFilingId || !Array.isArray(parentIds)) {
+      return ApiResponse.validationError(res, [{ msg: 'taxFilingId and parentIds array are required' }]);
+    }
+
+    // Update sequence for each parent
+    const updatePromises = parentIds.map((parentId, index) =>
+      NotesToAccount.findOneAndUpdate(
+        {
+          _id: new mongoose.Types.ObjectId(parentId),
+          taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+        },
+        { sequence: index + 1, updatedBy: req.user?.id },
+        { new: true }
+      )
+    );
+
+    await Promise.all(updatePromises);
+
+    // Fetch updated parents
+    const parents = await NotesToAccount.find({
+      taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+    })
+      .sort({ sequence: 1 })
+      .lean();
+
+    return ApiResponse.success(res, parents, 'Parent notes reordered');
+  } catch (error) {
+    console.error('Reorder parent NotesToAccount error:', error);
+    return ApiResponse.internalError(res, 'Internal server error');
+  }
+};
+
 module.exports = {
   create,
   list,
@@ -557,5 +594,6 @@ module.exports = {
   remove,
   reorder,
   bulkDelete,
+  reorderParents,
 };
 

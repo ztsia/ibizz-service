@@ -14,6 +14,7 @@ const {
   TaxFilingTaxResultsRepository,
   TaxFilingManualEntryRepository,
   TaxFilingReviewStatusesRepository,
+  InterestRestrictionRepository,
 } = require('../repositories');
 const IncomeStatement = require('../models/IncomeStatement');
 const BalanceSheet = require('../models/BalanceSheet');
@@ -217,6 +218,7 @@ class TaxFilingService {
     // Load all related data from separate collections in parallel
     const DocumentExtraction = require('../models/DocumentExtraction');
     const NotesToAccount = require('../models/NotesToAccount');
+    const NotesToAccountDetail = require('../models/NotesToAccountDetail');
     const [
       workflow,
       conversation,
@@ -233,7 +235,9 @@ class TaxFilingService {
       incomeStatements,
       balanceSheets,
       manufacturingAccounts,
-      notesToAccount,
+      notesToAccountParents,
+      notesToAccountDetails,
+      interestRestriction,
     ] = await Promise.all([
       new TaxFilingWorkflowRepository().getWorkflowByTaxFilingId(taxFilingId).catch(() => null),
       new TaxFilingConversationRepository().getConversationByTaxFilingId(taxFilingId).catch(() => null),
@@ -250,9 +254,28 @@ class TaxFilingService {
       IncomeStatement.getLatestByTaxFiling(taxFilingId).catch(() => null),
       BalanceSheet.getLatestByTaxFiling(taxFilingId).catch(() => null),
       ManufacturingAccount.getLatestByTaxFiling(taxFilingId).catch(() => null),
-     
-      NotesToAccount.find({ taxFilingId }).sort({ itemIdOrKey: 1, sequence: 1, createdAt: 1 }).lean().catch(() => []),
+      NotesToAccount.find({ taxFilingId }).sort({ sequence: 1, createdAt: 1 }).lean().catch(() => []),
+      NotesToAccountDetail.find({ taxFilingId }).sort({ sequence: 1, createdAt: 1 }).lean().catch(() => []),
+      new InterestRestrictionRepository().getInterestRestrictionByTaxFilingId(taxFilingId).catch(() => null),
     ]);
+
+    // Combine NotesToAccount parents with their details to create flat array of notes
+    // Create a map of parentId -> parent for quick lookup
+    const parentsMap = new Map();
+    (notesToAccountParents || []).forEach((parent) => {
+      parentsMap.set(parent._id.toString(), parent);
+    });
+
+    // Combine details with their parent's linkedItem info, sequence, and parentId
+    const notesToAccount = (notesToAccountDetails || []).map((detail) => {
+      const parent = parentsMap.get(detail.parentId?.toString());
+      return {
+        ...detail,
+        linkedItem: parent?.linkedItem || null,
+        parentId: parent?._id?.toString() || detail.parentId?.toString() || null,
+        parentSequence: parent?.sequence || 0,
+      };
+    });
 
 
     // Process messages to ensure proper structure and restore workflow messages
@@ -310,6 +333,21 @@ class TaxFilingService {
       dividendIncomeItems: dividends?.items || [],
       interestIncomeItems: interestIncome?.items || [],
       rentalIncomeItems: rentalIncome?.items || [],
+
+      // Interest restriction
+      interestRestrictionEntries: interestRestriction?.entries || [],
+      interestRestriction: interestRestriction ? {
+        entries: interestRestriction.entries || [],
+        computeMonthlyInterestRestriction: interestRestriction.computeMonthlyInterestRestriction || false,
+        interestLossSetOff: interestRestriction.interestLossSetOff || false,
+        selectedActivityType: interestRestriction.selectedActivityType || '',
+        totals: interestRestriction.totals || {
+          totalGrossExpenses: 0,
+          totalInvestments: 0,
+          interestDisallowed: 0,
+          totalInterestAllowable: 0,
+        },
+      } : null,
 
       // Capital allowance - convert assets to items format
       capitalAllowanceItems: capitalAllowance?.assets ? capitalAllowance.assets.map(asset => ({
@@ -591,18 +629,42 @@ class TaxFilingService {
       );
     }
 
-    // 10. Adjustments
-    if (financials.adjustmentNotes !== undefined || financials.adjustmentsClaimsData !== undefined ||
-      financials.groupReliefItems !== undefined) {
-      const adjustmentsRepo = new TaxFilingAdjustmentsRepository();
+    // 9. Interest restriction
+    if (financials.interestRestrictionEntries !== undefined || financials.interestRestriction !== undefined) {
+      const interestRestrictionRepo = new InterestRestrictionRepository();
+      
+      // Get existing interest restriction to preserve metadata if only entries are being updated
+      const existingInterestRestriction = await interestRestrictionRepo.getInterestRestrictionByTaxFilingId(taxFilingId).catch(() => null);
+      
+      // Use interestRestriction object if provided, otherwise construct from entries and preserve existing metadata
+      const interestRestrictionData = financials.interestRestriction || {};
+      const entries = financials.interestRestrictionEntries !== undefined 
+        ? financials.interestRestrictionEntries 
+        : (interestRestrictionData.entries || existingInterestRestriction?.entries || []);
+      
       collectionUpdates.push(
-        adjustmentsRepo.upsertAdjustmentsByTaxFilingId(taxFilingId, {
-          adjustmentNotes: financials.adjustmentNotes,
-          adjustmentsClaimsData: financials.adjustmentsClaimsData,
-          groupReliefItems: financials.groupReliefItems,
+        interestRestrictionRepo.upsertInterestRestrictionByTaxFilingId(taxFilingId, {
+          entries: entries,
+          computeMonthlyInterestRestriction: interestRestrictionData.computeMonthlyInterestRestriction !== undefined 
+            ? interestRestrictionData.computeMonthlyInterestRestriction 
+            : (existingInterestRestriction?.computeMonthlyInterestRestriction ?? false),
+          interestLossSetOff: interestRestrictionData.interestLossSetOff !== undefined 
+            ? interestRestrictionData.interestLossSetOff 
+            : (existingInterestRestriction?.interestLossSetOff ?? false),
+          selectedActivityType: interestRestrictionData.selectedActivityType !== undefined 
+            ? interestRestrictionData.selectedActivityType 
+            : (existingInterestRestriction?.selectedActivityType || ''),
+          totals: interestRestrictionData.totals || existingInterestRestriction?.totals || {
+            totalGrossExpenses: 0,
+            totalInvestments: 0,
+            interestDisallowed: 0,
+            totalInterestAllowable: 0,
+          },
         })
       );
     }
+
+  
 
     // 11. Manual entry data
     if (financials.manualEntryData !== undefined) {

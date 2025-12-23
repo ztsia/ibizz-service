@@ -21,6 +21,9 @@ router.get('/by-item', controller.listByItem);
 // Reorder notes
 router.post('/reorder', authorize('admin', 'tax_preparer'), controller.reorder);
 
+// Reorder parent notes
+router.post('/reorder-parents', authorize('admin', 'tax_preparer'), controller.reorderParents);
+
 // Bulk delete notes
 router.delete('/bulk', authorize('admin', 'tax_preparer'), controller.bulkDelete);
 
