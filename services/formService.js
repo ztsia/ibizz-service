@@ -209,20 +209,36 @@ class FormService {
     }
 
     /**
-     * Get submission by year, optionally filtered by companyIds
+     * Get submission by year, optionally filtered by companyIds and templateId.
+     * If no submission is found, returns a virtual (unsaved) submission object.
      * @param {number} year - Year to filter by
      * @param {string[]|null} companyIds - Optional array of company IDs to filter by
+     * @param {string|null} templateId - Optional template ID to filter by
      */
-    static async getSubmissionByYear(year, companyIds = null) {
+    static async getSubmissionByYear(year, companyIds = null, templateId = null) {
         const query = { year };
         // If companyIds provided, filter by them using $in operator
         if (companyIds && companyIds.length > 0) {
             query.companyId = { $in: companyIds };
         }
+        // If templateId provided, add to query
+        if (templateId) {
+            query.templateId = templateId;
+        }
         const submissions = await formSubmissionRepo.find(query, { sort: { updatedAt: -1 } });
 
         if (!submissions || submissions.length === 0) {
-            throw new Error('FORM_SUBMISSION_NOT_FOUND');
+            // Return a virtual (unsaved) submission instead of throwing 404
+            // This allows the frontend to load an empty form and save it later
+            return {
+                templateId: templateId || null,
+                year: year,
+                companyId: companyIds && companyIds.length > 0 ? companyIds[0] : null,
+                data: {},
+                isNew: true, // Flag to indicate this is a new, unsaved submission
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+            };
         }
 
         return submissions[0];

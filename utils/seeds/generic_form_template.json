@@ -6880,6 +6880,7 @@
                             {
                                 "id": "installments_1_to_11",
                                 "label": "1 to 11 Installments",
+                                "labelFormula": "INSTALLMENT_LABEL({acc_period_from}, {acc_period_to})",
                                 "inputType": "currency",
                                 "required": true
                             },
