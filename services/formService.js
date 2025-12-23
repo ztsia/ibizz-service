@@ -163,6 +163,8 @@ class FormService {
             const existingByYearAndTemplate = await formSubmissionRepo.findOne(duplicateQuery);
             if (existingByYearAndTemplate) {
                 console.log(`[FormService] Found existing submission for templateId=${templateId}, year=${year}, companyId=${companyId}. Updating it.`);
+                // Ensure we use the existing submission's ID to avoid validation errors
+                sanitizedSubmissionData.submissionId = existingByYearAndTemplate.submissionId;
                 return await formSubmissionRepo.updateBySubmissionId(existingByYearAndTemplate.submissionId, sanitizedSubmissionData);
             }
         }
@@ -184,6 +186,7 @@ class FormService {
                 if (existing) {
                     console.log(`[FormService] Recovering from race condition: Updating existing submission ${existing.submissionId}`);
                     // Use the existing submissionId to update
+                    sanitizedSubmissionData.submissionId = existing.submissionId;
                     return await formSubmissionRepo.updateBySubmissionId(existing.submissionId, sanitizedSubmissionData);
                 }
             }
