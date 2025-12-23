@@ -267,15 +267,7 @@ class TaxFilingService {
     });
 
     // Combine details with their parent's linkedItem info, sequence, and parentId
-    const notesToAccount = (notesToAccountDetails || []).map((detail) => {
-      const parent = parentsMap.get(detail.parentId?.toString());
-      return {
-        ...detail,
-        linkedItem: parent?.linkedItem || null,
-        parentId: parent?._id?.toString() || detail.parentId?.toString() || null,
-        parentSequence: parent?.sequence || 0,
-      };
-    });
+    const notesToAccount =notesToAccountParents;
 
 
     // Process messages to ensure proper structure and restore workflow messages
