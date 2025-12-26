@@ -47,8 +47,8 @@ const unabsorbedLossSchema = new mongoose.Schema(
       totalUnabsorbedLossesCf: { type: Number, default: 0 },
     },
     // Metadata
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
     notes: { type: String },
   },
   {

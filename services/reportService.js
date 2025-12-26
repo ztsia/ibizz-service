@@ -30,9 +30,9 @@ class ReportService {
       return await this.reportRepository.paginate(filters, {
         ...options,
         populate: [
-          { path: 'userId', select: 'firstName lastName email companyName' },
-          { path: 'createdBy', select: 'firstName lastName email' },
-          { path: 'updatedBy', select: 'firstName lastName email' }
+          { path: 'userId', select: 'name email companyName' },
+          { path: 'createdBy', select: 'name email' },
+          { path: 'updatedBy', select: 'name email' }
         ]
       });
     } catch (error) {
@@ -49,9 +49,9 @@ class ReportService {
     try {
       return await this.reportRepository.findById(id, {
         populate: [
-          { path: 'userId', select: 'firstName lastName email companyName' },
-          { path: 'createdBy', select: 'firstName lastName email' },
-          { path: 'updatedBy', select: 'firstName lastName email' }
+          { path: 'userId', select: 'name email companyName' },
+          { path: 'createdBy', select: 'name email' },
+          { path: 'updatedBy', select: 'name email' }
         ]
       });
     } catch (error) {
@@ -224,7 +224,7 @@ class ReportService {
       const combinedFilters = { userId, ...filters };
       return await this.reportRepository.paginate(combinedFilters, {
         ...options,
-        populate: [{ path: 'createdBy', select: 'firstName lastName' }]
+        populate: [{ path: 'createdBy', select: 'name' }]
       });
     } catch (error) {
       throw new Error(`Failed to get user reports: ${error.message}`);
@@ -241,9 +241,9 @@ class ReportService {
   async generateReport(id, format = 'pdf', generatedBy) {
     try {
       const report = await this.reportRepository.findById(id, {
-        populate: [{ path: 'userId', select: 'firstName lastName email companyName' }]
+        populate: [{ path: 'userId', select: 'name email companyName' }]
       });
-      
+
       if (!report) {
         throw new Error('Report not found');
       }
@@ -261,7 +261,7 @@ class ReportService {
       try {
         // Generate report data based on type
         const reportData = await this.generateReportData(report);
-        
+
         // Generate file based on format
         const fileResult = await this.generateReportFile(reportData, format, report);
 
@@ -297,7 +297,7 @@ class ReportService {
           errorMessage: generationError.message,
           generationFailedAt: new Date()
         });
-        
+
         throw generationError;
       }
     } catch (error) {
@@ -330,7 +330,7 @@ class ReportService {
       // For now, we'll return a placeholder
       const filename = `${report.reportName}_${report.referenceNumber}.${format}`;
       const contentType = this.getContentType(format);
-      
+
       return {
         filename,
         contentType,
@@ -526,7 +526,7 @@ class ReportService {
       // Get template (this would typically come from a templates collection)
       const templates = await this.getReportTemplates();
       const template = templates.docs.find(t => t._id === templateId);
-      
+
       if (!template) {
         throw new Error('Report template not found');
       }
@@ -688,8 +688,8 @@ class ReportService {
       return await this.reportRepository.paginate(filters, {
         ...options,
         populate: [
-          { path: 'userId', select: 'firstName lastName email companyName' },
-          { path: 'sharedBy', select: 'firstName lastName email' }
+          { path: 'userId', select: 'name email companyName' },
+          { path: 'sharedBy', select: 'name email' }
         ]
       });
     } catch (error) {
@@ -734,7 +734,7 @@ class ReportService {
     const prefix = this.getReportTypePrefix(reportType);
     const timestamp = Date.now().toString().slice(-8);
     const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-    
+
     return `${prefix}${timestamp}${random}`;
   }
 
@@ -820,7 +820,7 @@ class ReportService {
    */
   async generateTaxSummaryData(report) {
     const { startDate, endDate } = report.parameters;
-    
+
     // Get tax forms for the period
     const taxForms = await this.taxFormRepository.find({
       userId: report.userId,
@@ -855,7 +855,7 @@ class ReportService {
    */
   async generateFinancialStatementData(report) {
     const { startDate, endDate } = report.parameters;
-    
+
     // Get financial statements for the period
     const statements = await this.financialStatementRepository.find({
       userId: report.userId,
@@ -884,7 +884,7 @@ class ReportService {
    */
   async generateAuditTrailData(report) {
     const { startDate, endDate, userId, actionType } = report.parameters;
-    
+
     const filters = {
       timestamp: {
         $gte: new Date(startDate),
@@ -919,7 +919,7 @@ class ReportService {
    */
   async generateComplianceReportData(report) {
     const { startDate, endDate } = report.parameters;
-    
+
     // Get submissions for compliance check
     const submissions = await this.lhdnSubmissionRepository.find({
       userId: report.userId,
@@ -990,7 +990,7 @@ class ReportService {
    */
   async generateExportData(report, format) {
     const reportData = await this.generateReportData(report);
-    
+
     switch (format) {
       case 'csv':
         return this.convertToCSV(reportData);
@@ -1011,10 +1011,10 @@ class ReportService {
   convertToCSV(data) {
     // Simple CSV conversion - in production, use a proper CSV library
     const headers = Object.keys(data).join(',');
-    const values = Object.values(data).map(v => 
+    const values = Object.values(data).map(v =>
       typeof v === 'object' ? JSON.stringify(v) : v
     ).join(',');
-    
+
     return `${headers}\n${values}`;
   }
 
@@ -1026,11 +1026,11 @@ class ReportService {
   convertToXML(data) {
     // Simple XML conversion - in production, use a proper XML library
     let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<report>\n';
-    
+
     for (const [key, value] of Object.entries(data)) {
       xml += `  <${key}>${typeof value === 'object' ? JSON.stringify(value) : value}</${key}>\n`;
     }
-    
+
     xml += '</report>';
     return xml;
   }
@@ -1060,7 +1060,7 @@ class ReportService {
    */
   calculateNextRunDate(frequency, startDate) {
     const nextDate = new Date(startDate);
-    
+
     switch (frequency) {
       case 'daily':
         nextDate.setDate(nextDate.getDate() + 1);
@@ -1080,7 +1080,7 @@ class ReportService {
       default:
         nextDate.setDate(nextDate.getDate() + 1);
     }
-    
+
     return nextDate;
   }
 

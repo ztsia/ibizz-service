@@ -8,7 +8,7 @@ const taxFilingSchema = new mongoose.Schema({
   },
   userId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    ref: 'SystemUser',
     required: true
   },
   taxFormId: {
@@ -145,12 +145,12 @@ taxFilingSchema.index({ filingType: 1 });
 taxFilingSchema.index({ createdAt: -1 });
 
 // Virtual for status display
-taxFilingSchema.virtual('statusDisplay').get(function() {
+taxFilingSchema.virtual('statusDisplay').get(function () {
   return `${this.filingStatus} (${this.submissionStatus})`;
 });
 
 // Virtual for tax year display
-taxFilingSchema.virtual('taxYearDisplay').get(function() {
+taxFilingSchema.virtual('taxYearDisplay').get(function () {
   return `Tax Year ${this.taxYear}`;
 });
 
@@ -162,13 +162,13 @@ taxFilingSchema.virtual('documentExtractions', {
 });
 
 // Pre-populate related data
-taxFilingSchema.pre(/^find/, function(next) {
+taxFilingSchema.pre(/^find/, function (next) {
   this.populate({
     path: 'clientId',
     select: 'name contactEmail companyRegistrationNumber'
   }).populate({
     path: 'userId',
-    select: 'firstName lastName email'
+    select: 'name email'
   }).populate({
     path: 'taxFormId',
     select: 'formName formCode formVersion'
@@ -180,11 +180,11 @@ taxFilingSchema.pre(/^find/, function(next) {
 });
 
 // Method to calculate tax liability
-taxFilingSchema.methods.calculateTaxLiability = function() {
+taxFilingSchema.methods.calculateTaxLiability = function () {
   // Basic calculation - can be enhanced with complex tax rules
   const taxableIncome = this.taxableIncome || 0;
   let taxLiability = 0;
-  
+
   if (this.filingType === 'corporate') {
     // Malaysian corporate tax rate (simplified)
     taxLiability = taxableIncome * 0.24; // 24% corporate tax rate
@@ -200,50 +200,50 @@ taxFilingSchema.methods.calculateTaxLiability = function() {
       taxLiability = 600 + (taxableIncome - 35000) * 0.08;
     }
   }
-  
+
   this.taxLiability = Math.round(taxLiability * 100) / 100;
   return this.taxLiability;
 };
 
 // Method to update progress
-taxFilingSchema.methods.updateProgress = function(stepId, completed = true) {
+taxFilingSchema.methods.updateProgress = function (stepId, completed = true) {
   if (!this.stepCompletionStatus) {
     this.stepCompletionStatus = {};
   }
-  
+
   this.stepCompletionStatus[stepId] = {
     completed,
     completedAt: completed ? new Date() : null
   };
-  
+
   // Calculate overall progress
   const totalSteps = Object.keys(this.stepCompletionStatus).length;
   const completedSteps = Object.values(this.stepCompletionStatus)
     .filter(step => step.completed).length;
-  
-  this.progressPercentage = totalSteps > 0 ? 
+
+  this.progressPercentage = totalSteps > 0 ?
     Math.round((completedSteps / totalSteps) * 100) : 0;
-  
+
   return this.save();
 };
 
 // Method to submit filing
-taxFilingSchema.methods.submitFiling = function() {
+taxFilingSchema.methods.submitFiling = function () {
   this.filingStatus = 'submitted';
   this.submissionStatus = 'submitted';
   this.submissionDate = new Date();
   this.isSubmitted = true;
-  
+
   return this.save();
 };
 
 // Static method to get filings by status
-taxFilingSchema.statics.getByStatus = function(status, options = {}) {
+taxFilingSchema.statics.getByStatus = function (status, options = {}) {
   const { limit = 50, skip = 0, taxYear } = options;
   const query = { filingStatus: status };
-  
+
   if (taxYear) query.taxYear = taxYear;
-  
+
   return this.find(query)
     .sort({ createdAt: -1 })
     .limit(limit)
@@ -251,13 +251,13 @@ taxFilingSchema.statics.getByStatus = function(status, options = {}) {
 };
 
 // Static method to get client filings
-taxFilingSchema.statics.getClientFilings = function(clientId, options = {}) {
+taxFilingSchema.statics.getClientFilings = function (clientId, options = {}) {
   const { limit = 50, skip = 0, taxYear, status } = options;
   const query = { clientId };
-  
+
   if (taxYear) query.taxYear = taxYear;
   if (status) query.filingStatus = status;
-  
+
   return this.find(query)
     .sort({ taxYear: -1, createdAt: -1 })
     .limit(limit)

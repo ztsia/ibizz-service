@@ -13,7 +13,7 @@ const groupReliefSchema = new mongoose.Schema(
     dateTo: { type: Date, required: true },
     amount: { type: Number, min: 0, required: true },
     year: { type: Number },
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
     additionalData: { type: mongoose.Schema.Types.Mixed, default: {} },
   },
   {

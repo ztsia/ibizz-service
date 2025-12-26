@@ -12,12 +12,12 @@ const UploadedFormDocumentSchema = new mongoose.Schema({
   fileUrl: { type: String },
   filePath: { type: String },
   uploadedAt: { type: Date, default: Date.now },
-  uploadedBy: { 
-    type: mongoose.Schema.Types.ObjectId, 
-    ref: 'User' 
+  uploadedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'SystemUser'
   },
-  documentType: { 
-    type: String, 
+  documentType: {
+    type: String,
     enum: ['original_form', 'amended_form', 'supporting_document', 'acknowledgement'],
     default: 'original_form'
   },
@@ -36,10 +36,10 @@ const UploadedFormDocumentSchema = new mongoose.Schema({
 const PayerParticularsSchema = new mongoose.Schema({
   tin: { type: String, required: true },
   fullName: { type: String, required: true },
-  referenceNoType: { 
-    type: String, 
+  referenceNoType: {
+    type: String,
     enum: ['Business Registration No.', 'Company Registration No.', 'Identification No.'],
-    required: true 
+    required: true
   },
   referenceNo: { type: String, required: true },
   correspondenceAddress: { type: String }
@@ -49,10 +49,10 @@ const PayerParticularsSchema = new mongoose.Schema({
 const PayeeParticularsSchema = new mongoose.Schema({
   malaysianTin: { type: String },
   fullName: { type: String, required: true },
-  referenceNoType: { 
-    type: String, 
+  referenceNoType: {
+    type: String,
     enum: ['Business Registration No.', 'Company Registration No.', 'Identification No.', 'Passport No.'],
-    required: true 
+    required: true
   },
   referenceNo: { type: String, required: true },
   correspondenceAddress: { type: String },
@@ -66,14 +66,14 @@ const PayeeParticularsSchema = new mongoose.Schema({
 const Form107ASchema = new mongoose.Schema({
   // Uploaded form documents (PDFs)
   uploadedForms: { type: [UploadedFormDocumentSchema], default: [] },
-  
+
   // Form data (can be manually entered or extracted from PDF)
   payerParticulars: { type: PayerParticularsSchema },
   projectName: { type: String },
   contractNo: { type: String },
-  
+
   nonResidentContractor: { type: PayeeParticularsSchema },
-  
+
   deductionDetails: {
     basisPeriod: {
       startDate: { type: Date },
@@ -85,14 +85,14 @@ const Form107ASchema = new mongoose.Schema({
     deduction107A1a: { type: Number, min: 0 }, // 10% rate
     deduction107A1b: { type: Number, min: 0 }  // 3% rate
   },
-  
+
   status: {
     type: String,
     enum: ['draft', 'form_uploaded', 'data_entered', 'completed', 'submitted', 'verified'],
     default: 'draft'
   },
   notes: { type: String },
-  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
   lastModifiedAt: { type: Date, default: Date.now }
 }, { _id: false });
 
@@ -110,33 +110,33 @@ const RecipientSchema = new mongoose.Schema({
 const Form107DSchema = new mongoose.Schema({
   // Uploaded form documents (PDFs)
   uploadedForms: { type: [UploadedFormDocumentSchema], default: [] },
-  
+
   // Form data
   payerParticulars: { type: PayerParticularsSchema },
-  
+
   paymentDetails: {
     total2PercentTaxDeduction: { type: Number, min: 0 },
     numberOfRecipients: { type: Number, min: 0 },
-    monthOfDeduction: { 
+    monthOfDeduction: {
       type: String,
-      enum: ['January', 'February', 'March', 'April', 'May', 'June', 
-             'July', 'August', 'September', 'October', 'November', 'December']
+      enum: ['January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December']
     },
     year: { type: Number },
     chequeNo: { type: String },
     chequeDate: { type: Date },
     chequeAmount: { type: Number, min: 0 }
   },
-  
+
   recipients: { type: [RecipientSchema], default: [] },
-  
+
   status: {
     type: String,
     enum: ['draft', 'form_uploaded', 'data_entered', 'completed', 'submitted', 'verified'],
     default: 'draft'
   },
   notes: { type: String },
-  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
   lastModifiedAt: { type: Date, default: Date.now }
 }, { _id: false });
 
@@ -144,21 +144,21 @@ const Form107DSchema = new mongoose.Schema({
 const Form109Schema = new mongoose.Schema({
   // Uploaded form documents (PDFs)
   uploadedForms: { type: [UploadedFormDocumentSchema], default: [] },
-  
+
   // Form data
-  formType: { 
-    type: String, 
+  formType: {
+    type: String,
     enum: ['CP37', 'CP37 (Audit & Investigation)'],
     default: 'CP37'
   },
-  
+
   payerParticulars: { type: PayerParticularsSchema },
   payeeParticulars: { type: PayeeParticularsSchema },
-  
+
   deductionDetails: {
     // Royalty Section
     royalty: {
-      rate: { 
+      rate: {
         type: String,
         enum: ['10%', 'Other Royalty Rate']
       },
@@ -172,10 +172,10 @@ const Form109Schema = new mongoose.Schema({
       deductionAmount: { type: Number, min: 0 },
       netAmount: { type: Number, min: 0 }
     },
-    
+
     // Interest Section
     interest: {
-      rate: { 
+      rate: {
         type: String,
         enum: ['15%', 'Other Interest Rate']
       },
@@ -190,14 +190,14 @@ const Form109Schema = new mongoose.Schema({
       netAmount: { type: Number, min: 0 }
     }
   },
-  
+
   status: {
     type: String,
     enum: ['draft', 'form_uploaded', 'data_entered', 'completed', 'submitted', 'verified'],
     default: 'draft'
   },
   notes: { type: String },
-  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
   lastModifiedAt: { type: Date, default: Date.now }
 }, { _id: false });
 
@@ -211,7 +211,7 @@ const GroupMemberSchema = new mongoose.Schema({
 }, { _id: false });
 
 const BenefitInKindSchema = new mongoose.Schema({
-  accommodationType: { 
+  accommodationType: {
     type: String,
     enum: ['Hotel room', 'Staff quarter', 'Apartment', 'Private resident', 'Hostel', 'Other']
   },
@@ -225,7 +225,7 @@ const BenefitInKindSchema = new mongoose.Schema({
 }, { _id: false });
 
 const OrganiserSchema = new mongoose.Schema({
-  category: { 
+  category: {
     type: String,
     enum: ['Company', 'Other than company', 'Government', 'Individual']
   },
@@ -247,13 +247,13 @@ const OrganiserSchema = new mongoose.Schema({
 const Form109ASchema = new mongoose.Schema({
   // Uploaded form documents (PDFs)
   uploadedForms: { type: [UploadedFormDocumentSchema], default: [] },
-  
+
   // Form data
   entertainerParticulars: {
     puspalStatus: { type: String, enum: ['PUSPAL', 'Other than PUSPAL'] },
     category: { type: String, enum: ['Public Entertainer', 'Foreign Visitors'] },
     groupType: { type: String, enum: ['Solo', 'Group'] },
-    typeOfEntertainer: { 
+    typeOfEntertainer: {
       type: String,
       enum: ['Artist', 'Sportsperson', 'Model', 'Compere', 'Lecturer', 'Speaker', 'Others']
     },
@@ -268,7 +268,7 @@ const Form109ASchema = new mongoose.Schema({
     citizenship: { type: String },
     groupMembers: { type: [GroupMemberSchema], default: [] }
   },
-  
+
   serviceParticulars: {
     programmeName: { type: String },
     purposeOfVisit: { type: String },
@@ -282,7 +282,7 @@ const Form109ASchema = new mongoose.Schema({
     },
     venues: [{ type: String }]
   },
-  
+
   contractDetails: {
     adjudicationNumber: { type: String },
     contractValue: { type: Number, min: 0 },
@@ -292,17 +292,17 @@ const Form109ASchema = new mongoose.Schema({
     totalGrossIncome: { type: Number, min: 0 },
     paymentDate: { type: Date }
   },
-  
+
   organiserParticulars: { type: OrganiserSchema },
   agentParticulars: { type: OrganiserSchema },
-  
+
   status: {
     type: String,
     enum: ['draft', 'form_uploaded', 'data_entered', 'completed', 'submitted', 'verified'],
     default: 'draft'
   },
   notes: { type: String },
-  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
   lastModifiedAt: { type: Date, default: Date.now }
 }, { _id: false });
 
@@ -310,23 +310,23 @@ const Form109ASchema = new mongoose.Schema({
 const Form109BSchema = new mongoose.Schema({
   // Uploaded form documents (PDFs)
   uploadedForms: { type: [UploadedFormDocumentSchema], default: [] },
-  
+
   // Form data
-  formType: { 
-    type: String, 
+  formType: {
+    type: String,
     enum: ['CP37D', 'CP37D (Audit & Investigation)'],
     default: 'CP37D'
   },
-  
+
   payerParticulars: { type: PayerParticularsSchema },
   payeeParticulars: { type: PayeeParticularsSchema },
-  
+
   deductionDetails: {
-    paymentCategory: { 
+    paymentCategory: {
       type: String,
       enum: ['Services', 'Technical', 'Moveable Property']
     },
-    deductionType: { 
+    deductionType: {
       type: String,
       enum: ['10%', 'Other %']
     },
@@ -340,14 +340,14 @@ const Form109BSchema = new mongoose.Schema({
     deductionAmount: { type: Number, min: 0 },
     netAmount: { type: Number, min: 0 }
   },
-  
+
   status: {
     type: String,
     enum: ['draft', 'form_uploaded', 'data_entered', 'completed', 'submitted', 'verified'],
     default: 'draft'
   },
   notes: { type: String },
-  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
   lastModifiedAt: { type: Date, default: Date.now }
 }, { _id: false });
 
@@ -355,16 +355,16 @@ const Form109BSchema = new mongoose.Schema({
 const Form109ESchema = new mongoose.Schema({
   // Uploaded form documents (PDFs)
   uploadedForms: { type: [UploadedFormDocumentSchema], default: [] },
-  
+
   // Form data
   payerParticulars: { type: PayerParticularsSchema },
-  
+
   deductionDetails: {
-    payeeCategory: { 
+    payeeCategory: {
       type: String,
       enum: ['Other than a resident company', 'Non-resident company']
     },
-    deductionType: { 
+    deductionType: {
       type: String,
       enum: ['8%', '25%', 'Other %']
     },
@@ -378,14 +378,14 @@ const Form109ESchema = new mongoose.Schema({
     deductionAmount: { type: Number, min: 0 },
     netAmountDistributed: { type: Number, min: 0 }
   },
-  
+
   status: {
     type: String,
     enum: ['draft', 'form_uploaded', 'data_entered', 'completed', 'submitted', 'verified'],
     default: 'draft'
   },
   notes: { type: String },
-  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
   lastModifiedAt: { type: Date, default: Date.now }
 }, { _id: false });
 
@@ -393,19 +393,19 @@ const Form109ESchema = new mongoose.Schema({
 const Form109FSchema = new mongoose.Schema({
   // Uploaded form documents (PDFs)
   uploadedForms: { type: [UploadedFormDocumentSchema], default: [] },
-  
+
   // Form data
-  formType: { 
-    type: String, 
+  formType: {
+    type: String,
     enum: ['CP37F', 'CP37F (Audit & Investigation)'],
     default: 'CP37F'
   },
-  
+
   payerParticulars: { type: PayerParticularsSchema },
   payeeParticulars: { type: PayeeParticularsSchema },
-  
+
   deductionDetails: {
-    deductionType: { 
+    deductionType: {
       type: String,
       enum: ['10%', 'Other %']
     },
@@ -419,14 +419,14 @@ const Form109FSchema = new mongoose.Schema({
     deductionAmount: { type: Number, min: 0 },
     netAmount: { type: Number, min: 0 }
   },
-  
+
   status: {
     type: String,
     enum: ['draft', 'form_uploaded', 'data_entered', 'completed', 'submitted', 'verified'],
     default: 'draft'
   },
   notes: { type: String },
-  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
   lastModifiedAt: { type: Date, default: Date.now }
 }, { _id: false });
 
@@ -434,13 +434,13 @@ const Form109FSchema = new mongoose.Schema({
 const Form109GSchema = new mongoose.Schema({
   // Uploaded form documents (PDFs)
   uploadedForms: { type: [UploadedFormDocumentSchema], default: [] },
-  
+
   // Form data
   payerParticulars: { type: PayerParticularsSchema },
   payeeParticulars: { type: PayeeParticularsSchema },
-  
+
   deductionDetails: {
-    deductionType: { 
+    deductionType: {
       type: String,
       enum: ['8%', 'Other %']
     },
@@ -450,14 +450,14 @@ const Form109GSchema = new mongoose.Schema({
     deductionAmount: { type: Number, min: 0 },
     netAmount: { type: Number, min: 0 }
   },
-  
+
   status: {
     type: String,
     enum: ['draft', 'form_uploaded', 'data_entered', 'completed', 'submitted', 'verified'],
     default: 'draft'
   },
   notes: { type: String },
-  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
   lastModifiedAt: { type: Date, default: Date.now }
 }, { _id: false });
 
@@ -471,32 +471,32 @@ const TaxFilingWithholdingTaxSchema = new mongoose.Schema({
     unique: true,
     index: true
   },
-  
+
   clientId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Client',
     required: true,
     index: true
   },
-  
+
   userId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    ref: 'SystemUser',
     required: true
   },
-  
+
   taxYear: {
     type: Number,
     required: true,
     index: true
   },
-  
+
   // Selected form types (which forms the user needs to submit)
   selectedFormTypes: [{
     type: String,
     enum: ['107A', '107D', '109', '109A', '109B', '109E', '109F', '109G']
   }],
-  
+
   // Withholding Tax Forms - organized by section
   // Each form type can have multiple entries (e.g., multiple 107A forms for different contractors)
   forms: {
@@ -509,7 +509,7 @@ const TaxFilingWithholdingTaxSchema = new mongoose.Schema({
     form109F: { type: [Form109FSchema], default: [] },
     form109G: { type: [Form109GSchema], default: [] }
   },
-  
+
   // Summary calculations
   summary: {
     totalWithholdingTax: { type: Number, default: 0 },
@@ -517,106 +517,106 @@ const TaxFilingWithholdingTaxSchema = new mongoose.Schema({
     totalNetPayments: { type: Number, default: 0 },
     totalFormsUploaded: { type: Number, default: 0 },
     byFormType: {
-      form107A: { 
-        count: { type: Number, default: 0 }, 
+      form107A: {
+        count: { type: Number, default: 0 },
         totalDeduction: { type: Number, default: 0 },
         formsUploaded: { type: Number, default: 0 }
       },
-      form107D: { 
-        count: { type: Number, default: 0 }, 
+      form107D: {
+        count: { type: Number, default: 0 },
         totalDeduction: { type: Number, default: 0 },
         formsUploaded: { type: Number, default: 0 }
       },
-      form109: { 
-        count: { type: Number, default: 0 }, 
+      form109: {
+        count: { type: Number, default: 0 },
         totalDeduction: { type: Number, default: 0 },
         formsUploaded: { type: Number, default: 0 }
       },
-      form109A: { 
-        count: { type: Number, default: 0 }, 
+      form109A: {
+        count: { type: Number, default: 0 },
         totalDeduction: { type: Number, default: 0 },
         formsUploaded: { type: Number, default: 0 }
       },
-      form109B: { 
-        count: { type: Number, default: 0 }, 
+      form109B: {
+        count: { type: Number, default: 0 },
         totalDeduction: { type: Number, default: 0 },
         formsUploaded: { type: Number, default: 0 }
       },
-      form109E: { 
-        count: { type: Number, default: 0 }, 
+      form109E: {
+        count: { type: Number, default: 0 },
         totalDeduction: { type: Number, default: 0 },
         formsUploaded: { type: Number, default: 0 }
       },
-      form109F: { 
-        count: { type: Number, default: 0 }, 
+      form109F: {
+        count: { type: Number, default: 0 },
         totalDeduction: { type: Number, default: 0 },
         formsUploaded: { type: Number, default: 0 }
       },
-      form109G: { 
-        count: { type: Number, default: 0 }, 
+      form109G: {
+        count: { type: Number, default: 0 },
         totalDeduction: { type: Number, default: 0 },
         formsUploaded: { type: Number, default: 0 }
       }
     }
   },
-  
+
   // Overall status
   overallStatus: {
     type: String,
     enum: ['draft', 'in_progress', 'forms_uploaded', 'completed', 'submitted', 'verified', 'rejected'],
     default: 'draft'
   },
-  
+
   // Validation results
   validationResults: {
     isValid: { type: Boolean, default: false },
-    errors: [{ 
-      formType: String, 
-      formIndex: Number, 
-      field: String, 
-      message: String 
+    errors: [{
+      formType: String,
+      formIndex: Number,
+      field: String,
+      message: String
     }],
-    warnings: [{ 
-      formType: String, 
-      formIndex: Number, 
-      field: String, 
-      message: String 
+    warnings: [{
+      formType: String,
+      formIndex: Number,
+      field: String,
+      message: String
     }]
   },
-  
+
   // Submission tracking
   submissionDetails: {
     submittedAt: { type: Date },
-    submittedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    submittedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
     lhdnReferenceNumber: { type: String },
     acknowledgementDate: { type: Date },
     acknowledgementDocument: { type: UploadedFormDocumentSchema } // LHDN acknowledgement PDF
   },
-  
+
   // Audit trail
   auditTrail: [{
-    action: { 
+    action: {
       type: String,
       enum: ['created', 'updated', 'form_type_selected', 'form_type_deselected',
-             'form_added', 'form_removed', 'form_uploaded', 'form_deleted', 
-             'data_entered', 'data_updated', 'submitted', 'verified', 'rejected']
+        'form_added', 'form_removed', 'form_uploaded', 'form_deleted',
+        'data_entered', 'data_updated', 'submitted', 'verified', 'rejected']
     },
     formType: { type: String },
     formIndex: { type: Number },
     documentId: { type: String },
-    performedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    performedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
     timestamp: { type: Date, default: Date.now },
     details: { type: mongoose.Schema.Types.Mixed }
   }],
-  
+
   // Additional supporting documents (not specific to any form)
   supportingDocuments: { type: [UploadedFormDocumentSchema], default: [] },
-  
+
   // Notes and comments
   notes: { type: String },
   internalNotes: { type: String }
-  
-}, { 
+
+}, {
   timestamps: true,
   toJSON: { virtuals: true },
   toObject: { virtuals: true }
@@ -633,11 +633,11 @@ TaxFilingWithholdingTaxSchema.index({ selectedFormTypes: 1 });
 
 // ==================== VIRTUALS ====================
 
-TaxFilingWithholdingTaxSchema.virtual('totalForms').get(function() {
+TaxFilingWithholdingTaxSchema.virtual('totalForms').get(function () {
   return Object.values(this.forms).reduce((sum, formArray) => sum + formArray.length, 0);
 });
 
-TaxFilingWithholdingTaxSchema.virtual('totalUploadedFormsCount').get(function() {
+TaxFilingWithholdingTaxSchema.virtual('totalUploadedFormsCount').get(function () {
   let count = this.supportingDocuments.length;
   Object.values(this.forms).forEach(formArray => {
     formArray.forEach(form => {
@@ -652,7 +652,7 @@ TaxFilingWithholdingTaxSchema.virtual('totalUploadedFormsCount').get(function() 
 /**
  * Calculate summary totals for all forms
  */
-TaxFilingWithholdingTaxSchema.methods.calculateSummary = function() {
+TaxFilingWithholdingTaxSchema.methods.calculateSummary = function () {
   const summary = {
     totalWithholdingTax: 0,
     totalGrossPayments: 0,
@@ -660,24 +660,24 @@ TaxFilingWithholdingTaxSchema.methods.calculateSummary = function() {
     totalFormsUploaded: 0,
     byFormType: {}
   };
-  
+
   // Calculate for each form type
   const formTypes = ['form107A', 'form107D', 'form109', 'form109A', 'form109B', 'form109E', 'form109F', 'form109G'];
-  
+
   formTypes.forEach(formType => {
     const forms = this.forms[formType] || [];
     let formTotalDeduction = 0;
     let formTotalGross = 0;
     let formTotalNet = 0;
     let formsUploadedCount = 0;
-    
+
     forms.forEach(form => {
       // Count uploaded forms
       if (form.uploadedForms && form.uploadedForms.length > 0) {
         formsUploadedCount += form.uploadedForms.length;
         summary.totalFormsUploaded += form.uploadedForms.length;
       }
-      
+
       // Extract deduction amounts based on form structure
       if (form.deductionDetails) {
         // Form 107A
@@ -690,7 +690,7 @@ TaxFilingWithholdingTaxSchema.methods.calculateSummary = function() {
         if (form.deductionDetails.grossContractPayment) {
           formTotalGross += form.deductionDetails.grossContractPayment || 0;
         }
-        
+
         // Form 109 (Royalty & Interest)
         if (form.deductionDetails.royalty) {
           formTotalDeduction += form.deductionDetails.royalty.deductionAmount || 0;
@@ -702,7 +702,7 @@ TaxFilingWithholdingTaxSchema.methods.calculateSummary = function() {
           formTotalGross += form.deductionDetails.interest.grossAmount || 0;
           formTotalNet += form.deductionDetails.interest.netAmount || 0;
         }
-        
+
         // Other forms (109B, 109E, 109F, 109G)
         if (form.deductionDetails.deductionAmount) {
           formTotalDeduction += form.deductionDetails.deductionAmount || 0;
@@ -720,29 +720,29 @@ TaxFilingWithholdingTaxSchema.methods.calculateSummary = function() {
           formTotalNet += form.deductionDetails.netAmountDistributed || 0;
         }
       }
-      
+
       // Form 107D
       if (form.paymentDetails && form.paymentDetails.total2PercentTaxDeduction) {
         formTotalDeduction += form.paymentDetails.total2PercentTaxDeduction || 0;
       }
-      
+
       // Form 109A
       if (form.contractDetails && form.contractDetails.totalGrossIncome) {
         formTotalGross += form.contractDetails.totalGrossIncome || 0;
       }
     });
-    
+
     summary.byFormType[formType] = {
       count: forms.length,
       totalDeduction: formTotalDeduction,
       formsUploaded: formsUploadedCount
     };
-    
+
     summary.totalWithholdingTax += formTotalDeduction;
     summary.totalGrossPayments += formTotalGross;
     summary.totalNetPayments += formTotalNet;
   });
-  
+
   this.summary = summary;
   return summary;
 };
@@ -750,7 +750,7 @@ TaxFilingWithholdingTaxSchema.methods.calculateSummary = function() {
 /**
  * Add audit trail entry
  */
-TaxFilingWithholdingTaxSchema.methods.addAuditEntry = function(action, userId, details = {}) {
+TaxFilingWithholdingTaxSchema.methods.addAuditEntry = function (action, userId, details = {}) {
   this.auditTrail.push({
     action,
     performedBy: userId,
@@ -762,16 +762,16 @@ TaxFilingWithholdingTaxSchema.methods.addAuditEntry = function(action, userId, d
 /**
  * Validate all forms
  */
-TaxFilingWithholdingTaxSchema.methods.validateAllForms = function() {
+TaxFilingWithholdingTaxSchema.methods.validateAllForms = function () {
   const errors = [];
   const warnings = [];
-  
+
   const formTypes = ['form107A', 'form107D', 'form109', 'form109A', 'form109B', 'form109E', 'form109F', 'form109G'];
-  
+
   formTypes.forEach(formType => {
     const forms = this.forms[formType] || [];
     const formTypeShort = formType.replace('form', '');
-    
+
     // Check if form type is selected but no forms exist
     if (this.selectedFormTypes.includes(formTypeShort) && forms.length === 0) {
       warnings.push({
@@ -781,7 +781,7 @@ TaxFilingWithholdingTaxSchema.methods.validateAllForms = function() {
         message: `Form type ${formTypeShort} is selected but no forms have been added`
       });
     }
-    
+
     forms.forEach((form, index) => {
       // Check if form PDF is uploaded
       if (!form.uploadedForms || form.uploadedForms.length === 0) {
@@ -792,7 +792,7 @@ TaxFilingWithholdingTaxSchema.methods.validateAllForms = function() {
           message: `No form PDF uploaded for ${formTypeShort} entry #${index + 1}`
         });
       }
-      
+
       // Check required payer particulars
       if (form.payerParticulars) {
         if (!form.payerParticulars.tin) {
@@ -812,7 +812,7 @@ TaxFilingWithholdingTaxSchema.methods.validateAllForms = function() {
           });
         }
       }
-      
+
       // Check payee particulars for applicable forms
       if (form.payeeParticulars || form.nonResidentContractor) {
         const payee = form.payeeParticulars || form.nonResidentContractor;
@@ -825,7 +825,7 @@ TaxFilingWithholdingTaxSchema.methods.validateAllForms = function() {
           });
         }
       }
-      
+
       // Validate deduction amounts
       if (form.deductionDetails) {
         if (form.deductionDetails.grossAmount && form.deductionDetails.deductionAmount) {
@@ -841,25 +841,25 @@ TaxFilingWithholdingTaxSchema.methods.validateAllForms = function() {
       }
     });
   });
-  
+
   this.validationResults = {
     isValid: errors.length === 0,
     errors,
     warnings
   };
-  
+
   return this.validationResults;
 };
 
 /**
  * Add a form PDF to a specific form entry
  */
-TaxFilingWithholdingTaxSchema.methods.addFormDocument = function(formType, formIndex, documentData, userId) {
+TaxFilingWithholdingTaxSchema.methods.addFormDocument = function (formType, formIndex, documentData, userId) {
   const forms = this.forms[formType];
   if (!forms || !forms[formIndex]) {
     throw new Error(`Form not found: ${formType} at index ${formIndex}`);
   }
-  
+
   const document = {
     id: documentData.id || require('crypto').randomBytes(16).toString('hex'),
     fileName: documentData.fileName,
@@ -874,51 +874,51 @@ TaxFilingWithholdingTaxSchema.methods.addFormDocument = function(formType, formI
     status: 'uploaded',
     metadata: documentData.metadata || {}
   };
-  
+
   forms[formIndex].uploadedForms.push(document);
   forms[formIndex].lastModifiedBy = userId;
   forms[formIndex].lastModifiedAt = new Date();
-  
+
   // Update status if this is the first upload
   if (forms[formIndex].status === 'draft') {
     forms[formIndex].status = 'form_uploaded';
   }
-  
+
   this.addAuditEntry('form_uploaded', userId, {
     formType,
     formIndex,
     documentId: document.id,
     fileName: document.fileName
   });
-  
+
   return document;
 };
 
 /**
  * Remove a form PDF from a specific form entry
  */
-TaxFilingWithholdingTaxSchema.methods.removeFormDocument = function(formType, formIndex, documentId, userId) {
+TaxFilingWithholdingTaxSchema.methods.removeFormDocument = function (formType, formIndex, documentId, userId) {
   const forms = this.forms[formType];
   if (!forms || !forms[formIndex]) {
     throw new Error(`Form not found: ${formType} at index ${formIndex}`);
   }
-  
+
   const docIndex = forms[formIndex].uploadedForms.findIndex(doc => doc.id === documentId);
   if (docIndex === -1) {
     throw new Error(`Document not found: ${documentId}`);
   }
-  
+
   const removedDoc = forms[formIndex].uploadedForms.splice(docIndex, 1)[0];
   forms[formIndex].lastModifiedBy = userId;
   forms[formIndex].lastModifiedAt = new Date();
-  
+
   this.addAuditEntry('form_deleted', userId, {
     formType,
     formIndex,
     documentId,
     fileName: removedDoc.fileName
   });
-  
+
   return removedDoc;
 };
 
@@ -927,7 +927,7 @@ TaxFilingWithholdingTaxSchema.methods.removeFormDocument = function(formType, fo
 /**
  * Get by tax filing ID
  */
-TaxFilingWithholdingTaxSchema.statics.getByTaxFilingId = async function(taxFilingId) {
+TaxFilingWithholdingTaxSchema.statics.getByTaxFilingId = async function (taxFilingId) {
   return await this.findOne({ taxFilingId })
     .populate('clientId', 'name companyRegistrationNumber')
     .populate('userId', 'name email');
@@ -936,7 +936,7 @@ TaxFilingWithholdingTaxSchema.statics.getByTaxFilingId = async function(taxFilin
 /**
  * Get by client and tax year
  */
-TaxFilingWithholdingTaxSchema.statics.getByClientAndYear = async function(clientId, taxYear) {
+TaxFilingWithholdingTaxSchema.statics.getByClientAndYear = async function (clientId, taxYear) {
   return await this.find({ clientId, taxYear })
     .populate('taxFilingId')
     .sort({ createdAt: -1 });
@@ -945,7 +945,7 @@ TaxFilingWithholdingTaxSchema.statics.getByClientAndYear = async function(client
 /**
  * Get forms by status
  */
-TaxFilingWithholdingTaxSchema.statics.getByStatus = async function(status, options = {}) {
+TaxFilingWithholdingTaxSchema.statics.getByStatus = async function (status, options = {}) {
   const query = { overallStatus: status };
   return await this.find(query)
     .populate('clientId', 'name')
@@ -956,16 +956,16 @@ TaxFilingWithholdingTaxSchema.statics.getByStatus = async function(status, optio
 
 // ==================== PRE-SAVE MIDDLEWARE ====================
 
-TaxFilingWithholdingTaxSchema.pre('save', function(next) {
+TaxFilingWithholdingTaxSchema.pre('save', function (next) {
   // Auto-calculate summary before saving
   this.calculateSummary();
-  
+
   // Update overall status based on form statuses
   const allForms = Object.values(this.forms).flat();
   if (allForms.length > 0) {
     const allCompleted = allForms.every(form => form.status === 'completed' || form.status === 'verified');
     const anyUploaded = allForms.some(form => form.uploadedForms && form.uploadedForms.length > 0);
-    
+
     if (allCompleted) {
       this.overallStatus = 'completed';
     } else if (anyUploaded) {
@@ -974,12 +974,12 @@ TaxFilingWithholdingTaxSchema.pre('save', function(next) {
       this.overallStatus = 'in_progress';
     }
   }
-  
+
   next();
 });
 
 // ==================== MODEL EXPORT ====================
 
-module.exports = mongoose.models.TaxFilingWithholdingTax || 
+module.exports = mongoose.models.TaxFilingWithholdingTax ||
   mongoose.model('TaxFilingWithholdingTax', TaxFilingWithholdingTaxSchema);
 

@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const creditTransactionSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    ref: 'SystemUser',
     required: true
   },
   clientId: {
@@ -213,7 +213,7 @@ const creditTransactionSchema = new mongoose.Schema({
   approvals: [{
     approverUserId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
+      ref: 'SystemUser'
     },
     approverName: { type: String },
     approvalDate: { type: Date },
@@ -227,7 +227,7 @@ const creditTransactionSchema = new mongoose.Schema({
   processing: {
     processedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
+      ref: 'SystemUser'
     },
     processedAt: { type: Date },
     processingNotes: { type: String },
@@ -277,17 +277,17 @@ creditTransactionSchema.index({ 'serviceDetails.serviceId': 1 });
 creditTransactionSchema.index({ 'processing.batchId': 1 });
 
 // Virtual for formatted amount
-creditTransactionSchema.virtual('formattedAmount').get(function() {
+creditTransactionSchema.virtual('formattedAmount').get(function () {
   return `${this.currency} ${Math.abs(this.amount).toLocaleString('en-MY', { minimumFractionDigits: 2 })}`;
 });
 
 // Virtual for transaction direction
-creditTransactionSchema.virtual('transactionDirection').get(function() {
+creditTransactionSchema.virtual('transactionDirection').get(function () {
   return this.creditsChanged >= 0 ? 'credit' : 'debit';
 });
 
 // Virtual for transaction summary
-creditTransactionSchema.virtual('transactionSummary').get(function() {
+creditTransactionSchema.virtual('transactionSummary').get(function () {
   return {
     id: this._id,
     type: this.transactionType,
@@ -302,9 +302,9 @@ creditTransactionSchema.virtual('transactionSummary').get(function() {
 });
 
 // Virtual for payment summary
-creditTransactionSchema.virtual('paymentSummary').get(function() {
+creditTransactionSchema.virtual('paymentSummary').get(function () {
   if (!this.paymentDetails) return null;
-  
+
   return {
     method: this.paymentDetails.paymentMethod,
     provider: this.paymentDetails.paymentProvider,
@@ -316,9 +316,9 @@ creditTransactionSchema.virtual('paymentSummary').get(function() {
 });
 
 // Virtual for service usage summary
-creditTransactionSchema.virtual('serviceUsageSummary').get(function() {
+creditTransactionSchema.virtual('serviceUsageSummary').get(function () {
   if (!this.serviceDetails) return null;
-  
+
   return {
     serviceType: this.serviceDetails.serviceType,
     serviceName: this.serviceDetails.serviceName,
@@ -330,7 +330,7 @@ creditTransactionSchema.virtual('serviceUsageSummary').get(function() {
 });
 
 // Pre-populate user and client data
-creditTransactionSchema.pre(/^find/, function(next) {
+creditTransactionSchema.pre(/^find/, function (next) {
   this.populate({
     path: 'userId',
     select: 'name email role'
@@ -342,11 +342,11 @@ creditTransactionSchema.pre(/^find/, function(next) {
 });
 
 // Pre-save middleware to calculate credits changed
-creditTransactionSchema.pre('save', function(next) {
+creditTransactionSchema.pre('save', function (next) {
   if (this.isNew || this.isModified('creditsAfter') || this.isModified('creditsBefore')) {
     this.creditsChanged = this.creditsAfter - this.creditsBefore;
   }
-  
+
   // Calculate invoice totals
   if (this.invoiceDetails) {
     const subtotal = this.invoiceDetails.subtotal || this.amount;
@@ -354,25 +354,25 @@ creditTransactionSchema.pre('save', function(next) {
     this.invoiceDetails.taxAmount = taxAmount;
     this.invoiceDetails.total = subtotal + taxAmount;
   }
-  
+
   // Calculate payment fees
   if (this.paymentDetails && this.paymentDetails.fees) {
     const fees = this.paymentDetails.fees;
     fees.totalFees = (fees.processingFee || 0) + (fees.platformFee || 0);
   }
-  
+
   next();
 });
 
 // Method to complete transaction
-creditTransactionSchema.methods.complete = function(processingDetails = {}) {
+creditTransactionSchema.methods.complete = function (processingDetails = {}) {
   this.status = 'completed';
-  
+
   if (this.paymentDetails) {
     this.paymentDetails.paymentStatus = 'succeeded';
     this.paymentDetails.paymentDate = new Date();
   }
-  
+
   if (processingDetails.processedBy) {
     this.processing = {
       ...this.processing,
@@ -381,117 +381,117 @@ creditTransactionSchema.methods.complete = function(processingDetails = {}) {
       processingNotes: processingDetails.notes
     };
   }
-  
+
   return this.save();
 };
 
 // Method to fail transaction
-creditTransactionSchema.methods.fail = function(reason) {
+creditTransactionSchema.methods.fail = function (reason) {
   this.status = 'failed';
-  
+
   if (this.paymentDetails) {
     this.paymentDetails.paymentStatus = 'failed';
   }
-  
+
   if (this.processing) {
     this.processing.processingNotes = reason;
     this.processing.processedAt = new Date();
   }
-  
+
   return this.save();
 };
 
 // Method to refund transaction
-creditTransactionSchema.methods.refund = function(refundData) {
+creditTransactionSchema.methods.refund = function (refundData) {
   this.status = 'refunded';
-  
+
   this.refundDetails = {
     ...refundData,
     refundDate: new Date(),
     refundStatus: 'pending'
   };
-  
+
   if (this.paymentDetails) {
     this.paymentDetails.paymentStatus = 'refunded';
   }
-  
+
   return this.save();
 };
 
 // Method to add approval
-creditTransactionSchema.methods.addApproval = function(approvalData) {
+creditTransactionSchema.methods.addApproval = function (approvalData) {
   this.approvals.push({
     ...approvalData,
     approvalDate: new Date()
   });
-  
+
   return this.save();
 };
 
 // Method to link related transaction
-creditTransactionSchema.methods.linkTransaction = function(transactionId, relationship, description) {
+creditTransactionSchema.methods.linkTransaction = function (transactionId, relationship, description) {
   this.relatedTransactions.push({
     transactionId,
     relationship,
     description
   });
-  
+
   return this.save();
 };
 
 // Method to update service usage
-creditTransactionSchema.methods.updateServiceUsage = function(usageData) {
+creditTransactionSchema.methods.updateServiceUsage = function (usageData) {
   if (!this.serviceDetails) {
     this.serviceDetails = {};
   }
-  
+
   Object.assign(this.serviceDetails, usageData);
-  
+
   return this.save();
 };
 
 // Method to validate transaction
-creditTransactionSchema.methods.validateTransaction = function() {
+creditTransactionSchema.methods.validateTransaction = function () {
   const errors = [];
   const warnings = [];
-  
+
   // Required field validation
   if (!this.userId) errors.push('User ID is required');
   if (!this.transactionType) errors.push('Transaction type is required');
   if (!this.transactionCategory) errors.push('Transaction category is required');
   if (this.amount === undefined || this.amount === null) errors.push('Amount is required');
   if (!this.description) errors.push('Description is required');
-  
+
   // Business logic validation
   if (this.creditsAfter < 0 && this.transactionType !== 'penalty') {
     errors.push('Credits after transaction cannot be negative');
   }
-  
+
   if (this.amount === 0 && this.transactionType !== 'adjustment') {
     warnings.push('Transaction amount is zero');
   }
-  
+
   // Payment validation
   if (this.transactionType === 'purchase' && !this.paymentDetails) {
     errors.push('Payment details required for purchase transactions');
   }
-  
+
   if (this.paymentDetails && this.paymentDetails.paymentAmount) {
     if (Math.abs(this.paymentDetails.paymentAmount - Math.abs(this.amount)) > 0.01) {
       warnings.push('Payment amount does not match transaction amount');
     }
   }
-  
+
   // Service validation
   if (this.transactionCategory === 'service_usage' && !this.serviceDetails) {
     warnings.push('Service details recommended for service usage transactions');
   }
-  
+
   // Date validation
   if (this.packageDetails && this.packageDetails.validUntil < new Date()) {
     warnings.push('Package has expired');
   }
-  
+
   return {
     isValid: errors.length === 0,
     errors,
@@ -500,10 +500,10 @@ creditTransactionSchema.methods.validateTransaction = function() {
 };
 
 // Static method to get transactions by user
-creditTransactionSchema.statics.getByUser = function(userId, options = {}) {
+creditTransactionSchema.statics.getByUser = function (userId, options = {}) {
   const { transactionType, status, startDate, endDate, limit = 50, skip = 0 } = options;
   const query = { userId, isActive: true };
-  
+
   if (transactionType) query.transactionType = transactionType;
   if (status) query.status = status;
   if (startDate || endDate) {
@@ -511,7 +511,7 @@ creditTransactionSchema.statics.getByUser = function(userId, options = {}) {
     if (startDate) query.createdAt.$gte = new Date(startDate);
     if (endDate) query.createdAt.$lte = new Date(endDate);
   }
-  
+
   return this.find(query)
     .sort({ createdAt: -1 })
     .limit(limit)
@@ -519,7 +519,7 @@ creditTransactionSchema.statics.getByUser = function(userId, options = {}) {
 };
 
 // Static method to get user credit balance
-creditTransactionSchema.statics.getUserCreditBalance = function(userId) {
+creditTransactionSchema.statics.getUserCreditBalance = function (userId) {
   return this.findOne(
     { userId, isActive: true },
     {},
@@ -530,10 +530,10 @@ creditTransactionSchema.statics.getUserCreditBalance = function(userId) {
 };
 
 // Static method to get transaction statistics
-creditTransactionSchema.statics.getTransactionStats = function(userId, period = 'month') {
+creditTransactionSchema.statics.getTransactionStats = function (userId, period = 'month') {
   const now = new Date();
   let startDate;
-  
+
   switch (period) {
     case 'week':
       startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -547,7 +547,7 @@ creditTransactionSchema.statics.getTransactionStats = function(userId, period = 
     default:
       startDate = new Date(now.getFullYear(), now.getMonth(), 1);
   }
-  
+
   return this.aggregate([
     {
       $match: {
@@ -570,10 +570,10 @@ creditTransactionSchema.statics.getTransactionStats = function(userId, period = 
 };
 
 // Static method to get revenue statistics
-creditTransactionSchema.statics.getRevenueStats = function(period = 'month') {
+creditTransactionSchema.statics.getRevenueStats = function (period = 'month') {
   const now = new Date();
   let startDate;
-  
+
   switch (period) {
     case 'week':
       startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -587,7 +587,7 @@ creditTransactionSchema.statics.getRevenueStats = function(period = 'month') {
     default:
       startDate = new Date(now.getFullYear(), now.getMonth(), 1);
   }
-  
+
   return this.aggregate([
     {
       $match: {
@@ -614,17 +614,17 @@ creditTransactionSchema.statics.getRevenueStats = function(period = 'month') {
 };
 
 // Static method to get pending transactions
-creditTransactionSchema.statics.getPendingTransactions = function(options = {}) {
+creditTransactionSchema.statics.getPendingTransactions = function (options = {}) {
   const { limit = 100, skip = 0, olderThan } = options;
   const query = {
     status: 'pending',
     isActive: true
   };
-  
+
   if (olderThan) {
     query.createdAt = { $lt: new Date(Date.now() - olderThan * 60 * 1000) };
   }
-  
+
   return this.find(query)
     .sort({ createdAt: 1 })
     .limit(limit)

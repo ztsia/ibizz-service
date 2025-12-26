@@ -27,7 +27,7 @@ const clientHistorySchema = new mongoose.Schema({
   },
   updatedBy: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    ref: 'SystemUser',
     required: true
   },
   changeDescription: {
@@ -49,10 +49,10 @@ clientHistorySchema.index({ fieldName: 1 });
 clientHistorySchema.index({ changeType: 1 });
 
 // Pre-populate user and client data
-clientHistorySchema.pre(/^find/, function(next) {
+clientHistorySchema.pre(/^find/, function (next) {
   this.populate({
     path: 'updatedBy',
-    select: 'firstName lastName email'
+    select: 'name email'
   }).populate({
     path: 'client',
     select: 'taxId businessName'
@@ -61,9 +61,9 @@ clientHistorySchema.pre(/^find/, function(next) {
 });
 
 // Virtual for formatted change description
-clientHistorySchema.virtual('formattedChange').get(function() {
+clientHistorySchema.virtual('formattedChange').get(function () {
   const fieldDisplay = this.fieldName.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
-  
+
   switch (this.changeType) {
     case 'create':
       return `Created ${fieldDisplay}: ${this.currentValue}`;
@@ -77,7 +77,7 @@ clientHistorySchema.virtual('formattedChange').get(function() {
 });
 
 // Static method to log a change
-clientHistorySchema.statics.logChange = async function(clientId, fieldName, fieldPath, previousValue, currentValue, changeType, updatedBy, metadata = {}) {
+clientHistorySchema.statics.logChange = async function (clientId, fieldName, fieldPath, previousValue, currentValue, changeType, updatedBy, metadata = {}) {
   try {
     const historyEntry = new this({
       client: clientId,
@@ -89,7 +89,7 @@ clientHistorySchema.statics.logChange = async function(clientId, fieldName, fiel
       updatedBy,
       metadata
     });
-    
+
     return await historyEntry.save();
   } catch (error) {
     console.error('Error logging client change:', error);
@@ -98,7 +98,7 @@ clientHistorySchema.statics.logChange = async function(clientId, fieldName, fiel
 };
 
 // Static method to get client history
-clientHistorySchema.statics.getClientHistory = async function(clientId, options = {}) {
+clientHistorySchema.statics.getClientHistory = async function (clientId, options = {}) {
   const {
     limit = 50,
     skip = 0,
@@ -108,19 +108,19 @@ clientHistorySchema.statics.getClientHistory = async function(clientId, options 
     endDate,
     updatedBy
   } = options;
-  
+
   const query = { client: clientId };
-  
+
   if (fieldName) query.fieldName = fieldName;
   if (changeType) query.changeType = changeType;
   if (updatedBy) query.updatedBy = updatedBy;
-  
+
   if (startDate || endDate) {
     query.createdAt = {};
     if (startDate) query.createdAt.$gte = new Date(startDate);
     if (endDate) query.createdAt.$lte = new Date(endDate);
   }
-  
+
   return await this.find(query)
     .sort({ createdAt: -1 })
     .limit(limit)
