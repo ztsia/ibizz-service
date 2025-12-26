@@ -23,8 +23,8 @@ class WorksheetTemplateService {
    * @returns {string} Template file path
    */
   static getTemplatePath(worksheetCode) {
-    // Convert worksheet code to filename (e.g., 'HK-PC1' -> 'hk-pc1.html', 'SCH RI' -> 'sch-ri.html')
-    const filename = worksheetCode.toLowerCase().replace(/\s+/g, '-') + '.html';
+    // Convert worksheet code to filename (e.g., 'HK-PC1' -> 'hk-pc1.html', 'HK-C16/SCH RI' -> 'hk-c16-sch-ri.html')
+    const filename = worksheetCode.toLowerCase().replace(/[\s\/]+/g, '-') + '.html';
     return path.join(this.templatesPath, filename);
   }
 
