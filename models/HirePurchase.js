@@ -10,13 +10,15 @@ const HirePurchaseSchema = new mongoose.Schema({
   clientId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Client',
-    required: true,
+    required: false, // Made optional to support manual entry without client lookup
     index: true,
   },
+  // Custom ID for frontend compatibility (e.g., hp_1234567890_abc123)
+  customId: { type: String, index: true, sparse: true },
   // Basic Information
-  description: { type: String, required: true },
-  assetType: { type: String, required: true },
-  yearAcquired: { type: Number, required: true },
+  description: { type: String, required: false, default: '' },
+  assetType: { type: String, required: false, default: 'Motor Vehicle' },
+  yearAcquired: { type: Number, required: false, default: () => new Date().getFullYear() },
   dateAcquired: { type: String },
   acquisitionCost: { type: Number, default: 0 },
   remarks: { type: String },

@@ -33,7 +33,7 @@ class CapitalAllowanceRepository extends BaseRepository {
    */
   async upsertCapitalAllowanceByTaxFilingId(taxFilingId, data) {
     try {
-      const { assets, totals } = data;
+      const { assets, totals, settings } = data;
 
       // Ensure all assets have unique IDs and map frontend fields to model fields
       const processedAssets = (assets || []).map((asset) => {
@@ -81,19 +81,26 @@ class CapitalAllowanceRepository extends BaseRepository {
         return processedAsset;
       });
 
+      const updateData = {
+        taxFilingId,
+        assets: processedAssets,
+        totals: totals || {
+          totalCost: 0,
+          totalAllowance: 0,
+          totalWDV: 0,
+          totalAssets: 0,
+        },
+        updatedAt: new Date(),
+      };
+      
+      // Include settings if provided
+      if (settings) {
+        updateData.settings = settings;
+      }
+      
       return await this.updateOne(
         { taxFilingId },
-        {
-          taxFilingId,
-          assets: processedAssets,
-          totals: totals || {
-            totalCost: 0,
-            totalAllowance: 0,
-            totalWDV: 0,
-            totalAssets: 0,
-          },
-          updatedAt: new Date(),
-        },
+        updateData,
         {
           upsert: true,
           new: true,
