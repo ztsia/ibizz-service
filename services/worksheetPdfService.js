@@ -523,7 +523,7 @@ class WorksheetPdfService {
       'HK-PC10B', 'HK-PC10D', 'HK-PC11', 'HK-PC13', 'HK-PC14', 'HK-PC15',
       'HK-PC16', 'RK-T', 'RK-S', 'HK-F', 'HK-F1', 'HK-F2', 'HK-FIC',
       'HK-J', 'HK-M', 'HK-O', 'HK-P', 'HK', 'SCH DI', 'HK-C15/SCH INT',
-      'SCH DEEMED INT', 'HK-C16/SCH RI'
+      'SCH DEEMED INT', 'SCH RI'
     ];
     return validCodes.includes(worksheetCode);
   }
