@@ -30,6 +30,7 @@ const TaxFilingDividendsSchema = new mongoose.Schema({
     index: true,
   },
   items: { type: [DividendIncomeItemSchema], default: [] },
+  totalInterestIncurred: { type: Number, default: 0 },
   updatedAt: { type: Date, default: Date.now },
 }, { timestamps: true });
 

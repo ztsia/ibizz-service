@@ -59,6 +59,11 @@ class WorksheetTemplateService {
   static renderTemplate(template, data = {}) {
     let rendered = template;
     
+    // Special handling for HK-C14 - process character boxes
+    if (rendered.includes('{{nameBoxes}}') || rendered.includes('{{tinBoxes}}')) {
+      rendered = this.processHkC14Template(rendered, data);
+    }
+    
     // Special handling for SCH RI - process rental income data
     // Check if template contains SCH RI placeholders or if data has rental items
     if (rendered.includes('{{propertyColumns}}') || 
@@ -73,7 +78,9 @@ class WorksheetTemplateService {
     
     rendered = rendered.replace(regex, (match, path) => {
       // Skip if already processed by special handler
-      if (path === 'propertyColumns' || path === 'tableRows') {
+      if (path === 'propertyColumns' || path === 'tableRows' || 
+          path === 'nameBoxes' || path === 'tinBoxes' || 
+          path === 'regNoBoxes' || path === 'yearBoxes') {
         return match; // Keep original placeholder if not processed
       }
       
@@ -89,6 +96,37 @@ class WorksheetTemplateService {
       rendered = rendered.replace(/\{\{generatedDate\}\}/g, new Date().toLocaleDateString('en-MY'));
     }
     
+    return rendered;
+  }
+
+  /**
+   * Process HK-C14 template with character boxes
+   * @param {string} template - Template HTML string
+   * @param {Object} data - Data containing company details and dividend data
+   * @returns {string} Processed HTML
+   */
+  static processHkC14Template(template, data = {}) {
+    // Helper to create character boxes HTML
+    const createCharBoxes = (str, length, boxClass = 'char-box') => {
+      const padded = (str || '').padEnd(length, ' ').slice(0, length);
+      return padded.split('').map((char, i) => 
+        `<div class="${boxClass}">${char === ' ' ? '&nbsp;' : char}</div>`
+      ).join('');
+    };
+
+    // Generate character boxes for each field
+    const companyName = data.companyName || '';
+    const taxFileNo = data.taxFileNo || '';
+    const registrationNo = data.registrationNo || data.coNo || '';
+    const yearOfAssessment = data.yearOfAssessment || '';
+
+    // Replace placeholders with character box HTML
+    let rendered = template;
+    rendered = rendered.replace('{{nameBoxes}}', createCharBoxes(companyName, 30));
+    rendered = rendered.replace('{{tinBoxes}}', createCharBoxes(taxFileNo, 14));
+    rendered = rendered.replace('{{regNoBoxes}}', createCharBoxes(registrationNo, 14));
+    rendered = rendered.replace('{{yearBoxes}}', createCharBoxes(yearOfAssessment, 4, 'year-box'));
+
     return rendered;
   }
 
