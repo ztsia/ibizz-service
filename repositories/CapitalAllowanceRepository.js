@@ -35,15 +35,50 @@ class CapitalAllowanceRepository extends BaseRepository {
     try {
       const { assets, totals } = data;
 
-      // Ensure all assets have unique IDs using MongoDB ObjectId
+      // Ensure all assets have unique IDs and map frontend fields to model fields
       const processedAssets = (assets || []).map((asset) => {
-        if (!asset.id || asset.id.trim() === '') {
-          return {
-            ...asset,
-            id: new mongoose.Types.ObjectId().toString(),
-          };
+        const processedAsset = { ...asset };
+        
+        // Ensure ID exists
+        if (!processedAsset.id || processedAsset.id.trim() === '') {
+          processedAsset.id = new mongoose.Types.ObjectId().toString();
         }
-        return asset;
+        
+        // Map frontend field names to model field names
+        // yaAcquired -> yearAcquired
+        if (processedAsset.yaAcquired !== undefined && processedAsset.yearAcquired === undefined) {
+          processedAsset.yearAcquired = processedAsset.yaAcquired;
+        }
+        
+        // acquisitionCost or qualifyingCost -> cost
+        if (processedAsset.cost === undefined) {
+          processedAsset.cost = processedAsset.acquisitionCost || processedAsset.qualifyingCost || 0;
+        }
+        
+        // Ensure required fields have defaults
+        if (processedAsset.yearAcquired === undefined || processedAsset.yearAcquired === null) {
+          processedAsset.yearAcquired = new Date().getFullYear();
+        }
+        if (processedAsset.cost === undefined || processedAsset.cost === null) {
+          processedAsset.cost = 0;
+        }
+        if (!processedAsset.description) {
+          processedAsset.description = '';
+        }
+        if (!processedAsset.assetType) {
+          processedAsset.assetType = 'plant-machinery';
+        }
+        if (processedAsset.allowanceRate === undefined || processedAsset.allowanceRate === null) {
+          processedAsset.allowanceRate = processedAsset.aaPercent || 20;
+        }
+        if (processedAsset.allowanceAmount === undefined || processedAsset.allowanceAmount === null) {
+          processedAsset.allowanceAmount = (processedAsset.ia || 0) + (processedAsset.aa || 0);
+        }
+        if (processedAsset.writtenDownValue === undefined || processedAsset.writtenDownValue === null) {
+          processedAsset.writtenDownValue = processedAsset.residueValueCf || 0;
+        }
+        
+        return processedAsset;
       });
 
       return await this.updateOne(

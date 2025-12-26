@@ -282,18 +282,54 @@ const caSettings = new Map()
 // Helper to generate unique ID
 const generateId = (prefix) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
 
+// Helper to paginate results
+const paginateResults = (items, page = 1, pageSize = 10) => {
+  const pageNum = Math.max(1, parseInt(page, 10) || 1)
+  const size = Math.max(1, Math.min(100, parseInt(pageSize, 10) || 10)) // Max 100 items per page
+  const total = items.length
+  const totalPages = Math.ceil(total / size)
+  const startIndex = (pageNum - 1) * size
+  const endIndex = startIndex + size
+  const paginatedItems = items.slice(startIndex, endIndex)
+  
+  return {
+    items: paginatedItems,
+    pagination: {
+      current: pageNum,
+      pageSize: size,
+      total,
+      totalPages,
+      startIndex: startIndex + 1,
+      endIndex: Math.min(endIndex, total),
+    }
+  }
+}
+
 // ============================================
 // Fixed Assets (FA) CRUD
 // ============================================
 
 // Get all FA assets
 router.get('/assets/fa', (req, res) => {
-  const { taxFilingId, fileId } = req.query
+  const { taxFilingId, fileId, page, pageSize, limit } = req.query
   const assets = Array.from(manualAssets.fa.values()).filter(a => {
     if (taxFilingId && a.taxFilingId !== taxFilingId) return false
     if (fileId && a.fileId !== fileId) return false
     return true
   })
+  
+  // Apply pagination if requested
+  const paginationSize = pageSize || limit || 10
+  if (page || pageSize || limit) {
+    const paginated = paginateResults(assets, page, paginationSize)
+    return res.json({ 
+      success: true, 
+      assets: paginated.items,
+      pagination: paginated.pagination
+    })
+  }
+  
+  // Return all assets if no pagination requested (backward compatibility)
   res.json({ success: true, assets })
 })
 
@@ -470,12 +506,25 @@ router.delete('/assets/fa/:id', (req, res) => {
 
 // Get all HP assets
 router.get('/assets/hp', (req, res) => {
-  const { taxFilingId, fileId } = req.query
+  const { taxFilingId, fileId, page, pageSize, limit } = req.query
   const assets = Array.from(manualAssets.hp.values()).filter(a => {
     if (taxFilingId && a.taxFilingId !== taxFilingId) return false
     if (fileId && a.fileId !== fileId) return false
     return true
   })
+  
+  // Apply pagination if requested
+  const paginationSize = pageSize || limit || 10
+  if (page || pageSize || limit) {
+    const paginated = paginateResults(assets, page, paginationSize)
+    return res.json({ 
+      success: true, 
+      assets: paginated.items,
+      pagination: paginated.pagination
+    })
+  }
+  
+  // Return all assets if no pagination requested (backward compatibility)
   res.json({ success: true, assets })
 })
 
@@ -625,12 +674,25 @@ router.delete('/assets/hp/:id', (req, res) => {
 
 // Get all CA assets
 router.get('/assets/ca', (req, res) => {
-  const { taxFilingId, fileId } = req.query
+  const { taxFilingId, fileId, page, pageSize, limit } = req.query
   const assets = Array.from(manualAssets.ca.values()).filter(a => {
     if (taxFilingId && a.taxFilingId !== taxFilingId) return false
     if (fileId && a.fileId !== fileId) return false
     return true
   })
+  
+  // Apply pagination if requested
+  const paginationSize = pageSize || limit || 10
+  if (page || pageSize || limit) {
+    const paginated = paginateResults(assets, page, paginationSize)
+    return res.json({ 
+      success: true, 
+      assets: paginated.items,
+      pagination: paginated.pagination
+    })
+  }
+  
+  // Return all assets if no pagination requested (backward compatibility)
   res.json({ success: true, assets })
 })
 

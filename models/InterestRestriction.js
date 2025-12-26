@@ -10,7 +10,7 @@ const MonthlyAmountSchema = new mongoose.Schema({
 
 const InterestEntrySchema = new mongoose.Schema({
   id: { type: String, required: true },
-  type: { type: String, required: true },
+  type: { type: String, required: false, default: '' }, // Optional for Yearly Interest entries
   subType: { type: String },
   assetDescription: { type: String },
   description: { type: String, required: true },

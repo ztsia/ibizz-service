@@ -105,6 +105,9 @@ exports.deleteItem = ApiResponse.asyncHandler(async (req, res, next) => {
         if (error.message === 'LOOKUP_ITEM_NOT_FOUND') {
             return ApiResponse.error(res, ERROR_CODES.RESOURCE_NOT_FOUND, `Item with ID "${req.params.id}" not found`);
         }
+        if (error.message === 'DELETE_FAILED') {
+            return ApiResponse.error(res, ERROR_CODES.INTERNAL_ERROR, `Failed to delete item "${req.params.id}" - please try again`);
+        }
         throw error;
     }
 });

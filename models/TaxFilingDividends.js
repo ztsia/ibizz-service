@@ -13,6 +13,12 @@ const DividendIncomeItemSchema = new mongoose.Schema({
   regrossRate: { type: Number },
   reitTaxable: { type: Boolean },
   singleTierDividend: { type: Boolean },
+  // Link to NotesToAccount parent record
+  notesToAccountId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'NotesToAccount',
+    index: true,
+  },
 }, { _id: false });
 
 const TaxFilingDividendsSchema = new mongoose.Schema({

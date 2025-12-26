@@ -14,6 +14,7 @@ const {
   TaxFilingTaxResultsRepository,
   TaxFilingManualEntryRepository,
   TaxFilingReviewStatusesRepository,
+  InterestRestrictionRepository,
 } = require('../repositories');
 const IncomeStatement = require('../models/IncomeStatement');
 const BalanceSheet = require('../models/BalanceSheet');
@@ -216,6 +217,8 @@ class TaxFilingService {
 
     // Load all related data from separate collections in parallel
     const DocumentExtraction = require('../models/DocumentExtraction');
+    const NotesToAccount = require('../models/NotesToAccount');
+    const NotesToAccountDetail = require('../models/NotesToAccountDetail');
     const [
       workflow,
       conversation,
@@ -232,7 +235,9 @@ class TaxFilingService {
       incomeStatements,
       balanceSheets,
       manufacturingAccounts,
-      documentExtractions,
+      notesToAccountParents,
+      notesToAccountDetails,
+      interestRestriction,
     ] = await Promise.all([
       new TaxFilingWorkflowRepository().getWorkflowByTaxFilingId(taxFilingId).catch(() => null),
       new TaxFilingConversationRepository().getConversationByTaxFilingId(taxFilingId).catch(() => null),
@@ -249,16 +254,21 @@ class TaxFilingService {
       IncomeStatement.getLatestByTaxFiling(taxFilingId).catch(() => null),
       BalanceSheet.getLatestByTaxFiling(taxFilingId).catch(() => null),
       ManufacturingAccount.getLatestByTaxFiling(taxFilingId).catch(() => null),
-      DocumentExtraction.getByTaxFiling(taxFilingId).catch(() => []),
+      NotesToAccount.find({ taxFilingId }).sort({ sequence: 1, createdAt: 1 }).lean().catch(() => []),
+      NotesToAccountDetail.find({ taxFilingId }).sort({ sequence: 1, createdAt: 1 }).lean().catch(() => []),
+      new InterestRestrictionRepository().getInterestRestrictionByTaxFilingId(taxFilingId).catch(() => null),
     ]);
 
-    // Aggregate financial items from new models
-    const aggregatedFinancialItems = this.aggregateFinancialItemsFromModels({
-      incomeStatements,
-      balanceSheets,
-      manufacturingAccounts,
-      legacyFinancialItems: financialItems,
+    // Combine NotesToAccount parents with their details to create flat array of notes
+    // Create a map of parentId -> parent for quick lookup
+    const parentsMap = new Map();
+    (notesToAccountParents || []).forEach((parent) => {
+      parentsMap.set(parent._id.toString(), parent);
     });
+
+    // Combine details with their parent's linkedItem info, sequence, and parentId
+    const notesToAccount =notesToAccountParents;
+
 
     // Process messages to ensure proper structure and restore workflow messages
     // All messages (chat + workflow) are stored in messages array - no conversationHistory
@@ -305,9 +315,6 @@ class TaxFilingService {
       // Document data
       uploadedFiles: documents?.uploadedFiles || [],
 
-      // Financial items - aggregated from new models
-      pLItems: aggregatedFinancialItems.pLItems,
-      bSItems: aggregatedFinancialItems.bSItems,
 
       // Review statuses - convert array back to Map format for frontend
       reviewStatuses: reviewStatuses?.statuses && reviewStatuses.statuses.length > 0
@@ -318,6 +325,21 @@ class TaxFilingService {
       dividendIncomeItems: dividends?.items || [],
       interestIncomeItems: interestIncome?.items || [],
       rentalIncomeItems: rentalIncome?.items || [],
+
+      // Interest restriction
+      interestRestrictionEntries: interestRestriction?.entries || [],
+      interestRestriction: interestRestriction ? {
+        entries: interestRestriction.entries || [],
+        computeMonthlyInterestRestriction: interestRestriction.computeMonthlyInterestRestriction || false,
+        interestLossSetOff: interestRestriction.interestLossSetOff || false,
+        selectedActivityType: interestRestriction.selectedActivityType || '',
+        totals: interestRestriction.totals || {
+          totalGrossExpenses: 0,
+          totalInvestments: 0,
+          interestDisallowed: 0,
+          totalInterestAllowable: 0,
+        },
+      } : null,
 
       // Capital allowance - convert assets to items format
       capitalAllowanceItems: capitalAllowance?.assets ? capitalAllowance.assets.map(asset => ({
@@ -351,9 +373,17 @@ class TaxFilingService {
         manufacturingAccount: manufacturingAccounts,
       },
 
-      // Full extraction records (DocumentExtraction) - for comparison view
-      documentExtractions: documentExtractions || [],
+      notesToAccount: notesToAccount,
+
+      // Income selections - return directly from TaxFiling model
+      incomeSelections: Array.isArray(taxFiling.incomeSelections) ? taxFiling.incomeSelections : [],
+      
+      // Also include full workflowData for backward compatibility
+      workflowData: taxFiling.workflowData || {},
     };
+
+    // Ensure incomeSelections is directly accessible on taxFiling object
+    taxFiling.incomeSelections = Array.isArray(taxFiling.incomeSelections) ? taxFiling.incomeSelections : [];
 
     return taxFiling;
   }
@@ -413,12 +443,24 @@ class TaxFilingService {
 
     // Handle financials field - split data into multiple collections
     const updateQuery = { ...updateData };
-    const financials = updateData.data.financials || {};
+    const financials = updateData.data?.financials || {};
+    
+    // Handle incomeSelections directly (store directly on TaxFiling model, not in workflowData)
+    const incomeSelections = updateData.data?.incomeSelections;
 
-    // Remove financials from main update query (will be handled separately)
+    // Remove financials and incomeSelections from main update query (will be handled separately)
     delete updateQuery.financials;
+    delete updateQuery.incomeSelections;
+    if (updateQuery.data) {
+      delete updateQuery.data.financials;
+    }
 
-    // Update main tax filing document (basic fields only)
+    // Add incomeSelections directly to update query (not nested in workflowData)
+    if (incomeSelections !== undefined) {
+      updateQuery.incomeSelections = incomeSelections;
+    }
+
+    // Update main tax filing document (incomeSelections is saved directly on the model)
     const updatedTaxFiling = await taxFilingRepo.update(taxFilingId, updateQuery);
 
     // Save data to separate collections in parallel
@@ -579,18 +621,42 @@ class TaxFilingService {
       );
     }
 
-    // 10. Adjustments
-    if (financials.adjustmentNotes !== undefined || financials.adjustmentsClaimsData !== undefined ||
-      financials.groupReliefItems !== undefined) {
-      const adjustmentsRepo = new TaxFilingAdjustmentsRepository();
+    // 9. Interest restriction
+    if (financials.interestRestrictionEntries !== undefined || financials.interestRestriction !== undefined) {
+      const interestRestrictionRepo = new InterestRestrictionRepository();
+      
+      // Get existing interest restriction to preserve metadata if only entries are being updated
+      const existingInterestRestriction = await interestRestrictionRepo.getInterestRestrictionByTaxFilingId(taxFilingId).catch(() => null);
+      
+      // Use interestRestriction object if provided, otherwise construct from entries and preserve existing metadata
+      const interestRestrictionData = financials.interestRestriction || {};
+      const entries = financials.interestRestrictionEntries !== undefined 
+        ? financials.interestRestrictionEntries 
+        : (interestRestrictionData.entries || existingInterestRestriction?.entries || []);
+      
       collectionUpdates.push(
-        adjustmentsRepo.upsertAdjustmentsByTaxFilingId(taxFilingId, {
-          adjustmentNotes: financials.adjustmentNotes,
-          adjustmentsClaimsData: financials.adjustmentsClaimsData,
-          groupReliefItems: financials.groupReliefItems,
+        interestRestrictionRepo.upsertInterestRestrictionByTaxFilingId(taxFilingId, {
+          entries: entries,
+          computeMonthlyInterestRestriction: interestRestrictionData.computeMonthlyInterestRestriction !== undefined 
+            ? interestRestrictionData.computeMonthlyInterestRestriction 
+            : (existingInterestRestriction?.computeMonthlyInterestRestriction ?? false),
+          interestLossSetOff: interestRestrictionData.interestLossSetOff !== undefined 
+            ? interestRestrictionData.interestLossSetOff 
+            : (existingInterestRestriction?.interestLossSetOff ?? false),
+          selectedActivityType: interestRestrictionData.selectedActivityType !== undefined 
+            ? interestRestrictionData.selectedActivityType 
+            : (existingInterestRestriction?.selectedActivityType || ''),
+          totals: interestRestrictionData.totals || existingInterestRestriction?.totals || {
+            totalGrossExpenses: 0,
+            totalInvestments: 0,
+            interestDisallowed: 0,
+            totalInterestAllowable: 0,
+          },
         })
       );
     }
+
+  
 
     // 11. Manual entry data
     if (financials.manualEntryData !== undefined) {
@@ -1173,6 +1239,63 @@ class TaxFilingService {
     }
 
     return { pLItems, bSItems };
+  }
+
+  /**
+   * Aggregate notes to account from NotesToAccount collection
+   * Converts array of notes to Map format grouped by itemIdOrKey
+   * @param {Array} notesToAccount - Array of notes from NotesToAccount collection
+   * @param {Object} legacyAdjustmentNotes - Legacy adjustment notes from TaxFilingAdjustments (for backward compatibility)
+   * @returns {Object} Map of itemIdOrKey to array of notes
+   */
+  static aggregateNotesToAccount(notesToAccount, legacyAdjustmentNotes) {
+    const aggregated = {};
+
+    // Process notes from NotesToAccount collection
+    if (Array.isArray(notesToAccount) && notesToAccount.length > 0) {
+      notesToAccount.forEach((note) => {
+        const itemIdOrKey = note.itemIdOrKey || 'standalone';
+        if (!aggregated[itemIdOrKey]) {
+          aggregated[itemIdOrKey] = [];
+        }
+
+        // Convert to AdjustmentNote format
+        aggregated[itemIdOrKey].push({
+          id: note._id ? note._id.toString() : note.id,
+          date: note.date || null,
+          payee: note.payee || '',
+          s390: note.s390 || false,
+          s60f: note.s60f || false,
+          absorb: note.absorb || 0,
+          amount: note.amount || 0,
+          description: note.description || '',
+          deductionItems: note.deductionItems || [],
+          linkedItem: note.linkedItem || undefined,
+          sequence: note.sequence || 0, // Preserve sequence
+        });
+      });
+    }
+
+    // Merge with legacy adjustment notes if they exist (for backward compatibility)
+    if (legacyAdjustmentNotes && typeof legacyAdjustmentNotes === 'object') {
+      // If legacy notes is a Map, convert to object
+      let legacyNotesObj = legacyAdjustmentNotes;
+      if (legacyAdjustmentNotes instanceof Map) {
+        legacyNotesObj = {};
+        legacyAdjustmentNotes.forEach((value, key) => {
+          legacyNotesObj[key] = value;
+        });
+      }
+
+      // Merge legacy notes (only if no notes exist for that key in new collection)
+      Object.entries(legacyNotesObj).forEach(([key, notes]) => {
+        if (!aggregated[key] || aggregated[key].length === 0) {
+          aggregated[key] = Array.isArray(notes) ? notes : [];
+        }
+      });
+    }
+
+    return aggregated;
   }
 }
 

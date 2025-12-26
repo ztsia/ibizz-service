@@ -36,6 +36,12 @@ const RentalIncomeItemSchema = new mongoose.Schema({
   claimCA: { type: Boolean, default: false },
   setOffRentalLoss: { type: Boolean, default: false },
   setOffCategory: { type: Boolean, default: false },
+  // Link to NotesToAccount parent record
+  notesToAccountId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'NotesToAccount',
+    index: true,
+  },
 }, { _id: false });
 
 const RentalIncomeSchema = new mongoose.Schema({

@@ -78,6 +78,11 @@ const taxFilingSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.Mixed,
     default: {}
   },
+  // Income selections - stored directly on TaxFiling model (not in workflowData)
+  incomeSelections: {
+    type: [mongoose.Schema.Types.Mixed],
+    default: []
+  },
   // Legacy financials field - kept for backward compatibility
   // Note: Data is now stored in separate collections (TaxFilingWorkflow, TaxFilingConversation, etc.)
   // This field may still be used for quick access to summary data

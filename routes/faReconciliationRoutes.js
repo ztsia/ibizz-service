@@ -2,9 +2,8 @@ const express = require('express')
 const { v4: uuidv4 } = require('uuid')
 const { computeReconciliation } = require('../services/faReconciliationService')
 const FAReconciliation = require('../models/FAReconciliation')
-const { auth: authenticate, authorize } = require('../middleware/auth')
-const { param, body, query } = require('express-validator')
-const errorHandler = require('../middleware/errorHandler')
+const { auth: authenticate } = require('../middleware/auth')
+const { param, body } = require('express-validator')
 
 const router = express.Router()
 const enabled = process.env.FA_RECON_ENABLED !== 'false'
@@ -22,7 +21,7 @@ const validateCreate = [
   body('direction').optional().isIn(['LESS', 'ADD'])
 ]
 
-router.get('/:taxFilingId', authenticate, authorize(['admin','tax_preparer']), validateId, async (req, res) => {
+router.get('/:taxFilingId', authenticate, validateId, async (req, res) => {
   try {
     if (!enabled) return res.status(404).json({ error: 'FA reconciliation disabled' })
     const taxFilingId = req.params.taxFilingId
@@ -40,7 +39,7 @@ router.get('/:taxFilingId', authenticate, authorize(['admin','tax_preparer']), v
   }
 })
 
-router.post('/:taxFilingId', authenticate, authorize(['admin','tax_preparer']), validateId, validateCreate, async (req, res) => {
+router.post('/:taxFilingId', authenticate, validateId, validateCreate, async (req, res) => {
   try {
     if (!enabled) return res.status(404).json({ error: 'FA reconciliation disabled' })
     const taxFilingId = req.params.taxFilingId
@@ -65,7 +64,7 @@ router.post('/:taxFilingId', authenticate, authorize(['admin','tax_preparer']), 
   }
 })
 
-router.put('/:taxFilingId/:itemId', authenticate, authorize(['admin','tax_preparer']), validateId, [
+router.put('/:taxFilingId/:itemId', authenticate, validateId, [
   param('itemId').isString().notEmpty(),
   ...validateCreate
 ], async (req, res) => {
@@ -94,7 +93,7 @@ router.put('/:taxFilingId/:itemId', authenticate, authorize(['admin','tax_prepar
   }
 })
 
-router.delete('/:taxFilingId/:itemId', authenticate, authorize(['admin','tax_preparer']), validateId, [
+router.delete('/:taxFilingId/:itemId', authenticate, validateId, [
   param('itemId').isString().notEmpty()
 ], async (req, res) => {
   try {
@@ -112,7 +111,7 @@ router.delete('/:taxFilingId/:itemId', authenticate, authorize(['admin','tax_pre
   }
 })
 
-router.get('/:taxFilingId/download', authenticate, authorize(['admin','tax_preparer']), validateId, async (req, res) => {
+router.get('/:taxFilingId/download', authenticate, validateId, async (req, res) => {
   try {
     if (!enabled) return res.status(404).json({ error: 'FA reconciliation disabled' })
     const taxFilingId = req.params.taxFilingId
@@ -133,7 +132,7 @@ router.get('/:taxFilingId/download', authenticate, authorize(['admin','tax_prepa
   }
 })
 
-router.get('/:taxFilingId/pdf', authenticate, authorize(['admin','tax_preparer']), validateId, async (req, res) => {
+router.get('/:taxFilingId/pdf', authenticate, validateId, async (req, res) => {
   try {
     if (!enabled) return res.status(404).json({ error: 'FA reconciliation disabled' })
     const taxFilingId = req.params.taxFilingId
