@@ -33,19 +33,14 @@ exports.getFormSubmission = ApiResponse.asyncHandler(async (req, res, next) => {
  * @desc    Get submission by year
  * @route   GET /api/forms/submissions/year/:year
  * @access  Private
+ * @query   templateId - form template ID to filter by
  * @query   companyIds - comma-separated list of company IDs to filter by
  */
 exports.getSubmissionByYear = ApiResponse.asyncHandler(async (req, res, next) => {
-    try {
-        const companyIds = req.query.companyIds ? req.query.companyIds.split(',').filter(Boolean) : null;
-        const submission = await FormService.getSubmissionByYear(parseInt(req.params.year), companyIds);
-        return ApiResponse.success(res, submission, 'Form submission retrieved successfully');
-    } catch (error) {
-        if (error.message === 'FORM_SUBMISSION_NOT_FOUND') {
-            return ApiResponse.error(res, ERROR_CODES.RESOURCE_NOT_FOUND, `No form submission found for year ${req.params.year}`);
-        }
-        throw error;
-    }
+    const companyIds = req.query.companyIds ? req.query.companyIds.split(',').filter(Boolean) : null;
+    const templateId = req.query.templateId || null;
+    const submission = await FormService.getSubmissionByYear(parseInt(req.params.year), companyIds, templateId);
+    return ApiResponse.success(res, submission, 'Form submission retrieved successfully');
 });
 
 /**

@@ -4,6 +4,7 @@ const ClientHistory = require('./ClientHistory');
 const clientSchema = new mongoose.Schema({
   // Flat Form Fields
   companyName: { type: String },
+  companyRegistrationNumber: { type: String },
   businessCode: { type: String },
   taxReferenceNo: { type: String },
   businessActivity: { type: String },
