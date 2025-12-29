@@ -19,16 +19,11 @@ const { auth, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Validation middleware
 const registerValidation = [
-  body('firstName')
+  body('name')
     .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage('First name must be between 2 and 50 characters'),
-  body('lastName')
-    .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage('Last name must be between 2 and 50 characters'),
+    .isLength({ min: 2, max: 100 })
+    .withMessage('Name must be between 2 and 100 characters'),
   body('email')
     .isEmail()
     .normalizeEmail()
@@ -59,16 +54,11 @@ const loginValidation = [
 ];
 
 const updateProfileValidation = [
-  body('firstName')
+  body('name')
     .optional()
     .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage('First name must be between 2 and 50 characters'),
-  body('lastName')
-    .optional()
-    .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage('Last name must be between 2 and 50 characters'),
+    .isLength({ min: 2, max: 100 })
+    .withMessage('Name must be between 2 and 100 characters'),
   body('phone')
     .optional()
     .matches(/^\+?[1-9]\d{1,14}$/)
@@ -91,16 +81,11 @@ const changePasswordValidation = [
 ];
 
 const updateUserValidation = [
-  body('firstName')
+  body('name')
     .optional()
     .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage('First name must be between 2 and 50 characters'),
-  body('lastName')
-    .optional()
-    .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage('Last name must be between 2 and 50 characters'),
+    .isLength({ min: 2, max: 100 })
+    .withMessage('Name must be between 2 and 100 characters'),
   body('email')
     .optional()
     .isEmail()

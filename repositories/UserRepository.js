@@ -144,7 +144,7 @@ class UserRepository extends BaseRepository {
     try {
       const cutoffDate = new Date();
       cutoffDate.setDate(cutoffDate.getDate() - days);
-      
+
       return await this.find({
         $or: [
           { lastLogin: { $lt: cutoffDate } },
@@ -249,16 +249,8 @@ class UserRepository extends BaseRepository {
       const regex = new RegExp(searchTerm, 'i');
       return await this.find({
         $or: [
-          { firstName: regex },
-          { lastName: regex },
-          { email: regex },
-          { $expr: {
-            $regexMatch: {
-              input: { $concat: ['$firstName', ' ', '$lastName'] },
-              regex: searchTerm,
-              options: 'i'
-            }
-          }}
+          { name: regex },
+          { email: regex }
         ]
       }, options);
     } catch (error) {

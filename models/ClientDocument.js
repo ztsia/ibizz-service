@@ -8,7 +8,7 @@ const clientDocumentSchema = new mongoose.Schema({
   },
   user: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    ref: 'SystemUser',
     required: true
   },
   // Document Information
@@ -66,12 +66,12 @@ const clientDocumentSchema = new mongoose.Schema({
   // Document Metadata
   uploadedBy: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    ref: 'SystemUser',
     required: true
   },
   reviewedBy: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User'
+    ref: 'SystemUser'
   },
   reviewedAt: {
     type: Date
@@ -94,7 +94,7 @@ const clientDocumentSchema = new mongoose.Schema({
     uploadedAt: Date,
     uploadedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
+      ref: 'SystemUser'
     }
   }],
   // Document Security
@@ -132,7 +132,7 @@ const clientDocumentSchema = new mongoose.Schema({
   },
   deletedBy: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User'
+    ref: 'SystemUser'
   }
 }, {
   timestamps: true,
@@ -141,12 +141,12 @@ const clientDocumentSchema = new mongoose.Schema({
 });
 
 // Virtual for file URL
-clientDocumentSchema.virtual('fileUrl').get(function() {
+clientDocumentSchema.virtual('fileUrl').get(function () {
   return `/api/documents/${this._id}/download`;
 });
 
 // Virtual for human readable file size
-clientDocumentSchema.virtual('fileSizeFormatted').get(function() {
+clientDocumentSchema.virtual('fileSizeFormatted').get(function () {
   const bytes = this.fileSize;
   if (bytes === 0) return '0 Bytes';
   const k = 1024;
@@ -165,29 +165,29 @@ clientDocumentSchema.index({ isActive: 1, isDeleted: 1 });
 clientDocumentSchema.index({ createdAt: -1 });
 
 // Pre-populate related data
-clientDocumentSchema.pre(/^find/, function(next) {
+clientDocumentSchema.pre(/^find/, function (next) {
   this.populate({
     path: 'client',
     select: 'name contactEmail'
   }).populate({
     path: 'uploadedBy',
-    select: 'firstName lastName email'
+    select: 'name email'
   }).populate({
     path: 'reviewedBy',
-    select: 'firstName lastName email'
+    select: 'name email'
   });
   next();
 });
 
 // Middleware to handle soft delete
-clientDocumentSchema.pre(/^find/, function(next) {
+clientDocumentSchema.pre(/^find/, function (next) {
   // Only find documents that are not deleted
   this.find({ isDeleted: { $ne: true } });
   next();
 });
 
 // Method to soft delete document
-clientDocumentSchema.methods.softDelete = function(deletedBy) {
+clientDocumentSchema.methods.softDelete = function (deletedBy) {
   this.isDeleted = true;
   this.deletedAt = new Date();
   this.deletedBy = deletedBy;
@@ -196,7 +196,7 @@ clientDocumentSchema.methods.softDelete = function(deletedBy) {
 };
 
 // Method to restore document
-clientDocumentSchema.methods.restore = function() {
+clientDocumentSchema.methods.restore = function () {
   this.isDeleted = false;
   this.deletedAt = undefined;
   this.deletedBy = undefined;
@@ -205,7 +205,7 @@ clientDocumentSchema.methods.restore = function() {
 };
 
 // Method to update status
-clientDocumentSchema.methods.updateStatus = function(status, reviewedBy = null) {
+clientDocumentSchema.methods.updateStatus = function (status, reviewedBy = null) {
   this.status = status;
   if (status === 'Completed') {
     this.completedDate = new Date();
@@ -218,12 +218,12 @@ clientDocumentSchema.methods.updateStatus = function(status, reviewedBy = null) 
 };
 
 // Static method to get documents by category
-clientDocumentSchema.statics.getByCategory = function(clientId, category) {
+clientDocumentSchema.statics.getByCategory = function (clientId, category) {
   return this.find({ client: clientId, category: category });
 };
 
 // Static method to get pending documents
-clientDocumentSchema.statics.getPendingDocuments = function(clientId) {
+clientDocumentSchema.statics.getPendingDocuments = function (clientId) {
   return this.find({ client: clientId, status: 'Pending' });
 };
 

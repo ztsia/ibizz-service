@@ -120,7 +120,7 @@ const lhdnSubmissionSchema = new mongoose.Schema({
     taxPaid: { type: Number, default: 0 },
     taxRefund: { type: Number, default: 0 },
     balanceTaxDue: { type: Number, default: 0 },
-    
+
     // SST/GST Related
     totalSales: { type: Number, default: 0 },
     taxableSales: { type: Number, default: 0 },
@@ -129,11 +129,11 @@ const lhdnSubmissionSchema = new mongoose.Schema({
     outputTax: { type: Number, default: 0 },
     inputTax: { type: Number, default: 0 },
     netTax: { type: Number, default: 0 },
-    
+
     // Withholding Tax Related
     totalPayments: { type: Number, default: 0 },
     withholdingTaxDeducted: { type: Number, default: 0 },
-    
+
     // Other amounts
     penalties: { type: Number, default: 0 },
     interest: { type: Number, default: 0 },
@@ -149,7 +149,7 @@ const lhdnSubmissionSchema = new mongoose.Schema({
       taxRate: { type: Number, default: 0 },
       taxAmount: { type: Number, default: 0 }
     }],
-    
+
     // Deduction breakdown
     deductionBreakdown: [{
       deductionType: { type: String },
@@ -158,7 +158,7 @@ const lhdnSubmissionSchema = new mongoose.Schema({
       allowableAmount: { type: Number },
       rejectedAmount: { type: Number, default: 0 }
     }],
-    
+
     // Tax breakdown
     taxBreakdown: [{
       taxType: { type: String },
@@ -166,7 +166,7 @@ const lhdnSubmissionSchema = new mongoose.Schema({
       taxRate: { type: Number, required: true },
       taxAmount: { type: Number, required: true }
     }],
-    
+
     // Payment breakdown
     paymentBreakdown: [{
       paymentType: {
@@ -254,20 +254,20 @@ const lhdnSubmissionSchema = new mongoose.Schema({
   workflow: {
     preparedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+      ref: 'SystemUser',
       required: true
     },
     reviewedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
+      ref: 'SystemUser'
     },
     approvedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
+      ref: 'SystemUser'
     },
     submittedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
+      ref: 'SystemUser'
     },
     preparationDate: { type: Date, default: Date.now },
     reviewDate: { type: Date },
@@ -280,7 +280,7 @@ const lhdnSubmissionSchema = new mongoose.Schema({
     comments: [{
       userId: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: 'User'
+        ref: 'SystemUser'
       },
       comment: { type: String },
       commentDate: { type: Date, default: Date.now },
@@ -377,12 +377,12 @@ lhdnSubmissionSchema.index({ 'compliance.isOverdue': 1 });
 lhdnSubmissionSchema.index({ isActive: 1 });
 
 // Virtual for submission identifier
-lhdnSubmissionSchema.virtual('submissionIdentifier').get(function() {
+lhdnSubmissionSchema.virtual('submissionIdentifier').get(function () {
   return `${this.submissionType.toUpperCase()}-${this.taxPeriod.year}-${this.submissionNumber}`;
 });
 
 // Virtual for formatted tax period
-lhdnSubmissionSchema.virtual('formattedTaxPeriod').get(function() {
+lhdnSubmissionSchema.virtual('formattedTaxPeriod').get(function () {
   const period = this.taxPeriod;
   if (period.month) {
     return `${period.month}/${period.year}`;
@@ -394,12 +394,12 @@ lhdnSubmissionSchema.virtual('formattedTaxPeriod').get(function() {
 });
 
 // Virtual for formatted total amount
-lhdnSubmissionSchema.virtual('formattedTotalAmount').get(function() {
+lhdnSubmissionSchema.virtual('formattedTotalAmount').get(function () {
   return `RM ${this.financialData.totalAmount.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`;
 });
 
 // Virtual for days until due
-lhdnSubmissionSchema.virtual('daysUntilDue').get(function() {
+lhdnSubmissionSchema.virtual('daysUntilDue').get(function () {
   const today = new Date();
   const dueDate = new Date(this.dueDate);
   const daysUntilDue = Math.floor((dueDate - today) / (1000 * 60 * 60 * 24));
@@ -407,7 +407,7 @@ lhdnSubmissionSchema.virtual('daysUntilDue').get(function() {
 });
 
 // Virtual for submission summary
-lhdnSubmissionSchema.virtual('submissionSummary').get(function() {
+lhdnSubmissionSchema.virtual('submissionSummary').get(function () {
   return {
     identifier: this.submissionIdentifier,
     type: this.submissionType,
@@ -422,7 +422,7 @@ lhdnSubmissionSchema.virtual('submissionSummary').get(function() {
 });
 
 // Virtual for compliance summary
-lhdnSubmissionSchema.virtual('complianceSummary').get(function() {
+lhdnSubmissionSchema.virtual('complianceSummary').get(function () {
   return {
     status: this.compliance.isOverdue ? 'overdue' : 'compliant',
     daysOverdue: this.compliance.daysOverdue,
@@ -434,7 +434,7 @@ lhdnSubmissionSchema.virtual('complianceSummary').get(function() {
 });
 
 // Pre-populate related data
-lhdnSubmissionSchema.pre(/^find/, function(next) {
+lhdnSubmissionSchema.pre(/^find/, function (next) {
   this.populate({
     path: 'clientId',
     select: 'name contactEmail companyRegistrationNumber'
@@ -449,16 +449,16 @@ lhdnSubmissionSchema.pre(/^find/, function(next) {
 });
 
 // Pre-save middleware to calculate compliance status
-lhdnSubmissionSchema.pre('save', function(next) {
+lhdnSubmissionSchema.pre('save', function (next) {
   // Calculate compliance status
   if (this.submissionDate && this.dueDate) {
     const submissionDate = new Date(this.submissionDate);
     const dueDate = new Date(this.dueDate);
-    
+
     if (submissionDate > dueDate) {
       this.compliance.isOverdue = true;
       this.compliance.daysOverdue = Math.ceil((submissionDate - dueDate) / (1000 * 60 * 60 * 24));
-      
+
       if (this.compliance.daysOverdue <= 30) {
         this.submissionStatus = 'late';
       } else {
@@ -470,7 +470,7 @@ lhdnSubmissionSchema.pre('save', function(next) {
       this.submissionStatus = 'on_time';
     }
   }
-  
+
   // Calculate financial totals
   if (this.breakdown) {
     // Calculate total income
@@ -478,95 +478,95 @@ lhdnSubmissionSchema.pre('save', function(next) {
       this.financialData.totalIncome = this.breakdown.incomeBreakdown
         .reduce((sum, item) => sum + item.amount, 0);
     }
-    
+
     // Calculate total deductions
     if (this.breakdown.deductionBreakdown) {
       this.financialData.totalDeductions = this.breakdown.deductionBreakdown
         .reduce((sum, item) => sum + (item.allowableAmount || item.amount), 0);
     }
-    
+
     // Calculate taxable income
     this.financialData.taxableIncome = this.financialData.totalIncome - this.financialData.totalDeductions;
-    
+
     // Calculate total tax
     if (this.breakdown.taxBreakdown) {
       this.financialData.taxPayable = this.breakdown.taxBreakdown
         .reduce((sum, item) => sum + item.taxAmount, 0);
     }
-    
+
     // Calculate balance due
     this.financialData.balanceTaxDue = this.financialData.taxPayable - this.financialData.taxPaid;
-    
+
     // Calculate total amount including penalties
-    this.financialData.totalAmount = this.financialData.balanceTaxDue + 
-                                     this.compliance.penaltyAmount + 
-                                     this.compliance.interestAmount;
+    this.financialData.totalAmount = this.financialData.balanceTaxDue +
+      this.compliance.penaltyAmount +
+      this.compliance.interestAmount;
   }
-  
+
   next();
 });
 
 // Method to submit to LHDN
-lhdnSubmissionSchema.methods.submitToLHDN = function(submittedBy) {
+lhdnSubmissionSchema.methods.submitToLHDN = function (submittedBy) {
   this.status = 'submitted';
   this.submissionDate = new Date();
   this.workflow.submittedBy = submittedBy;
   this.workflow.workflowStatus = 'submitted';
-  
+
   return this.save();
 };
 
 // Method to acknowledge submission
-lhdnSubmissionSchema.methods.acknowledge = function(acknowledgmentData) {
+lhdnSubmissionSchema.methods.acknowledge = function (acknowledgmentData) {
   this.status = 'acknowledged';
   this.acknowledgmentDate = new Date();
   this.acknowledgmentNumber = acknowledgmentData.acknowledgmentNumber;
   this.lhdnReferenceNumber = acknowledgmentData.referenceNumber;
-  
+
   if (acknowledgmentData.response) {
     this.lhdnResponse = {
       ...this.lhdnResponse,
       ...acknowledgmentData.response
     };
   }
-  
+
   return this.save();
 };
 
 // Method to accept submission
-lhdnSubmissionSchema.methods.accept = function(acceptanceData) {
+lhdnSubmissionSchema.methods.accept = function (acceptanceData) {
   this.status = 'accepted';
   this.processingDate = new Date();
   this.workflow.workflowStatus = 'completed';
-  
+
   if (acceptanceData.assessmentNotice) {
     this.lhdnResponse.assessmentNotice = acceptanceData.assessmentNotice;
   }
-  
+
   if (acceptanceData.refundNotice) {
     this.lhdnResponse.refundNotice = acceptanceData.refundNotice;
   }
-  
+
   return this.save();
 };
 
 // Method to reject submission
-lhdnSubmissionSchema.methods.reject = function(rejectionData) {
+lhdnSubmissionSchema.methods.reject = function (rejectionData) {
   this.status = 'rejected';
   this.processingDate = new Date();
-  
+
   this.lhdnResponse = {
     ...this.lhdnResponse,
     responseCode: rejectionData.responseCode,
     responseMessage: rejectionData.responseMessage,
     validationErrors: rejectionData.validationErrors || []
   };
-  
+
   return this.save();
 };
 
 // Method to create amendment
-lhdnSubmissionSchema.methods.createAmendment = function(amendmentData) {
+lhdnSubmissionSchema.methods.createAmendment = function (amendmentData) {
   const amendment = new this.constructor({
     ...this.toObject(),
     _id: new mongoose.Types.ObjectId(),
@@ -591,29 +591,29 @@ lhdnSubmissionSchema.methods.createAmendment = function(amendmentData) {
       preparationDate: new Date()
     }
   });
-  
+
   amendment.isNew = true;
   return amendment;
 };
 
 // Method to add comment
-lhdnSubmissionSchema.methods.addComment = function(commentData) {
+lhdnSubmissionSchema.methods.addComment = function (commentData) {
   this.workflow.comments.push({
     userId: commentData.userId,
     comment: commentData.comment,
     commentType: commentData.type || 'general',
     commentDate: new Date()
   });
-  
+
   return this.save();
 };
 
 // Method to approve submission
-lhdnSubmissionSchema.methods.approve = function(approverUserId, comments) {
+lhdnSubmissionSchema.methods.approve = function (approverUserId, comments) {
   this.workflow.approvedBy = approverUserId;
   this.workflow.approvalDate = new Date();
   this.workflow.workflowStatus = 'approved';
-  
+
   if (comments) {
     this.addComment({
       userId: approverUserId,
@@ -621,21 +621,21 @@ lhdnSubmissionSchema.methods.approve = function(approverUserId, comments) {
       type: 'approval'
     });
   }
-  
+
   return this.save();
 };
 
 // Method to calculate penalty
-lhdnSubmissionSchema.methods.calculatePenalty = function() {
+lhdnSubmissionSchema.methods.calculatePenalty = function () {
   if (!this.compliance.isOverdue) {
     return { penalty: 0, interest: 0 };
   }
-  
+
   const daysOverdue = this.compliance.daysOverdue;
   const taxAmount = this.financialData.balanceTaxDue;
   let penalty = 0;
   let interest = 0;
-  
+
   // Malaysian LHDN penalty structure (simplified)
   switch (this.submissionType) {
     case 'tax_return':
@@ -645,45 +645,45 @@ lhdnSubmissionSchema.methods.calculatePenalty = function() {
       } else {
         penalty = Math.min(taxAmount * 0.2, 2000); // 20% or RM2,000, whichever is lower
       }
-      
+
       // Interest on unpaid tax
       if (taxAmount > 0) {
         const annualRate = 0.05; // 5% per annum
         interest = taxAmount * annualRate * (daysOverdue / 365);
       }
       break;
-      
+
     case 'gst_return':
     case 'sst_return':
       // Fixed penalty for late filing
       penalty = Math.min(200 + (daysOverdue * 10), 2000);
-      
+
       // Interest on unpaid tax
       if (taxAmount > 0) {
         const annualRate = 0.06; // 6% per annum
         interest = taxAmount * annualRate * (daysOverdue / 365);
       }
       break;
-      
+
     case 'monthly_tax_deduction':
       penalty = Math.min(100 + (daysOverdue * 5), 1000);
       break;
-      
+
     default:
       penalty = Math.min(50 + (daysOverdue * 5), 500);
   }
-  
+
   this.compliance.penaltyAmount = penalty;
   this.compliance.interestAmount = interest;
-  
+
   return { penalty, interest };
 };
 
 // Method to validate submission
-lhdnSubmissionSchema.methods.validateSubmission = function() {
+lhdnSubmissionSchema.methods.validateSubmission = function () {
   const errors = [];
   const warnings = [];
-  
+
   // Required field validation
   if (!this.clientId) errors.push('Client ID is required');
   if (!this.entityId) errors.push('Entity ID is required');
@@ -691,38 +691,38 @@ lhdnSubmissionSchema.methods.validateSubmission = function() {
   if (!this.submissionNumber) errors.push('Submission number is required');
   if (!this.taxPeriod.year) errors.push('Tax period year is required');
   if (!this.dueDate) errors.push('Due date is required');
-  
+
   // Date validation
   if (this.submissionDate && this.submissionDate > new Date()) {
     errors.push('Submission date cannot be in the future');
   }
-  
+
   // Financial data validation
   if (this.financialData.taxableIncome < 0) {
     warnings.push('Taxable income is negative');
   }
-  
+
   if (this.financialData.balanceTaxDue < 0) {
     warnings.push('Balance tax due is negative (refund due)');
   }
-  
+
   // Supporting documents validation
   const requiredDocs = this.supportingDocuments.filter(doc => doc.isRequired);
   const submittedRequiredDocs = requiredDocs.filter(doc => doc.isSubmitted);
-  
+
   if (requiredDocs.length > submittedRequiredDocs.length) {
     errors.push('Not all required supporting documents have been submitted');
   }
-  
+
   // Warning validations
   if (this.compliance.isOverdue) {
     warnings.push(`Submission is ${this.compliance.daysOverdue} days overdue`);
   }
-  
+
   if (this.status === 'draft' && this.daysUntilDue < 7) {
     warnings.push('Submission due date is approaching');
   }
-  
+
   return {
     isValid: errors.length === 0,
     errors,
@@ -731,14 +731,14 @@ lhdnSubmissionSchema.methods.validateSubmission = function() {
 };
 
 // Static method to get submissions by entity
-lhdnSubmissionSchema.statics.getByEntity = function(entityId, entityType, options = {}) {
+lhdnSubmissionSchema.statics.getByEntity = function (entityId, entityType, options = {}) {
   const { submissionType, status, year, limit = 50, skip = 0 } = options;
   const query = { entityId, entityType, isActive: true };
-  
+
   if (submissionType) query.submissionType = submissionType;
   if (status) query.status = status;
   if (year) query['taxPeriod.year'] = year;
-  
+
   return this.find(query)
     .sort({ 'taxPeriod.year': -1, 'taxPeriod.month': -1, submissionDate: -1 })
     .limit(limit)
@@ -746,16 +746,16 @@ lhdnSubmissionSchema.statics.getByEntity = function(entityId, entityType, option
 };
 
 // Static method to get overdue submissions
-lhdnSubmissionSchema.statics.getOverdueSubmissions = function(options = {}) {
+lhdnSubmissionSchema.statics.getOverdueSubmissions = function (options = {}) {
   const { limit = 50, skip = 0, submissionType } = options;
   const query = {
     'compliance.isOverdue': true,
     status: { $in: ['draft', 'submitted', 'acknowledged'] },
     isActive: true
   };
-  
+
   if (submissionType) query.submissionType = submissionType;
-  
+
   return this.find(query)
     .sort({ 'compliance.daysOverdue': -1 })
     .limit(limit)
@@ -763,10 +763,10 @@ lhdnSubmissionSchema.statics.getOverdueSubmissions = function(options = {}) {
 };
 
 // Static method to get submission statistics
-lhdnSubmissionSchema.statics.getSubmissionStats = function(clientId, year) {
+lhdnSubmissionSchema.statics.getSubmissionStats = function (clientId, year) {
   const query = { clientId, isActive: true };
   if (year) query['taxPeriod.year'] = year;
-  
+
   return this.aggregate([
     { $match: query },
     {

@@ -4,7 +4,7 @@ const auditLogSchema = new mongoose.Schema({
   // Core Identification
   userId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User'
+    ref: 'SystemUser'
   },
   clientId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -529,14 +529,14 @@ auditLogSchema.index({ 'resource.resourceType': 1, 'resource.resourceId': 1, cre
 auditLogSchema.index({ 'security.riskLevel': 1, createdAt: -1 });
 
 // Virtual for audit log identifier
-auditLogSchema.virtual('auditId').get(function() {
+auditLogSchema.virtual('auditId').get(function () {
   return `AUDIT-${this.createdAt.getFullYear()}-${this._id.toString().slice(-8).toUpperCase()}`;
 });
 
 // Virtual for formatted execution time
-auditLogSchema.virtual('formattedExecutionTime').get(function() {
+auditLogSchema.virtual('formattedExecutionTime').get(function () {
   if (!this.performance?.executionTime) return 'N/A';
-  
+
   const time = this.performance.executionTime;
   if (time < 1000) return `${time} ms`;
   if (time < 60000) return `${(time / 1000).toFixed(2)} s`;
@@ -544,9 +544,9 @@ auditLogSchema.virtual('formattedExecutionTime').get(function() {
 });
 
 // Virtual for risk assessment
-auditLogSchema.virtual('riskAssessment').get(function() {
+auditLogSchema.virtual('riskAssessment').get(function () {
   let riskScore = 0;
-  
+
   // Base risk from severity
   switch (this.severity) {
     case 'critical': riskScore += 50; break;
@@ -555,22 +555,22 @@ auditLogSchema.virtual('riskAssessment').get(function() {
     case 'low': riskScore += 10; break;
     default: riskScore += 5;
   }
-  
+
   // Additional risk from security flags
   if (this.security?.securityFlags?.length > 0) {
     riskScore += this.security.securityFlags.length * 10;
   }
-  
+
   // Risk from failed actions
   if (this.result === 'failure' || this.result === 'error') {
     riskScore += 15;
   }
-  
+
   // Risk from sensitive data
   if (this.dataClassification?.containsPII || this.dataClassification?.containsFinancialData) {
     riskScore += 10;
   }
-  
+
   // Determine risk level
   if (riskScore >= 70) return 'critical';
   if (riskScore >= 50) return 'high';
@@ -579,7 +579,7 @@ auditLogSchema.virtual('riskAssessment').get(function() {
 });
 
 // Virtual for audit summary
-auditLogSchema.virtual('auditSummary').get(function() {
+auditLogSchema.virtual('auditSummary').get(function () {
   return {
     auditId: this.auditId,
     action: this.action,
@@ -598,7 +598,7 @@ auditLogSchema.virtual('auditSummary').get(function() {
 });
 
 // Pre-populate related data
-auditLogSchema.pre(/^find/, function(next) {
+auditLogSchema.pre(/^find/, function (next) {
   this.populate({
     path: 'userId',
     select: 'name email role'
@@ -613,56 +613,56 @@ auditLogSchema.pre(/^find/, function(next) {
 });
 
 // Pre-save middleware
-auditLogSchema.pre('save', function(next) {
+auditLogSchema.pre('save', function (next) {
   // Set retention dates based on data classification
   if (!this.retention?.deleteDate && this.dataClassification?.retentionPeriod) {
     const retentionDays = this.dataClassification.retentionPeriod;
     this.retention.deleteDate = new Date(Date.now() + retentionDays * 24 * 60 * 60 * 1000);
   }
-  
+
   // Set archive date (typically 1 year for active access)
   if (!this.retention?.archiveDate) {
     this.retention.archiveDate = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
   }
-  
+
   // Automatically detect PII and financial data
   if (this.changes?.fieldsChanged) {
     const sensitiveFields = ['email', 'phone', 'ic', 'passport', 'address', 'salary', 'income', 'tax', 'bank', 'account'];
-    const hasPII = this.changes.fieldsChanged.some(field => 
-      sensitiveFields.some(sensitive => 
+    const hasPII = this.changes.fieldsChanged.some(field =>
+      sensitiveFields.some(sensitive =>
         field.fieldName.toLowerCase().includes(sensitive) ||
         field.fieldPath?.toLowerCase().includes(sensitive)
       )
     );
-    
+
     if (hasPII) {
       this.dataClassification.containsPII = true;
-      if (['salary', 'income', 'tax', 'bank', 'account'].some(financial => 
-          this.changes.fieldsChanged.some(field => 
-            field.fieldName.toLowerCase().includes(financial)
-          )
-        )) {
+      if (['salary', 'income', 'tax', 'bank', 'account'].some(financial =>
+        this.changes.fieldsChanged.some(field =>
+          field.fieldName.toLowerCase().includes(financial)
+        )
+      )) {
         this.dataClassification.containsFinancialData = true;
       }
     }
   }
-  
+
   // Set confidentiality level based on data types
   if (this.dataClassification?.containsPII || this.dataClassification?.containsFinancialData) {
     if (this.dataClassification.confidentialityLevel === 'internal') {
       this.dataClassification.confidentialityLevel = 'confidential';
     }
   }
-  
+
   next();
 });
 
 // Method to add security flag
-auditLogSchema.methods.addSecurityFlag = function(flag, description) {
+auditLogSchema.methods.addSecurityFlag = function (flag, description) {
   if (!this.security.securityFlags.includes(flag)) {
     this.security.securityFlags.push(flag);
   }
-  
+
   if (description) {
     this.security.threatIndicators.push({
       indicator: flag,
@@ -670,11 +670,11 @@ auditLogSchema.methods.addSecurityFlag = function(flag, description) {
       description
     });
   }
-  
+
   // Update risk level
   const criticalFlags = ['data_exfiltration', 'unauthorized_access', 'privilege_escalation'];
   const highFlags = ['suspicious_activity', 'brute_force_attempt', 'malicious_payload'];
-  
+
   if (criticalFlags.includes(flag)) {
     this.security.riskLevel = 'critical';
     this.severity = 'critical';
@@ -684,64 +684,64 @@ auditLogSchema.methods.addSecurityFlag = function(flag, description) {
       this.severity = 'high';
     }
   }
-  
+
   return this.save();
 };
 
 // Method to add compliance flag
-auditLogSchema.methods.addComplianceFlag = function(regulation, requirement, status) {
+auditLogSchema.methods.addComplianceFlag = function (regulation, requirement, status) {
   this.security.complianceFlags.push({
     regulation,
     requirement,
     status
   });
-  
+
   if (status === 'non_compliant') {
     this.severity = 'high';
   }
-  
+
   return this.save();
 };
 
 // Method to archive audit log
-auditLogSchema.methods.archive = function(location) {
+auditLogSchema.methods.archive = function (location) {
   this.retention.isArchived = true;
   this.retention.archiveDate = new Date();
   if (location) {
     this.retention.archiveLocation = location;
   }
-  
+
   return this.save();
 };
 
 // Method to place legal hold
-auditLogSchema.methods.placeLegalHold = function(reason) {
+auditLogSchema.methods.placeLegalHold = function (reason) {
   this.retention.legalHold = true;
   this.retention.legalHoldReason = reason;
   this.retention.deleteDate = null; // Remove delete date while on legal hold
-  
+
   return this.save();
 };
 
 // Method to release legal hold
-auditLogSchema.methods.releaseLegalHold = function() {
+auditLogSchema.methods.releaseLegalHold = function () {
   this.retention.legalHold = false;
   this.retention.legalHoldReason = null;
-  
+
   // Recalculate delete date
   if (this.dataClassification?.retentionPeriod) {
     const retentionDays = this.dataClassification.retentionPeriod;
     this.retention.deleteDate = new Date(this.createdAt.getTime() + retentionDays * 24 * 60 * 60 * 1000);
   }
-  
+
   return this.save();
 };
 
 // Static method to get audit logs by user
-auditLogSchema.statics.getByUser = function(userId, options = {}) {
+auditLogSchema.statics.getByUser = function (userId, options = {}) {
   const { action, actionCategory, startDate, endDate, limit = 100, skip = 0 } = options;
   const query = { userId, isActive: true };
-  
+
   if (action) query.action = action;
   if (actionCategory) query.actionCategory = actionCategory;
   if (startDate || endDate) {
@@ -749,7 +749,7 @@ auditLogSchema.statics.getByUser = function(userId, options = {}) {
     if (startDate) query.createdAt.$gte = new Date(startDate);
     if (endDate) query.createdAt.$lte = new Date(endDate);
   }
-  
+
   return this.find(query)
     .sort({ createdAt: -1 })
     .limit(limit)
@@ -757,16 +757,16 @@ auditLogSchema.statics.getByUser = function(userId, options = {}) {
 };
 
 // Static method to get audit logs by resource
-auditLogSchema.statics.getByResource = function(resourceType, resourceId, options = {}) {
+auditLogSchema.statics.getByResource = function (resourceType, resourceId, options = {}) {
   const { action, limit = 50, skip = 0 } = options;
   const query = {
     'resource.resourceType': resourceType,
     'resource.resourceId': resourceId,
     isActive: true
   };
-  
+
   if (action) query.action = action;
-  
+
   return this.find(query)
     .sort({ createdAt: -1 })
     .limit(limit)
@@ -774,7 +774,7 @@ auditLogSchema.statics.getByResource = function(resourceType, resourceId, option
 };
 
 // Static method to get security events
-auditLogSchema.statics.getSecurityEvents = function(options = {}) {
+auditLogSchema.statics.getSecurityEvents = function (options = {}) {
   const { riskLevel, securityFlag, limit = 100, skip = 0 } = options;
   const query = {
     $or: [
@@ -785,10 +785,10 @@ auditLogSchema.statics.getSecurityEvents = function(options = {}) {
     ],
     isActive: true
   };
-  
+
   if (riskLevel) query['security.riskLevel'] = riskLevel;
   if (securityFlag) query['security.securityFlags'] = securityFlag;
-  
+
   return this.find(query)
     .sort({ createdAt: -1 })
     .limit(limit)
@@ -796,7 +796,7 @@ auditLogSchema.statics.getSecurityEvents = function(options = {}) {
 };
 
 // Static method to get compliance audit trail
-auditLogSchema.statics.getComplianceAuditTrail = function(regulation, options = {}) {
+auditLogSchema.statics.getComplianceAuditTrail = function (regulation, options = {}) {
   const { startDate, endDate, status, limit = 200, skip = 0 } = options;
   const query = {
     $or: [
@@ -806,14 +806,14 @@ auditLogSchema.statics.getComplianceAuditTrail = function(regulation, options = 
     ],
     isActive: true
   };
-  
+
   if (status) query['security.complianceFlags.status'] = status;
   if (startDate || endDate) {
     query.createdAt = {};
     if (startDate) query.createdAt.$gte = new Date(startDate);
     if (endDate) query.createdAt.$lte = new Date(endDate);
   }
-  
+
   return this.find(query)
     .sort({ createdAt: -1 })
     .limit(limit)
@@ -821,10 +821,10 @@ auditLogSchema.statics.getComplianceAuditTrail = function(regulation, options = 
 };
 
 // Static method to get performance statistics
-auditLogSchema.statics.getPerformanceStats = function(period = 'day') {
+auditLogSchema.statics.getPerformanceStats = function (period = 'day') {
   const now = new Date();
   let startDate;
-  
+
   switch (period) {
     case 'hour':
       startDate = new Date(now.getTime() - 60 * 60 * 1000);
@@ -841,7 +841,7 @@ auditLogSchema.statics.getPerformanceStats = function(period = 'day') {
     default:
       startDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   }
-  
+
   return this.aggregate([
     {
       $match: {
@@ -869,10 +869,10 @@ auditLogSchema.statics.getPerformanceStats = function(period = 'day') {
 };
 
 // Static method to get audit statistics
-auditLogSchema.statics.getAuditStats = function(period = 'day') {
+auditLogSchema.statics.getAuditStats = function (period = 'day') {
   const now = new Date();
   let startDate;
-  
+
   switch (period) {
     case 'day':
       startDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
@@ -886,7 +886,7 @@ auditLogSchema.statics.getAuditStats = function(period = 'day') {
     default:
       startDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   }
-  
+
   return this.aggregate([
     {
       $match: {
@@ -919,7 +919,7 @@ auditLogSchema.statics.getAuditStats = function(period = 'day') {
 };
 
 // Static method to get logs for deletion (past retention period)
-auditLogSchema.statics.getLogsForDeletion = function() {
+auditLogSchema.statics.getLogsForDeletion = function () {
   return this.find({
     'retention.deleteDate': { $lt: new Date() },
     'retention.legalHold': { $ne: true },
@@ -928,7 +928,7 @@ auditLogSchema.statics.getLogsForDeletion = function() {
 };
 
 // Static method to get logs for archival
-auditLogSchema.statics.getLogsForArchival = function() {
+auditLogSchema.statics.getLogsForArchival = function () {
   return this.find({
     'retention.archiveDate': { $lt: new Date() },
     'retention.isArchived': false,

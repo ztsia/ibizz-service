@@ -32,8 +32,8 @@ const NotesToAccountDetailSchema = new mongoose.Schema(
     // Sequence for ordering within parent
     sequence: { type: Number, default: 0 },
     // Metadata
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
   },
   {
     timestamps: true,
@@ -52,7 +52,7 @@ NotesToAccountDetailSchema.index({ taxFilingId: 1, createdAt: -1 });
 NotesToAccountDetailSchema.index({ payee: 'text', description: 'text' });
 
 // Pre-save hook to ensure notesToAccountId is always set to parentId
-NotesToAccountDetailSchema.pre('save', function(next) {
+NotesToAccountDetailSchema.pre('save', function (next) {
   if (this.parentId) {
     this.notesToAccountId = this.parentId;
   }

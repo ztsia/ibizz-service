@@ -243,17 +243,17 @@ const eInvoiceSchema = new mongoose.Schema({
   workflow: {
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+      ref: 'SystemUser',
       required: true
     },
     approvedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
+      ref: 'SystemUser'
     },
     approvalDate: { type: Date },
     submittedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
+      ref: 'SystemUser'
     },
     submissionDate: { type: Date },
     workflowStatus: {
@@ -325,12 +325,12 @@ eInvoiceSchema.index({ 'buyer.registrationNumber': 1 });
 eInvoiceSchema.index({ isActive: 1 });
 
 // Virtual for formatted total amount
-eInvoiceSchema.virtual('formattedTotalAmount').get(function() {
+eInvoiceSchema.virtual('formattedTotalAmount').get(function () {
   return `${this.currency} ${this.totals.finalAmount.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`;
 });
 
 // Virtual for invoice age
-eInvoiceSchema.virtual('invoiceAge').get(function() {
+eInvoiceSchema.virtual('invoiceAge').get(function () {
   const today = new Date();
   const invoiceDate = new Date(this.invoiceDate);
   const ageInDays = Math.floor((today - invoiceDate) / (1000 * 60 * 60 * 24));
@@ -338,7 +338,7 @@ eInvoiceSchema.virtual('invoiceAge').get(function() {
 });
 
 // Virtual for days until due
-eInvoiceSchema.virtual('daysUntilDue').get(function() {
+eInvoiceSchema.virtual('daysUntilDue').get(function () {
   const today = new Date();
   const dueDate = new Date(this.dueDate);
   const daysUntilDue = Math.floor((dueDate - today) / (1000 * 60 * 60 * 24));
@@ -346,10 +346,10 @@ eInvoiceSchema.virtual('daysUntilDue').get(function() {
 });
 
 // Virtual for payment status summary
-eInvoiceSchema.virtual('paymentStatusSummary').get(function() {
+eInvoiceSchema.virtual('paymentStatusSummary').get(function () {
   const payment = this.paymentInformation;
   const outstanding = this.totals.finalAmount - (payment?.paidAmount || 0);
-  
+
   return {
     status: payment?.paymentStatus || 'pending',
     totalAmount: this.totals.finalAmount,
@@ -360,7 +360,7 @@ eInvoiceSchema.virtual('paymentStatusSummary').get(function() {
 });
 
 // Virtual for invoice summary
-eInvoiceSchema.virtual('invoiceSummary').get(function() {
+eInvoiceSchema.virtual('invoiceSummary').get(function () {
   return {
     invoiceNumber: this.invoiceNumber,
     type: this.invoiceType,
@@ -376,10 +376,10 @@ eInvoiceSchema.virtual('invoiceSummary').get(function() {
 });
 
 // Virtual for tax summary
-eInvoiceSchema.virtual('taxSummary').get(function() {
+eInvoiceSchema.virtual('taxSummary').get(function () {
   const taxBreakdown = this.taxBreakdown || [];
   const summary = {};
-  
+
   taxBreakdown.forEach(tax => {
     const key = `${tax.taxType}_${tax.taxRate}`;
     if (!summary[key]) {
@@ -393,12 +393,12 @@ eInvoiceSchema.virtual('taxSummary').get(function() {
     summary[key].taxableAmount += tax.taxableAmount;
     summary[key].taxAmount += tax.taxAmount;
   });
-  
+
   return Object.values(summary);
 });
 
 // Pre-populate related data
-eInvoiceSchema.pre(/^find/, function(next) {
+eInvoiceSchema.pre(/^find/, function (next) {
   this.populate({
     path: 'clientId',
     select: 'name contactEmail companyRegistrationNumber'
@@ -413,7 +413,7 @@ eInvoiceSchema.pre(/^find/, function(next) {
 });
 
 // Pre-save middleware to calculate totals
-eInvoiceSchema.pre('save', function(next) {
+eInvoiceSchema.pre('save', function (next) {
   // Calculate line item totals
   this.lineItems.forEach(item => {
     item.subtotal = item.quantity * item.unitPrice;
@@ -422,35 +422,35 @@ eInvoiceSchema.pre('save', function(next) {
     item.taxAmount = item.netAmount * (item.taxRate / 100);
     item.totalAmount = item.netAmount + item.taxAmount;
   });
-  
+
   // Calculate invoice totals
   const subtotal = this.lineItems.reduce((sum, item) => sum + item.subtotal, 0);
   const totalDiscount = this.lineItems.reduce((sum, item) => sum + item.discountAmount, 0);
   const netAmount = this.lineItems.reduce((sum, item) => sum + item.netAmount, 0);
   const totalTax = this.lineItems.reduce((sum, item) => sum + item.taxAmount, 0);
-  
+
   // Add additional charges
   const additionalChargesTotal = this.additionalCharges.reduce((sum, charge) => {
     charge.taxAmount = charge.taxable ? charge.amount * (charge.taxRate / 100) : 0;
     return sum + charge.amount + charge.taxAmount;
   }, 0);
-  
+
   this.totals.subtotalAmount = subtotal;
   this.totals.totalDiscountAmount = totalDiscount;
   this.totals.netAmount = netAmount;
   this.totals.totalTaxAmount = totalTax;
   this.totals.totalAmount = netAmount + totalTax + additionalChargesTotal;
   this.totals.finalAmount = this.totals.totalAmount + (this.totals.roundingAmount || 0);
-  
+
   // Update outstanding amount
   if (this.paymentInformation) {
     this.paymentInformation.outstandingAmount = this.totals.finalAmount - (this.paymentInformation.paidAmount || 0);
   }
-  
+
   // Generate tax breakdown
   this.taxBreakdown = [];
   const taxGroups = {};
-  
+
   this.lineItems.forEach(item => {
     if (item.taxAmount > 0) {
       const key = `SST_${item.taxRate}`;
@@ -466,60 +466,60 @@ eInvoiceSchema.pre('save', function(next) {
       taxGroups[key].taxAmount += item.taxAmount;
     }
   });
-  
+
   this.taxBreakdown = Object.values(taxGroups);
-  
+
   next();
 });
 
 // Method to submit to LHDN
-eInvoiceSchema.methods.submitToLHDN = function() {
+eInvoiceSchema.methods.submitToLHDN = function () {
   this.lhdnDetails.status = 'submitted';
   this.lhdnDetails.submissionDate = new Date();
   this.workflow.workflowStatus = 'submitted';
-  
+
   return this.save();
 };
 
 // Method to approve invoice
-eInvoiceSchema.methods.approve = function(approverUserId) {
+eInvoiceSchema.methods.approve = function (approverUserId) {
   this.workflow.approvedBy = approverUserId;
   this.workflow.approvalDate = new Date();
   this.workflow.workflowStatus = 'approved';
-  
+
   return this.save();
 };
 
 // Method to cancel invoice
-eInvoiceSchema.methods.cancel = function(reason) {
+eInvoiceSchema.methods.cancel = function (reason) {
   this.lhdnDetails.status = 'cancelled';
   this.lhdnDetails.cancellationDate = new Date();
   this.lhdnDetails.statusReason = reason;
-  
+
   return this.save();
 };
 
 // Method to record payment
-eInvoiceSchema.methods.recordPayment = function(paymentData) {
+eInvoiceSchema.methods.recordPayment = function (paymentData) {
   const payment = this.paymentInformation;
   payment.paidAmount = (payment.paidAmount || 0) + paymentData.amount;
   payment.paidDate = paymentData.date || new Date();
   payment.paymentReference = paymentData.reference;
-  
+
   const outstanding = this.totals.finalAmount - payment.paidAmount;
   payment.outstandingAmount = outstanding;
-  
+
   if (outstanding <= 0) {
     payment.paymentStatus = 'paid';
   } else if (payment.paidAmount > 0) {
     payment.paymentStatus = 'partial';
   }
-  
+
   return this.save();
 };
 
 // Method to create credit note
-eInvoiceSchema.methods.createCreditNote = function(creditData) {
+eInvoiceSchema.methods.createCreditNote = function (creditData) {
   const creditNote = new this.constructor({
     ...this.toObject(),
     _id: new mongoose.Types.ObjectId(),
@@ -540,26 +540,26 @@ eInvoiceSchema.methods.createCreditNote = function(creditData) {
       description: creditData.reason
     }]
   });
-  
+
   creditNote.isNew = true;
   return creditNote;
 };
 
 // Method to add attachment
-eInvoiceSchema.methods.addAttachment = function(attachmentData) {
+eInvoiceSchema.methods.addAttachment = function (attachmentData) {
   this.attachments.push({
     ...attachmentData,
     uploadDate: new Date()
   });
-  
+
   return this.save();
 };
 
 // Method to validate invoice
-eInvoiceSchema.methods.validateInvoice = function() {
+eInvoiceSchema.methods.validateInvoice = function () {
   const errors = [];
   const warnings = [];
-  
+
   // Required field validation
   if (!this.invoiceNumber) errors.push('Invoice number is required');
   if (!this.invoiceDate) errors.push('Invoice date is required');
@@ -567,37 +567,37 @@ eInvoiceSchema.methods.validateInvoice = function() {
   if (!this.supplier.name) errors.push('Supplier name is required');
   if (!this.buyer.name) errors.push('Buyer name is required');
   if (!this.lineItems || this.lineItems.length === 0) errors.push('At least one line item is required');
-  
+
   // Date validation
   if (this.dueDate < this.invoiceDate) {
     errors.push('Due date cannot be before invoice date');
   }
-  
+
   // Line item validation
   this.lineItems.forEach((item, index) => {
     if (!item.description) errors.push(`Line item ${index + 1}: Description is required`);
     if (item.quantity <= 0) errors.push(`Line item ${index + 1}: Quantity must be greater than 0`);
     if (item.unitPrice < 0) errors.push(`Line item ${index + 1}: Unit price cannot be negative`);
   });
-  
+
   // Business validation
   if (this.totals.finalAmount <= 0) {
     errors.push('Invoice total amount must be greater than 0');
   }
-  
+
   // Warning validations
   if (this.invoiceAge > 365) {
     warnings.push('Invoice is over 1 year old');
   }
-  
+
   if (this.daysUntilDue < 0 && this.paymentInformation?.paymentStatus !== 'paid') {
     warnings.push('Invoice is overdue');
   }
-  
+
   if (!this.supplier.taxNumber && this.totals.totalTaxAmount > 0) {
     warnings.push('Supplier tax number missing for taxable invoice');
   }
-  
+
   return {
     isValid: errors.length === 0,
     errors,
@@ -606,10 +606,10 @@ eInvoiceSchema.methods.validateInvoice = function() {
 };
 
 // Static method to get invoices by entity
-eInvoiceSchema.statics.getByEntity = function(entityId, entityType, options = {}) {
+eInvoiceSchema.statics.getByEntity = function (entityId, entityType, options = {}) {
   const { invoiceType, status, startDate, endDate, limit = 50, skip = 0 } = options;
   const query = { entityId, entityType, isActive: true };
-  
+
   if (invoiceType) query.invoiceType = invoiceType;
   if (status) query['lhdnDetails.status'] = status;
   if (startDate || endDate) {
@@ -617,7 +617,7 @@ eInvoiceSchema.statics.getByEntity = function(entityId, entityType, options = {}
     if (startDate) query.invoiceDate.$gte = new Date(startDate);
     if (endDate) query.invoiceDate.$lte = new Date(endDate);
   }
-  
+
   return this.find(query)
     .sort({ invoiceDate: -1 })
     .limit(limit)
@@ -625,25 +625,25 @@ eInvoiceSchema.statics.getByEntity = function(entityId, entityType, options = {}
 };
 
 // Static method to get overdue invoices
-eInvoiceSchema.statics.getOverdueInvoices = function(options = {}) {
+eInvoiceSchema.statics.getOverdueInvoices = function (options = {}) {
   const { limit = 50, skip = 0 } = options;
   const today = new Date();
-  
+
   return this.find({
     dueDate: { $lt: today },
     'paymentInformation.paymentStatus': { $in: ['pending', 'partial'] },
     isActive: true
   })
-  .sort({ dueDate: 1 })
-  .limit(limit)
-  .skip(skip);
+    .sort({ dueDate: 1 })
+    .limit(limit)
+    .skip(skip);
 };
 
 // Static method to get revenue statistics
-eInvoiceSchema.statics.getRevenueStats = function(entityId, entityType, period = 'month') {
+eInvoiceSchema.statics.getRevenueStats = function (entityId, entityType, period = 'month') {
   const now = new Date();
   let startDate;
-  
+
   switch (period) {
     case 'week':
       startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -657,7 +657,7 @@ eInvoiceSchema.statics.getRevenueStats = function(entityId, entityType, period =
     default:
       startDate = new Date(now.getFullYear(), now.getMonth(), 1);
   }
-  
+
   return this.aggregate([
     {
       $match: {

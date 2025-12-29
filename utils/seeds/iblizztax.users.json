@@ -1,0 +1,262 @@
+[{
+  "_id": {
+    "$oid": "6919b3ef98660172275a0006"
+  },
+  "name": "System Admin",
+  "email": "admin@example.com",
+  "contactNumber": "+60 12-345 6789",
+  "role": "admin",
+  "status": "ACTIVE",
+  "passwordHash": "637376b6e1921e2a1234657e665a648599c8b78afb464e0573e9928c61a701e8",
+  "createdAt": {
+    "$date": "2025-11-16T11:22:23.238Z"
+  },
+  "updatedAt": {
+    "$date": "2025-11-17T09:06:15.403Z"
+  },
+  "address": {
+    "country": "Malaysia"
+  },
+  "creditBalance": 0,
+  "creditStatus": "active",
+  "firstName": "Admin",
+  "isActive": true,
+  "lastCreditUpdate": {
+    "$date": "2025-11-17T08:47:47.163Z"
+  },
+  "lastName": "User",
+  "password": "$2a$04$Ld6svkCjZiMyUC/HFUpQuO.ewPh0zxb1/E1xKi3keXcI4y7a455oe",
+  "lastLogin": {
+    "$date": "2025-11-17T09:06:15.403Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6919b3ef98660172275a000a"
+  },
+  "name": "Tax Agent",
+  "email": "taxagent@example.com",
+  "contactNumber": "+60 11-987 6543",
+  "role": "Tax Agent",
+  "status": "ACTIVE",
+  "passwordHash": "637376b6e1921e2a1234657e665a648599c8b78afb464e0573e9928c61a701e8",
+  "createdAt": {
+    "$date": "2025-11-16T11:22:23.298Z"
+  },
+  "updatedAt": {
+    "$date": "2025-11-16T20:50:35.319Z"
+  },
+  "lastLoginTime": {
+    "$date": "2025-11-16T20:50:35.318Z"
+  },
+  "creditBalance": 0,
+  "creditStatus": "active"
+},
+{
+  "_id": {
+    "$oid": "691a8ff142fab29438344fa3"
+  },
+  "name": "CHENG JIA LE",
+  "email": "jialecheng0502@gmail.com",
+  "contactNumber": "+601135243395",
+  "role": "Admin",
+  "status": "ACTIVE",
+  "passwordHash": "1460dd302e002554e6914c269923135d550fb766ac0a8bf1eb36fb5855ee9e9e",
+  "creditBalance": 0,
+  "creditStatus": "active",
+  "createdAt": {
+    "$date": "2025-11-17T03:01:05.505Z"
+  },
+  "updatedAt": {
+    "$date": "2025-12-24T02:13:22.134Z"
+  },
+  "lastLoginTime": {
+    "$date": "2025-12-01T03:19:51.678Z"
+  },
+  "lastLogin": {
+    "$date": "2025-12-24T02:13:22.133Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "691ae1f683e429dcac326d6a"
+  },
+  "firstName": "kaiwei",
+  "lastName": "test",
+  "email": "kaiwei@test.com",
+  "password": "$2a$04$Y9dMQR/Iey8lS2dq1lOcn.6auUI3VM89.Ja/emF1qp9iE3lz1ZUdu",
+  "role": "admin",
+  "address": {
+    "country": "Malaysia"
+  },
+  "isActive": true,
+  "lastLoginIP": null,
+  "creditBalance": 0,
+  "creditStatus": "active",
+  "lastCreditUpdate": {
+    "$date": "2025-11-17T08:51:02.785Z"
+  },
+  "createdAt": {
+    "$date": "2025-11-17T08:51:02.796Z"
+  },
+  "updatedAt": {
+    "$date": "2025-11-19T07:17:09.131Z"
+  },
+  "__v": 0,
+  "lastLogin": {
+    "$date": "2025-11-19T07:17:09.130Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "691be2ec42fab2943834c6e6"
+  },
+  "name": "Shelley",
+  "email": "shelley@email.com",
+  "role": "Admin",
+  "status": "ACTIVE",
+  "passwordHash": "4670b3a3f77c6b5279e28c0ccc6764ff91994a5c0050ce02b41d207305e9f98c",
+  "creditBalance": 0,
+  "creditStatus": "active",
+  "createdAt": {
+    "$date": "2025-11-18T03:07:24.701Z"
+  },
+  "updatedAt": {
+    "$date": "2025-12-26T03:30:23.951Z"
+  },
+  "lastLoginTime": {
+    "$date": "2025-12-02T07:57:08.661Z"
+  },
+  "lastLogin": {
+    "$date": "2025-12-26T03:30:23.949Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "691d70513e2f4630c866958d"
+  },
+  "firstName": "admin123",
+  "lastName": "admin123",
+  "email": "admin123@example.com",
+  "password": "$2a$04$EuC5wSoQnQ8vLtf3lyJDx.W3Jy0Tdn0SAWeIfaCWBPUdPICCUy5EC",
+  "role": "admin",
+  "address": {
+    "country": "Malaysia"
+  },
+  "isActive": true,
+  "lastLoginIP": null,
+  "creditBalance": 0,
+  "creditStatus": "active",
+  "lastCreditUpdate": {
+    "$date": "2025-11-19T07:22:57.804Z"
+  },
+  "createdAt": {
+    "$date": "2025-11-19T07:22:57.805Z"
+  },
+  "updatedAt": {
+    "$date": "2025-11-25T05:47:30.604Z"
+  },
+  "__v": 0,
+  "lastLogin": {
+    "$date": "2025-11-25T05:47:30.592Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "692014bd3dd7a74518b7df4f"
+  },
+  "name": "Jamie",
+  "email": "jamie@email.com",
+  "role": "Admin",
+  "status": "ACTIVE",
+  "passwordHash": "4670b3a3f77c6b5279e28c0ccc6764ff91994a5c0050ce02b41d207305e9f98c",
+  "creditBalance": 0,
+  "creditStatus": "active",
+  "createdAt": {
+    "$date": "2025-11-21T07:29:01.864Z"
+  },
+  "updatedAt": {
+    "$date": "2025-12-18T02:11:17.650Z"
+  },
+  "lastLoginTime": {
+    "$date": "2025-12-02T07:48:45.769Z"
+  },
+  "lastLogin": {
+    "$date": "2025-12-18T02:11:17.649Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "692014e73dd7a74518b7df54"
+  },
+  "name": "Lee SY",
+  "email": "leesy@email.com",
+  "role": "Admin",
+  "status": "ACTIVE",
+  "passwordHash": "4670b3a3f77c6b5279e28c0ccc6764ff91994a5c0050ce02b41d207305e9f98c",
+  "creditBalance": 0,
+  "creditStatus": "active",
+  "createdAt": {
+    "$date": "2025-11-21T07:29:43.061Z"
+  },
+  "updatedAt": {
+    "$date": "2025-12-18T02:10:47.839Z"
+  },
+  "lastLoginTime": {
+    "$date": "2025-12-03T00:56:51.772Z"
+  },
+  "lastLogin": {
+    "$date": "2025-12-18T02:10:47.836Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6925771d02a0a2a075c32433"
+  },
+  "firstName": "Demo",
+  "lastName": "User",
+  "email": "demo.user@example.com",
+  "password": "$2a$04$0uZzxW8bJ2gdAvlUWXI9.O57sgsY7GnxY/SiZ2tg3XOkFNX8yDs6C",
+  "role": "admin",
+  "address": {
+    "country": "Malaysia"
+  },
+  "isActive": true,
+  "lastLoginIP": null,
+  "creditBalance": 0,
+  "creditStatus": "active",
+  "lastCreditUpdate": {
+    "$date": "2025-11-25T09:30:05.852Z"
+  },
+  "createdAt": {
+    "$date": "2025-11-25T09:30:05.854Z"
+  },
+  "updatedAt": {
+    "$date": "2025-11-25T09:30:05.854Z"
+  },
+  "__v": 0
+},
+{
+  "_id": {
+    "$oid": "6929480e3dd7a74518b96774"
+  },
+  "name": "Shelley A",
+  "email": "shelleya@email.com",
+  "role": "Admin",
+  "status": "ACTIVE",
+  "passwordHash": "4670b3a3f77c6b5279e28c0ccc6764ff91994a5c0050ce02b41d207305e9f98c",
+  "creditBalance": 0,
+  "creditStatus": "active",
+  "createdAt": {
+    "$date": "2025-11-28T06:58:22.597Z"
+  },
+  "updatedAt": {
+    "$date": "2025-12-23T23:07:23.202Z"
+  },
+  "lastLoginTime": {
+    "$date": "2025-12-02T07:58:14.802Z"
+  },
+  "lastLogin": {
+    "$date": "2025-12-23T23:07:23.201Z"
+  }
+}]
