@@ -26,7 +26,7 @@ const taxFilingSchema = new mongoose.Schema({
   },
   filingType: {
     type: String,
-    enum: ['Form C', 'individual', 'partnership', 'corporate'],
+    enum: ['Form C', 'CP204', 'individual', 'partnership', 'corporate'],
     required: true
   },
   filingStatus: {
@@ -38,6 +38,19 @@ const taxFilingSchema = new mongoose.Schema({
     type: String,
     enum: ['pending', 'submitted', 'acknowledged', 'rejected'],
     default: 'pending'
+  },
+  reviewStage: {
+    type: String,
+    enum: ['internal', 'client', null],
+    default: null
+  },
+  isAmendment: {
+    type: Boolean,
+    default: false
+  },
+  amendmentOf: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'TaxFiling'
   },
   currentWorkflowStep: {
     type: String
@@ -140,6 +153,7 @@ taxFilingSchema.index({ clientId: 1, taxYear: 1 }, { unique: true, sparse: true 
 taxFilingSchema.index({ userId: 1 });
 taxFilingSchema.index({ filingStatus: 1 });
 taxFilingSchema.index({ submissionStatus: 1 });
+taxFilingSchema.index({ reviewStage: 1 });
 taxFilingSchema.index({ taxYear: 1 });
 taxFilingSchema.index({ filingType: 1 });
 taxFilingSchema.index({ createdAt: -1 });

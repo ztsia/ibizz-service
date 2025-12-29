@@ -649,11 +649,186 @@ class TaxFilingRepository extends BaseRepository {
         }
       ]);
 
+      // Compute UI status from composite fields (overall, not grouped by form type)
       const statusStats = await this.aggregate([
         { $match: matchStage },
         {
+          $addFields: {
+            uiStatus: {
+              $switch: {
+                branches: [
+                  // Draft (no review stage)
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'draft'] },
+                      { $or: [
+                        { $eq: ['$reviewStage', null] },
+                        { $not: ['$reviewStage'] }
+                      ]}
+                    ]}, 
+                    then: 'draft' 
+                  },
+                  // Internal Review
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'review'] },
+                      { $eq: ['$reviewStage', 'internal'] }
+                    ]}, 
+                    then: 'internal_review' 
+                  },
+                  // Internal Rejected
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'rejected'] },
+                      { $eq: ['$reviewStage', 'internal'] }
+                    ]}, 
+                    then: 'internal_rejected' 
+                  },
+                  // Internal Approved
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'approved'] },
+                      { $eq: ['$reviewStage', 'internal'] }
+                    ]}, 
+                    then: 'internal_approved' 
+                  },
+                  // Client Review
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'review'] },
+                      { $eq: ['$reviewStage', 'client'] }
+                    ]}, 
+                    then: 'client_review' 
+                  },
+                  // Client Rejected
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'rejected'] },
+                      { $eq: ['$reviewStage', 'client'] }
+                    ]}, 
+                    then: 'client_rejected' 
+                  },
+                  // Client Approved
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'approved'] },
+                      { $eq: ['$reviewStage', 'client'] }
+                    ]}, 
+                    then: 'client_approved' 
+                  },
+                  // Submitted to LHDN
+                  { 
+                    case: { $eq: ['$filingStatus', 'submitted'] }, 
+                    then: 'submitted' 
+                  },
+                  // Fallback for legacy in_progress status
+                  { 
+                    case: { $eq: ['$filingStatus', 'in_progress'] }, 
+                    then: 'internal_review' 
+                  }
+                ],
+                default: 'draft'
+              }
+            }
+          }
+        },
+        {
           $group: {
-            _id: '$filingStatus',
+            _id: '$uiStatus',
+            count: { $sum: 1 }
+          }
+        }
+      ]);
+
+      // Compute UI status from composite fields grouped by filing type (for pie charts)
+      const statusByFormType = await this.aggregate([
+        { $match: matchStage },
+        {
+          $addFields: {
+            uiStatus: {
+              $switch: {
+                branches: [
+                  // Draft (no review stage)
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'draft'] },
+                      { $or: [
+                        { $eq: ['$reviewStage', null] },
+                        { $not: ['$reviewStage'] }
+                      ]}
+                    ]}, 
+                    then: 'draft' 
+                  },
+                  // Internal Review
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'review'] },
+                      { $eq: ['$reviewStage', 'internal'] }
+                    ]}, 
+                    then: 'internal_review' 
+                  },
+                  // Internal Rejected
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'rejected'] },
+                      { $eq: ['$reviewStage', 'internal'] }
+                    ]}, 
+                    then: 'internal_rejected' 
+                  },
+                  // Internal Approved
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'approved'] },
+                      { $eq: ['$reviewStage', 'internal'] }
+                    ]}, 
+                    then: 'internal_approved' 
+                  },
+                  // Client Review
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'review'] },
+                      { $eq: ['$reviewStage', 'client'] }
+                    ]}, 
+                    then: 'client_review' 
+                  },
+                  // Client Rejected
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'rejected'] },
+                      { $eq: ['$reviewStage', 'client'] }
+                    ]}, 
+                    then: 'client_rejected' 
+                  },
+                  // Client Approved
+                  { 
+                    case: { $and: [
+                      { $eq: ['$filingStatus', 'approved'] },
+                      { $eq: ['$reviewStage', 'client'] }
+                    ]}, 
+                    then: 'client_approved' 
+                  },
+                  // Submitted to LHDN
+                  { 
+                    case: { $eq: ['$filingStatus', 'submitted'] }, 
+                    then: 'submitted' 
+                  },
+                  // Fallback for legacy in_progress status
+                  { 
+                    case: { $eq: ['$filingStatus', 'in_progress'] }, 
+                    then: 'internal_review' 
+                  }
+                ],
+                default: 'draft'
+              }
+            }
+          }
+        },
+        {
+          $group: {
+            _id: {
+              filingType: '$filingType',
+              uiStatus: '$uiStatus'
+            },
             count: { $sum: 1 }
           }
         }
@@ -671,7 +846,8 @@ class TaxFilingRepository extends BaseRepository {
           avgProgress: 0
         },
         filingTypeDistribution: filingTypeStats,
-        statusDistribution: statusStats
+        statusDistribution: statusStats,
+        statusByFormType: statusByFormType
       };
     } catch (error) {
       throw new Error(`Failed to get tax filing statistics: ${error.message}`);
