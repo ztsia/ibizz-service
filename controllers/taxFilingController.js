@@ -175,7 +175,8 @@ const getTaxFilingStatistics = ApiResponse.asyncHandler(async (req, res, next) =
   const filters = {
     taxYear: req.query.taxYear,
     filingType: req.query.filingType,
-    clientId: req.query.clientId
+    clientId: req.query.clientId,
+    financialPeriodEnd: req.query.financialPeriodEnd
   };
 
   try {
@@ -224,6 +225,20 @@ const getTaxFilingProgress = ApiResponse.asyncHandler(async (req, res, next) => 
   }
 });
 
+/**
+ * @desc    Get available financial period ends
+ * @route   GET /api/tax-filings/financial-period-ends
+ * @access  Private
+ */
+const getFinancialPeriodEnds = ApiResponse.asyncHandler(async (req, res, next) => {
+  try {
+    const periodEnds = await TaxFilingService.getAvailableFinancialPeriodEnds(req.user.role, req.user.id);
+    return ApiResponse.success(res, periodEnds, 'Financial period ends retrieved successfully');
+  } catch (error) {
+    throw error;
+  }
+});
+
 module.exports = {
   createTaxFiling,
   getTaxFilings,
@@ -234,5 +249,6 @@ module.exports = {
   submitTaxFiling,
   getTaxFilingStatistics,
   getTaxFilingsByClient,
-  getTaxFilingProgress
+  getTaxFilingProgress,
+  getFinancialPeriodEnds
 };
