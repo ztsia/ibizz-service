@@ -48,6 +48,8 @@ const InterestIncomeRepository = require('./InterestIncomeRepository');
 const InterestRestrictionRepository = require('./InterestRestrictionRepository');
 const RentalIncomeRepository = require('./RentalIncomeRepository');
 const CapitalAllowanceRepository = require('./CapitalAllowanceRepository');
+const FixedAssetRepository = require('./FixedAssetRepository');
+const HirePurchaseRepository = require('./HirePurchaseRepository');
 
 // Business Entities
 const CompanyRepository = require('./CompanyRepository');
@@ -118,6 +120,8 @@ module.exports = {
   InterestRestrictionRepository,
   RentalIncomeRepository,
   CapitalAllowanceRepository,
+  FixedAssetRepository,
+  HirePurchaseRepository,
   
   // Business Entities
   CompanyRepository,
@@ -159,6 +163,8 @@ module.exports = {
   createInterestRestrictionRepository: () => new InterestRestrictionRepository(),
   createRentalIncomeRepository: () => new RentalIncomeRepository(),
   createCapitalAllowanceRepository: () => new CapitalAllowanceRepository(),
+  createFixedAssetRepository: () => new FixedAssetRepository(),
+  createHirePurchaseRepository: () => new HirePurchaseRepository(),
   createTaxFormRepository: () => new TaxFormRepository(),
   createFormFieldRepository: () => new FormFieldRepository(),
   createFormCRepository: () => new FormCRepository(),

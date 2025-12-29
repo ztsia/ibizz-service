@@ -32,7 +32,7 @@ const getDividendIncome = async (req, res) => {
     // Calculate totals
     const items = dividends.items || [];
     const totals = {
-      totalInterestIncurred: 0, // This would be calculated based on business logic
+      totalInterestIncurred: Number(dividends.totalInterestIncurred) || 0,
       totalGross: items.reduce((sum, item) => sum + (Number(item.gross) || 0), 0),
       totalTax: items.reduce((sum, item) => sum + (Number(item.taxAtSource) || 0), 0),
       totalNet: items.reduce((sum, item) => {
@@ -61,7 +61,7 @@ const getDividendIncome = async (req, res) => {
 const upsertDividendIncome = async (req, res) => {
   try {
     const { taxFilingId } = req.params;
-    const { items } = req.body;
+    const { items, totalInterestIncurred } = req.body;
 
     if (!taxFilingId || !mongoose.Types.ObjectId.isValid(taxFilingId)) {
       return ApiResponse.validationError(res, [{ msg: 'Valid taxFilingId is required' }]);
@@ -86,11 +86,12 @@ const upsertDividendIncome = async (req, res) => {
     });
 
     const dividendsRepo = new TaxFilingDividendsRepository();
-    const result = await dividendsRepo.upsertDividendsByTaxFilingId(taxFilingId, processedItems);
+    const savedInterestIncurred = Number(totalInterestIncurred) || 0;
+    const result = await dividendsRepo.upsertDividendsByTaxFilingId(taxFilingId, processedItems, savedInterestIncurred);
 
     // Calculate totals
     const totals = {
-      totalInterestIncurred: 0,
+      totalInterestIncurred: savedInterestIncurred,
       totalGross: processedItems.reduce((sum, item) => sum + (Number(item.gross) || 0), 0),
       totalTax: processedItems.reduce((sum, item) => sum + (Number(item.taxAtSource) || 0), 0),
       totalNet: processedItems.reduce((sum, item) => {

@@ -10,13 +10,15 @@ const FixedAssetSchema = new mongoose.Schema({
   clientId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Client',
-    required: true,
+    required: false, // Made optional to support manual entry without client lookup
     index: true,
   },
+  // Custom ID for frontend compatibility (e.g., fa_1234567890_abc123)
+  customId: { type: String, index: true, sparse: true },
   // Basic Information
-  description: { type: String, required: true },
-  assetType: { type: String, required: true },
-  yearAcquired: { type: Number, required: true },
+  description: { type: String, required: false, default: '' },
+  assetType: { type: String, required: false, default: 'Plant & Machinery' },
+  yearAcquired: { type: Number, required: false, default: () => new Date().getFullYear() },
   dateAcquired: { type: String },
   depreciationRate: { type: Number, default: 20 },
   remarks: { type: String },

@@ -31,7 +31,7 @@ class TaxFilingDividendsRepository extends BaseRepository {
    * @param {Array} items - Dividend items array
    * @returns {Promise<Object>} Created or updated dividends
    */
-  async upsertDividendsByTaxFilingId(taxFilingId, items) {
+  async upsertDividendsByTaxFilingId(taxFilingId, items, totalInterestIncurred = 0) {
     try {
       // Ensure all items have unique IDs using MongoDB ObjectId
       const processedItems = (items || []).map((item) => {
@@ -49,6 +49,7 @@ class TaxFilingDividendsRepository extends BaseRepository {
         {
           taxFilingId,
           items: processedItems,
+          totalInterestIncurred: Number(totalInterestIncurred) || 0,
           updatedAt: new Date(),
         },
         {

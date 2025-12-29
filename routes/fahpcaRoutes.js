@@ -269,15 +269,18 @@ router.post('/ca/commit/:fileId', async (req, res) => {
 // Manual Asset CRUD Operations
 // ============================================
 
-// In-memory storage for manual assets (will be replaced with database in production)
-const manualAssets = {
-  fa: new Map(),
-  hp: new Map(),
-  ca: new Map(),
-}
+// MongoDB Repositories for persistent storage
+const FixedAssetRepository = require('../repositories/FixedAssetRepository')
+const HirePurchaseRepository = require('../repositories/HirePurchaseRepository')
+const CapitalAllowanceRepository = require('../repositories/CapitalAllowanceRepository')
 
-// CA Settings storage
-const caSettings = new Map()
+const faRepo = new FixedAssetRepository()
+const hpRepo = new HirePurchaseRepository()
+const caRepo = new CapitalAllowanceRepository()
+
+// CA Settings - stored in CapitalAllowance collection with taxFilingId
+// For now, we'll use a simple in-memory cache that gets populated from DB
+const caSettingsCache = new Map()
 
 // Helper to generate unique ID
 const generateId = (prefix) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
@@ -310,194 +313,170 @@ const paginateResults = (items, page = 1, pageSize = 10) => {
 // ============================================
 
 // Get all FA assets
-router.get('/assets/fa', (req, res) => {
-  const { taxFilingId, fileId, page, pageSize, limit } = req.query
-  const assets = Array.from(manualAssets.fa.values()).filter(a => {
-    if (taxFilingId && a.taxFilingId !== taxFilingId) return false
-    if (fileId && a.fileId !== fileId) return false
-    return true
-  })
-  
-  // Apply pagination if requested
-  const paginationSize = pageSize || limit || 10
-  if (page || pageSize || limit) {
-    const paginated = paginateResults(assets, page, paginationSize)
-    return res.json({ 
-      success: true, 
-      assets: paginated.items,
-      pagination: paginated.pagination
-    })
+router.get('/assets/fa', async (req, res) => {
+  try {
+    const { taxFilingId, fileId, page, pageSize, limit } = req.query
+    
+    if (!taxFilingId) {
+      return res.json({ success: true, assets: [] })
+    }
+    
+    let assets = await faRepo.getByTaxFilingId(taxFilingId)
+    
+    // Filter by fileId if provided
+    if (fileId) {
+      assets = assets.filter(a => a.fileId === fileId)
+    }
+    
+    // Map MongoDB _id to id for frontend compatibility
+    assets = assets.map(a => ({
+      ...a,
+      id: a.customId || a._id.toString(),
+      recordType: 'fixedAsset',
+    }))
+    
+    // Apply pagination if requested
+    const paginationSize = pageSize || limit || 10
+    if (page || pageSize || limit) {
+      const paginated = paginateResults(assets, page, paginationSize)
+      return res.json({ 
+        success: true, 
+        assets: paginated.items,
+        pagination: paginated.pagination
+      })
+    }
+    
+    // Return all assets if no pagination requested (backward compatibility)
+    res.json({ success: true, assets })
+  } catch (error) {
+    console.error('Error fetching FA assets:', error)
+    res.status(500).json({ error: error.message || 'Failed to fetch FA assets' })
   }
-  
-  // Return all assets if no pagination requested (backward compatibility)
-  res.json({ success: true, assets })
 })
 
 // Get single FA asset
-router.get('/assets/fa/:id', (req, res) => {
-  const asset = manualAssets.fa.get(req.params.id)
-  if (!asset) return res.status(404).json({ error: 'Asset not found' })
-  res.json({ success: true, asset })
+router.get('/assets/fa/:id', async (req, res) => {
+  try {
+    const asset = await faRepo.getById(req.params.id)
+    if (!asset) return res.status(404).json({ error: 'Asset not found' })
+    
+    // Map for frontend compatibility
+    const result = {
+      ...asset,
+      id: asset.customId || asset._id.toString(),
+      recordType: 'fixedAsset',
+    }
+    res.json({ success: true, asset: result })
+  } catch (error) {
+    console.error('Error fetching FA asset:', error)
+    res.status(500).json({ error: error.message || 'Failed to fetch FA asset' })
+  }
 })
 
 // Create FA asset
-router.post('/assets/fa', (req, res) => {
-  const id = generateId('fa')
-  const asset = {
-    id,
-    recordType: 'fixedAsset',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    ...req.body,
-  }
-  manualAssets.fa.set(id, asset)
-  
-  // If linked to HP, create/update HP record
-  if (asset.isHP) {
-    const hpId = asset.linkedHPId || generateId('hp')
-    const hpAsset = {
-      id: hpId,
-      recordType: 'hirePurchase',
-      linkedFAId: id,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      description: asset.description,
-      assetType: asset.assetType,
-      yearAcquired: asset.yearAcquired,
-      dateAcquired: asset.dateAcquired,
-      taxFilingId: asset.taxFilingId,
-      fileId: asset.fileId,
-      // HP-specific fields from FA
-      financingBank: asset.financingBank,
-      interestMethod: asset.interestMethod,
-      purchasePrice: asset.purchasePrice,
-      downPayment: asset.downPayment,
-      financeCharges: asset.financeCharges,
-      loanPeriodMonths: asset.loanPeriodMonths,
-      monthlyPrincipal: asset.monthlyPrincipal,
-      monthlyInterest: asset.monthlyInterest,
-      principalBalanceBF: asset.principalBalanceBF,
-      interestBalanceBF: asset.interestBalanceBF,
-      loanPeriodBalance: asset.loanPeriodBalance,
-      principalPaid: asset.principalPaid,
-      interestPaid: asset.interestPaid,
-      installmentPaid: asset.installmentPaid,
-      interestRebate: asset.interestRebate,
+router.post('/assets/fa', async (req, res) => {
+  try {
+    const assetData = {
+      ...req.body,
+      recordType: 'fixedAsset',
     }
-    manualAssets.hp.set(hpId, hpAsset)
-    asset.linkedHPId = hpId
-  }
-  
-  // If linked to CA, create/update CA record
-  if (asset.claimCA) {
-    const caId = asset.linkedCAId || generateId('ca')
-    const caAsset = {
-      id: caId,
-      recordType: 'capitalAllowance',
-      linkedFAId: id,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      description: asset.description,
-      assetType: asset.assetType,
-      yearAcquired: asset.yearAcquired,
-      dateAcquired: asset.dateAcquired,
-      taxFilingId: asset.taxFilingId,
-      fileId: asset.fileId,
-      // CA-specific fields
-      usageType: asset.usageType,
-      condition: asset.condition,
-      qualifyingCost: asset.qualifyingCost,
-      iaPercentage: asset.iaPercentage,
-      aaPercentage: asset.aaPercentage,
-      qualifyingCostBF: asset.qualifyingCostBF,
-      qualifyingCostAddition: asset.qualifyingCostAddition,
-      residueValueBF: asset.residueValueBF,
-      claimRestrictedPercentage: asset.claimRestrictedPercentage,
-      claimRestrictedAmount: asset.claimRestrictedAmount,
-      specialClaimType: asset.specialClaimType,
-      notionalAllowanceApplied: asset.notionalAllowanceApplied,
-      para71Sch3Applied: asset.para71Sch3Applied,
+    
+    const asset = await faRepo.createAsset(assetData)
+    
+    // If linked to HP, create HP record
+    if (asset.isHP && req.body.taxFilingId) {
+      const hpData = {
+        taxFilingId: req.body.taxFilingId,
+        linkedFAId: asset.id,
+        description: asset.description,
+        assetType: asset.assetType,
+        yearAcquired: asset.yearAcquired,
+        dateAcquired: asset.dateAcquired,
+        financingBank: req.body.financingBank,
+        interestMethod: req.body.interestMethod,
+        purchasePrice: req.body.purchasePrice,
+        downPayment: req.body.downPayment,
+        financeCharges: req.body.financeCharges,
+        loanPeriodMonths: req.body.loanPeriodMonths,
+        monthlyPrincipal: req.body.monthlyPrincipal,
+        monthlyInterest: req.body.monthlyInterest,
+        principalBalanceBF: req.body.principalBalanceBF,
+        interestBalanceBF: req.body.interestBalanceBF,
+        loanPeriodBalance: req.body.loanPeriodBalance,
+        principalPaid: req.body.principalPaid,
+        interestPaid: req.body.interestPaid,
+        installmentPaid: req.body.installmentPaid,
+        interestRebate: req.body.interestRebate,
+      }
+      const hpAsset = await hpRepo.createAsset(hpData)
+      asset.linkedHPId = hpAsset.id
+      // Update FA with HP link
+      await faRepo.updateAsset(asset.id, { linkedHPId: hpAsset.id, hpRecordId: hpAsset._id })
     }
-    manualAssets.ca.set(caId, caAsset)
-    asset.linkedCAId = caId
+    
+    res.status(201).json({ success: true, asset })
+  } catch (error) {
+    console.error('Error creating FA asset:', error)
+    res.status(500).json({ error: error.message || 'Failed to create FA asset' })
   }
-  
-  res.status(201).json({ success: true, asset })
 })
 
 // Update FA asset
-router.put('/assets/fa/:id', (req, res) => {
-  const existing = manualAssets.fa.get(req.params.id)
-  if (!existing) return res.status(404).json({ error: 'Asset not found' })
-  
-  const updated = {
-    ...existing,
-    ...req.body,
-    id: existing.id,
-    createdAt: existing.createdAt,
-    updatedAt: new Date().toISOString(),
+router.put('/assets/fa/:id', async (req, res) => {
+  try {
+    const updated = await faRepo.updateAsset(req.params.id, req.body)
+    if (!updated) return res.status(404).json({ error: 'Asset not found' })
+    
+    // Sync linked HP if exists
+    if (updated.linkedHPId || updated.hpRecordId) {
+      const hpId = updated.linkedHPId || updated.hpRecordId?.toString()
+      if (hpId) {
+        await hpRepo.updateAsset(hpId, {
+          description: updated.description,
+          assetType: updated.assetType,
+          yearAcquired: updated.yearAcquired,
+          dateAcquired: updated.dateAcquired,
+          financingBank: req.body.financingBank,
+          interestMethod: req.body.interestMethod,
+          purchasePrice: req.body.purchasePrice,
+          downPayment: req.body.downPayment,
+          financeCharges: req.body.financeCharges,
+          loanPeriodMonths: req.body.loanPeriodMonths,
+          monthlyPrincipal: req.body.monthlyPrincipal,
+          monthlyInterest: req.body.monthlyInterest,
+          principalPaid: req.body.principalPaid,
+          interestPaid: req.body.interestPaid,
+        })
+      }
+    }
+    
+    res.json({ success: true, asset: updated })
+  } catch (error) {
+    console.error('Error updating FA asset:', error)
+    res.status(500).json({ error: error.message || 'Failed to update FA asset' })
   }
-  manualAssets.fa.set(req.params.id, updated)
-  
-  // Sync linked HP if exists
-  if (updated.linkedHPId && manualAssets.hp.has(updated.linkedHPId)) {
-    const hp = manualAssets.hp.get(updated.linkedHPId)
-    manualAssets.hp.set(updated.linkedHPId, {
-      ...hp,
-      description: updated.description,
-      assetType: updated.assetType,
-      yearAcquired: updated.yearAcquired,
-      dateAcquired: updated.dateAcquired,
-      financingBank: updated.financingBank,
-      interestMethod: updated.interestMethod,
-      purchasePrice: updated.purchasePrice,
-      downPayment: updated.downPayment,
-      financeCharges: updated.financeCharges,
-      loanPeriodMonths: updated.loanPeriodMonths,
-      monthlyPrincipal: updated.monthlyPrincipal,
-      monthlyInterest: updated.monthlyInterest,
-      principalPaid: updated.principalPaid,
-      interestPaid: updated.interestPaid,
-      updatedAt: new Date().toISOString(),
-    })
-  }
-  
-  // Sync linked CA if exists
-  if (updated.linkedCAId && manualAssets.ca.has(updated.linkedCAId)) {
-    const ca = manualAssets.ca.get(updated.linkedCAId)
-    manualAssets.ca.set(updated.linkedCAId, {
-      ...ca,
-      description: updated.description,
-      assetType: updated.assetType,
-      yearAcquired: updated.yearAcquired,
-      dateAcquired: updated.dateAcquired,
-      qualifyingCost: updated.qualifyingCost,
-      iaPercentage: updated.iaPercentage,
-      aaPercentage: updated.aaPercentage,
-      updatedAt: new Date().toISOString(),
-    })
-  }
-  
-  res.json({ success: true, asset: updated })
 })
 
 // Delete FA asset
-router.delete('/assets/fa/:id', (req, res) => {
-  const existing = manualAssets.fa.get(req.params.id)
-  if (!existing) return res.status(404).json({ error: 'Asset not found' })
-  
-  // Remove linked HP if exists
-  if (existing.linkedHPId) {
-    manualAssets.hp.delete(existing.linkedHPId)
+router.delete('/assets/fa/:id', async (req, res) => {
+  try {
+    const existing = await faRepo.getById(req.params.id)
+    if (!existing) return res.status(404).json({ error: 'Asset not found' })
+    
+    // Remove linked HP if exists
+    if (existing.linkedHPId || existing.hpRecordId) {
+      const hpId = existing.linkedHPId || existing.hpRecordId?.toString()
+      if (hpId) {
+        await hpRepo.deleteAsset(hpId)
+      }
+    }
+    
+    await faRepo.deleteAsset(req.params.id)
+    res.json({ success: true, message: 'Asset deleted' })
+  } catch (error) {
+    console.error('Error deleting FA asset:', error)
+    res.status(500).json({ error: error.message || 'Failed to delete FA asset' })
   }
-  
-  // Remove linked CA if exists
-  if (existing.linkedCAId) {
-    manualAssets.ca.delete(existing.linkedCAId)
-  }
-  
-  manualAssets.fa.delete(req.params.id)
-  res.json({ success: true, message: 'Asset deleted' })
 })
 
 // ============================================
@@ -505,372 +484,431 @@ router.delete('/assets/fa/:id', (req, res) => {
 // ============================================
 
 // Get all HP assets
-router.get('/assets/hp', (req, res) => {
-  const { taxFilingId, fileId, page, pageSize, limit } = req.query
-  const assets = Array.from(manualAssets.hp.values()).filter(a => {
-    if (taxFilingId && a.taxFilingId !== taxFilingId) return false
-    if (fileId && a.fileId !== fileId) return false
-    return true
-  })
-  
-  // Apply pagination if requested
-  const paginationSize = pageSize || limit || 10
-  if (page || pageSize || limit) {
-    const paginated = paginateResults(assets, page, paginationSize)
-    return res.json({ 
-      success: true, 
-      assets: paginated.items,
-      pagination: paginated.pagination
-    })
+router.get('/assets/hp', async (req, res) => {
+  try {
+    const { taxFilingId, fileId, page, pageSize, limit } = req.query
+    
+    if (!taxFilingId) {
+      return res.json({ success: true, assets: [] })
+    }
+    
+    let assets = await hpRepo.getByTaxFilingId(taxFilingId)
+    
+    // Filter by fileId if provided
+    if (fileId) {
+      assets = assets.filter(a => a.fileId === fileId)
+    }
+    
+    // Map MongoDB _id to id for frontend compatibility
+    assets = assets.map(a => ({
+      ...a,
+      id: a.customId || a._id.toString(),
+      recordType: 'hirePurchase',
+    }))
+    
+    // Apply pagination if requested
+    const paginationSize = pageSize || limit || 10
+    if (page || pageSize || limit) {
+      const paginated = paginateResults(assets, page, paginationSize)
+      return res.json({ 
+        success: true, 
+        assets: paginated.items,
+        pagination: paginated.pagination
+      })
+    }
+    
+    // Return all assets if no pagination requested (backward compatibility)
+    res.json({ success: true, assets })
+  } catch (error) {
+    console.error('Error fetching HP assets:', error)
+    res.status(500).json({ error: error.message || 'Failed to fetch HP assets' })
   }
-  
-  // Return all assets if no pagination requested (backward compatibility)
-  res.json({ success: true, assets })
 })
 
 // Get single HP asset
-router.get('/assets/hp/:id', (req, res) => {
-  const asset = manualAssets.hp.get(req.params.id)
-  if (!asset) return res.status(404).json({ error: 'Asset not found' })
-  res.json({ success: true, asset })
+router.get('/assets/hp/:id', async (req, res) => {
+  try {
+    const asset = await hpRepo.getById(req.params.id)
+    if (!asset) return res.status(404).json({ error: 'Asset not found' })
+    
+    // Map for frontend compatibility
+    const result = {
+      ...asset,
+      id: asset.customId || asset._id.toString(),
+      recordType: 'hirePurchase',
+    }
+    res.json({ success: true, asset: result })
+  } catch (error) {
+    console.error('Error fetching HP asset:', error)
+    res.status(500).json({ error: error.message || 'Failed to fetch HP asset' })
+  }
 })
 
 // Create HP asset
-router.post('/assets/hp', (req, res) => {
-  const id = generateId('hp')
-  const asset = {
-    id,
-    recordType: 'hirePurchase',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    ...req.body,
-  }
-  manualAssets.hp.set(id, asset)
-  
-  // If linked to CA, create/update CA record
-  if (asset.claimCA) {
-    const caId = asset.linkedCAId || generateId('ca')
-    const qualifyingCost = asset.isHP 
-      ? (Number(asset.principalPaid || 0) + Number(asset.downPayment || 0))
-      : Number(asset.acquisitionCost || 0)
-    
-    const caAsset = {
-      id: caId,
-      recordType: 'capitalAllowance',
-      linkedHPId: id,
-      isHP: true,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      description: asset.description,
-      assetType: asset.assetType,
-      yearAcquired: asset.yearAcquired,
-      dateAcquired: asset.dateAcquired,
-      taxFilingId: asset.taxFilingId,
-      fileId: asset.fileId,
-      // CA-specific fields
-      usageType: asset.usageType,
-      condition: asset.condition,
-      qualifyingCost,
-      acquisitionCost: asset.acquisitionCost,
-      iaPercentage: asset.iaPercentage,
-      aaPercentage: asset.aaPercentage,
-      qualifyingCostBF: asset.qualifyingCostBF,
-      qualifyingCostAddition: asset.qualifyingCostAddition,
-      residueValueBF: asset.residueValueBF,
-      claimRestrictedPercentage: asset.claimRestrictedPercentage,
-      claimRestrictedAmount: asset.claimRestrictedAmount,
-      specialClaimType: asset.specialClaimType,
-      notionalAllowanceApplied: asset.notionalAllowanceApplied,
-      para71Sch3Applied: asset.para71Sch3Applied,
-      // HP fields for CA
-      financingBank: asset.financingBank,
-      purchasePrice: asset.purchasePrice,
-      downPayment: asset.downPayment,
-      principalPaid: asset.principalPaid,
+router.post('/assets/hp', async (req, res) => {
+  try {
+    const assetData = {
+      ...req.body,
+      recordType: 'hirePurchase',
     }
-    manualAssets.ca.set(caId, caAsset)
-    asset.linkedCAId = caId
+    
+    const asset = await hpRepo.createAsset(assetData)
+    
+    res.status(201).json({ success: true, asset })
+  } catch (error) {
+    console.error('Error creating HP asset:', error)
+    res.status(500).json({ error: error.message || 'Failed to create HP asset' })
   }
-  
-  res.status(201).json({ success: true, asset })
 })
 
 // Update HP asset
-router.put('/assets/hp/:id', (req, res) => {
-  const existing = manualAssets.hp.get(req.params.id)
-  if (!existing) return res.status(404).json({ error: 'Asset not found' })
-  
-  const updated = {
-    ...existing,
-    ...req.body,
-    id: existing.id,
-    createdAt: existing.createdAt,
-    updatedAt: new Date().toISOString(),
+router.put('/assets/hp/:id', async (req, res) => {
+  try {
+    const updated = await hpRepo.updateAsset(req.params.id, req.body)
+    if (!updated) return res.status(404).json({ error: 'Asset not found' })
+    
+    // Sync linked FA if exists
+    if (updated.fixedAssetId || updated.linkedFAId) {
+      const faId = updated.linkedFAId || updated.fixedAssetId?.toString()
+      if (faId) {
+        await faRepo.updateAsset(faId, {
+          description: updated.description,
+          assetType: updated.assetType,
+          financingBank: updated.financingBank,
+          purchasePrice: updated.purchasePrice,
+          downPayment: updated.downPayment,
+          financeCharges: updated.financeCharges,
+          principalPaid: updated.principalPaid,
+          interestPaid: updated.interestPaid,
+        })
+      }
+    }
+    
+    res.json({ success: true, asset: updated })
+  } catch (error) {
+    console.error('Error updating HP asset:', error)
+    res.status(500).json({ error: error.message || 'Failed to update HP asset' })
   }
-  manualAssets.hp.set(req.params.id, updated)
-  
-  // Sync linked FA if exists
-  if (updated.linkedFAId && manualAssets.fa.has(updated.linkedFAId)) {
-    const fa = manualAssets.fa.get(updated.linkedFAId)
-    manualAssets.fa.set(updated.linkedFAId, {
-      ...fa,
-      description: updated.description,
-      assetType: updated.assetType,
-      financingBank: updated.financingBank,
-      purchasePrice: updated.purchasePrice,
-      downPayment: updated.downPayment,
-      financeCharges: updated.financeCharges,
-      principalPaid: updated.principalPaid,
-      interestPaid: updated.interestPaid,
-      updatedAt: new Date().toISOString(),
-    })
-  }
-  
-  // Sync linked CA if exists
-  if (updated.linkedCAId && manualAssets.ca.has(updated.linkedCAId)) {
-    const ca = manualAssets.ca.get(updated.linkedCAId)
-    const qualifyingCost = Number(updated.principalPaid || 0) + Number(updated.downPayment || 0)
-    manualAssets.ca.set(updated.linkedCAId, {
-      ...ca,
-      description: updated.description,
-      assetType: updated.assetType,
-      qualifyingCost,
-      financingBank: updated.financingBank,
-      purchasePrice: updated.purchasePrice,
-      downPayment: updated.downPayment,
-      principalPaid: updated.principalPaid,
-      updatedAt: new Date().toISOString(),
-    })
-  }
-  
-  res.json({ success: true, asset: updated })
 })
 
 // Delete HP asset
-router.delete('/assets/hp/:id', (req, res) => {
-  const existing = manualAssets.hp.get(req.params.id)
-  if (!existing) return res.status(404).json({ error: 'Asset not found' })
-  
-  // Update linked FA to remove HP link
-  if (existing.linkedFAId && manualAssets.fa.has(existing.linkedFAId)) {
-    const fa = manualAssets.fa.get(existing.linkedFAId)
-    fa.isHP = false
-    fa.linkedHPId = null
-    manualAssets.fa.set(existing.linkedFAId, fa)
+router.delete('/assets/hp/:id', async (req, res) => {
+  try {
+    const existing = await hpRepo.getById(req.params.id)
+    if (!existing) return res.status(404).json({ error: 'Asset not found' })
+    
+    // Update linked FA to remove HP link
+    if (existing.fixedAssetId || existing.linkedFAId) {
+      const faId = existing.linkedFAId || existing.fixedAssetId?.toString()
+      if (faId) {
+        await faRepo.updateAsset(faId, { isHP: false, linkedHPId: null, hpRecordId: null })
+      }
+    }
+    
+    await hpRepo.deleteAsset(req.params.id)
+    res.json({ success: true, message: 'Asset deleted' })
+  } catch (error) {
+    console.error('Error deleting HP asset:', error)
+    res.status(500).json({ error: error.message || 'Failed to delete HP asset' })
   }
-  
-  // Remove linked CA if exists
-  if (existing.linkedCAId) {
-    manualAssets.ca.delete(existing.linkedCAId)
-  }
-  
-  manualAssets.hp.delete(req.params.id)
-  res.json({ success: true, message: 'Asset deleted' })
 })
 
 // ============================================
 // Capital Allowance (CA) CRUD
 // ============================================
 
-// Get all CA assets
-router.get('/assets/ca', (req, res) => {
-  const { taxFilingId, fileId, page, pageSize, limit } = req.query
-  const assets = Array.from(manualAssets.ca.values()).filter(a => {
-    if (taxFilingId && a.taxFilingId !== taxFilingId) return false
-    if (fileId && a.fileId !== fileId) return false
-    return true
-  })
-  
-  // Apply pagination if requested
-  const paginationSize = pageSize || limit || 10
-  if (page || pageSize || limit) {
-    const paginated = paginateResults(assets, page, paginationSize)
-    return res.json({ 
-      success: true, 
-      assets: paginated.items,
-      pagination: paginated.pagination
-    })
+// Get all CA assets - retrieves from CapitalAllowance collection's assets array
+router.get('/assets/ca', async (req, res) => {
+  try {
+    const { taxFilingId, fileId, page, pageSize, limit } = req.query
+    
+    if (!taxFilingId) {
+      return res.json({ success: true, assets: [] })
+    }
+    
+    // Get CA document for this tax filing
+    const caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
+    let assets = caDoc?.assets || []
+    
+    // Filter by fileId if provided
+    if (fileId) {
+      assets = assets.filter(a => a.fileId === fileId)
+    }
+    
+    // Map for frontend compatibility
+    assets = assets.map(a => ({
+      ...a,
+      id: a.id || a._id?.toString(),
+      recordType: 'capitalAllowance',
+    }))
+    
+    // Apply pagination if requested
+    const paginationSize = pageSize || limit || 10
+    if (page || pageSize || limit) {
+      const paginated = paginateResults(assets, page, paginationSize)
+      return res.json({ 
+        success: true, 
+        assets: paginated.items,
+        pagination: paginated.pagination
+      })
+    }
+    
+    // Return all assets if no pagination requested (backward compatibility)
+    res.json({ success: true, assets })
+  } catch (error) {
+    console.error('Error fetching CA assets:', error)
+    res.status(500).json({ error: error.message || 'Failed to fetch CA assets' })
   }
-  
-  // Return all assets if no pagination requested (backward compatibility)
-  res.json({ success: true, assets })
 })
 
 // Get single CA asset
-router.get('/assets/ca/:id', (req, res) => {
-  const asset = manualAssets.ca.get(req.params.id)
-  if (!asset) return res.status(404).json({ error: 'Asset not found' })
-  res.json({ success: true, asset })
+router.get('/assets/ca/:id', async (req, res) => {
+  try {
+    const { taxFilingId } = req.query
+    if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
+    
+    const caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
+    const asset = caDoc?.assets?.find(a => a.id === req.params.id)
+    
+    if (!asset) return res.status(404).json({ error: 'Asset not found' })
+    
+    res.json({ success: true, asset: { ...asset, recordType: 'capitalAllowance' } })
+  } catch (error) {
+    console.error('Error fetching CA asset:', error)
+    res.status(500).json({ error: error.message || 'Failed to fetch CA asset' })
+  }
 })
 
-// Create CA asset
-router.post('/assets/ca', (req, res) => {
-  const id = generateId('ca')
-  const asset = {
-    id,
-    recordType: 'capitalAllowance',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    ...req.body,
-  }
-  manualAssets.ca.set(id, asset)
-  
-  // If linked to HP, create/update HP record
-  if (asset.isHP) {
-    const hpId = asset.linkedHPId || generateId('hp')
-    const hpAsset = {
-      id: hpId,
-      recordType: 'hirePurchase',
-      linkedCAId: id,
-      claimCA: true,
+// Create CA asset - adds to CapitalAllowance collection's assets array
+router.post('/assets/ca', async (req, res) => {
+  try {
+    const { taxFilingId } = req.body
+    if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
+    
+    const id = generateId('ca')
+    const asset = {
+      id,
+      recordType: 'capitalAllowance',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      description: asset.description,
-      assetType: asset.assetType,
-      yearAcquired: asset.yearAcquired,
-      dateAcquired: asset.dateAcquired,
-      taxFilingId: asset.taxFilingId,
-      fileId: asset.fileId,
-      // HP-specific fields
-      financingBank: asset.financingBank,
-      interestMethod: asset.interestMethod,
-      purchasePrice: asset.purchasePrice,
-      downPayment: asset.downPayment,
-      financeCharges: asset.financeCharges,
-      loanPeriodMonths: asset.loanPeriodMonths,
-      monthlyPrincipal: asset.monthlyPrincipal,
-      monthlyInterest: asset.monthlyInterest,
-      principalBalanceBF: asset.principalBalanceBF,
-      interestBalanceBF: asset.interestBalanceBF,
-      loanPeriodBalance: asset.loanPeriodBalance,
-      principalPaid: asset.principalPaid,
-      interestPaid: asset.interestPaid,
-      installmentPaid: asset.installmentPaid,
-      interestRebate: asset.interestRebate,
+      ...req.body,
     }
-    manualAssets.hp.set(hpId, hpAsset)
-    asset.linkedHPId = hpId
+    
+    // Get existing CA document or create new one
+    let caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
+    const existingAssets = caDoc?.assets || []
+    
+    // Add the new asset
+    const updatedAssets = [...existingAssets, asset]
+    
+    // Upsert the CA document
+    await caRepo.upsertCapitalAllowanceByTaxFilingId(taxFilingId, {
+      assets: updatedAssets,
+      totals: caDoc?.totals || { totalCost: 0, totalAllowance: 0, totalWDV: 0, totalAssets: updatedAssets.length },
+    })
+    
+    // If linked to HP, create HP record
+    if (asset.isHP && taxFilingId) {
+      const hpData = {
+        taxFilingId,
+        linkedCAId: id,
+        claimCA: true,
+        description: asset.description,
+        assetType: asset.assetType,
+        yearAcquired: asset.yearAcquired,
+        dateAcquired: asset.dateAcquired,
+        financingBank: asset.financingBank,
+        interestMethod: asset.interestMethod,
+        purchasePrice: asset.purchasePrice,
+        downPayment: asset.downPayment,
+        financeCharges: asset.financeCharges,
+        loanPeriodMonths: asset.loanPeriodMonths,
+        monthlyPrincipal: asset.monthlyPrincipal,
+        monthlyInterest: asset.monthlyInterest,
+        principalBalanceBF: asset.principalBalanceBF,
+        interestBalanceBF: asset.interestBalanceBF,
+        loanPeriodBalance: asset.loanPeriodBalance,
+        principalPaid: asset.principalPaid,
+        interestPaid: asset.interestPaid,
+        installmentPaid: asset.installmentPaid,
+        interestRebate: asset.interestRebate,
+      }
+      const hpAsset = await hpRepo.createAsset(hpData)
+      asset.linkedHPId = hpAsset.id
+    }
+    
+    res.status(201).json({ success: true, asset })
+  } catch (error) {
+    console.error('Error creating CA asset:', error)
+    res.status(500).json({ error: error.message || 'Failed to create CA asset' })
   }
-  
-  res.status(201).json({ success: true, asset })
 })
 
 // Update CA asset
-router.put('/assets/ca/:id', (req, res) => {
-  const existing = manualAssets.ca.get(req.params.id)
-  if (!existing) return res.status(404).json({ error: 'Asset not found' })
-  
-  const updated = {
-    ...existing,
-    ...req.body,
-    id: existing.id,
-    createdAt: existing.createdAt,
-    updatedAt: new Date().toISOString(),
-  }
-  manualAssets.ca.set(req.params.id, updated)
-  
-  // Sync linked FA if exists
-  if (updated.linkedFAId && manualAssets.fa.has(updated.linkedFAId)) {
-    const fa = manualAssets.fa.get(updated.linkedFAId)
-    manualAssets.fa.set(updated.linkedFAId, {
-      ...fa,
-      qualifyingCost: updated.qualifyingCost,
-      iaPercentage: updated.iaPercentage,
-      aaPercentage: updated.aaPercentage,
-      usageType: updated.usageType,
-      condition: updated.condition,
+router.put('/assets/ca/:id', async (req, res) => {
+  try {
+    const { taxFilingId } = req.body
+    if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
+    
+    // Get existing CA document
+    const caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
+    if (!caDoc) return res.status(404).json({ error: 'CA document not found' })
+    
+    const assetIndex = caDoc.assets?.findIndex(a => a.id === req.params.id)
+    if (assetIndex === -1 || assetIndex === undefined) {
+      return res.status(404).json({ error: 'Asset not found' })
+    }
+    
+    // Update the asset
+    const existingAsset = caDoc.assets[assetIndex]
+    const updated = {
+      ...existingAsset,
+      ...req.body,
+      id: existingAsset.id,
       updatedAt: new Date().toISOString(),
+    }
+    
+    caDoc.assets[assetIndex] = updated
+    
+    // Save updated CA document
+    await caRepo.upsertCapitalAllowanceByTaxFilingId(taxFilingId, {
+      assets: caDoc.assets,
+      totals: caDoc.totals,
     })
+    
+    // Sync linked HP if exists
+    if (updated.linkedHPId) {
+      await hpRepo.updateAsset(updated.linkedHPId, {
+        description: updated.description,
+        assetType: updated.assetType,
+        financingBank: updated.financingBank,
+        purchasePrice: updated.purchasePrice,
+        downPayment: updated.downPayment,
+        financeCharges: updated.financeCharges,
+        principalPaid: updated.principalPaid,
+        interestPaid: updated.interestPaid,
+      })
+    }
+    
+    res.json({ success: true, asset: updated })
+  } catch (error) {
+    console.error('Error updating CA asset:', error)
+    res.status(500).json({ error: error.message || 'Failed to update CA asset' })
   }
-  
-  // Sync linked HP if exists
-  if (updated.linkedHPId && manualAssets.hp.has(updated.linkedHPId)) {
-    const hp = manualAssets.hp.get(updated.linkedHPId)
-    manualAssets.hp.set(updated.linkedHPId, {
-      ...hp,
-      description: updated.description,
-      assetType: updated.assetType,
-      financingBank: updated.financingBank,
-      purchasePrice: updated.purchasePrice,
-      downPayment: updated.downPayment,
-      financeCharges: updated.financeCharges,
-      principalPaid: updated.principalPaid,
-      interestPaid: updated.interestPaid,
-      updatedAt: new Date().toISOString(),
-    })
-  }
-  
-  res.json({ success: true, asset: updated })
 })
 
 // Delete CA asset
-router.delete('/assets/ca/:id', (req, res) => {
-  const existing = manualAssets.ca.get(req.params.id)
-  if (!existing) return res.status(404).json({ error: 'Asset not found' })
-  
-  // Update linked FA to remove CA link
-  if (existing.linkedFAId && manualAssets.fa.has(existing.linkedFAId)) {
-    const fa = manualAssets.fa.get(existing.linkedFAId)
-    fa.claimCA = false
-    fa.linkedCAId = null
-    manualAssets.fa.set(existing.linkedFAId, fa)
+router.delete('/assets/ca/:id', async (req, res) => {
+  try {
+    const { taxFilingId } = req.query
+    if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
+    
+    // Get existing CA document
+    const caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
+    if (!caDoc) return res.status(404).json({ error: 'CA document not found' })
+    
+    const assetIndex = caDoc.assets?.findIndex(a => a.id === req.params.id)
+    if (assetIndex === -1 || assetIndex === undefined) {
+      return res.status(404).json({ error: 'Asset not found' })
+    }
+    
+    const existing = caDoc.assets[assetIndex]
+    
+    // Update linked FA to remove CA link
+    if (existing.linkedFAId) {
+      await faRepo.updateAsset(existing.linkedFAId, { claimCA: false, linkedCAId: null, caRecordId: null })
+    }
+    
+    // Update linked HP to remove CA link
+    if (existing.linkedHPId) {
+      await hpRepo.updateAsset(existing.linkedHPId, { claimCA: false, linkedCAId: null, caRecordId: null })
+    }
+    
+    // Remove the asset from array
+    caDoc.assets.splice(assetIndex, 1)
+    
+    // Save updated CA document
+    await caRepo.upsertCapitalAllowanceByTaxFilingId(taxFilingId, {
+      assets: caDoc.assets,
+      totals: { ...caDoc.totals, totalAssets: caDoc.assets.length },
+    })
+    
+    res.json({ success: true, message: 'Asset deleted' })
+  } catch (error) {
+    console.error('Error deleting CA asset:', error)
+    res.status(500).json({ error: error.message || 'Failed to delete CA asset' })
   }
-  
-  // Update linked HP to remove CA link
-  if (existing.linkedHPId && manualAssets.hp.has(existing.linkedHPId)) {
-    const hp = manualAssets.hp.get(existing.linkedHPId)
-    hp.claimCA = false
-    hp.linkedCAId = null
-    manualAssets.hp.set(existing.linkedHPId, hp)
-  }
-  
-  manualAssets.ca.delete(req.params.id)
-  res.json({ success: true, message: 'Asset deleted' })
 })
 
 // ============================================
 // CA Settings
 // ============================================
 
-// Get CA settings
-router.get('/ca/settings', (req, res) => {
-  const { taxFilingId } = req.query
-  if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
-  
-  const settings = caSettings.get(taxFilingId) || {
-    taxFilingId,
-    unabsorbedCABF: 0,
-    aca: 0,
-    acaCF: 0,
-    manualACA: false,
-    manualCA: false,
-    manualCAEntry: null,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+// Get CA settings - stored in CapitalAllowance collection
+router.get('/ca/settings', async (req, res) => {
+  try {
+    const { taxFilingId } = req.query
+    if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
+    
+    // Get CA document to extract settings
+    const caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
+    
+    // Check cache first, then DB
+    let settings = caSettingsCache.get(taxFilingId) || caDoc?.settings || {
+      taxFilingId,
+      unabsorbedCABF: 0,
+      aca: 0,
+      acaCF: 0,
+      manualACA: false,
+      manualCA: false,
+      manualCAEntry: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    
+    res.json({ success: true, settings })
+  } catch (error) {
+    console.error('Error fetching CA settings:', error)
+    res.status(500).json({ error: error.message || 'Failed to fetch CA settings' })
   }
-  
-  res.json({ success: true, settings })
 })
 
-// Update CA settings
-router.put('/ca/settings', (req, res) => {
-  const { taxFilingId } = req.body
-  if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
-  
-  const existing = caSettings.get(taxFilingId) || {
-    taxFilingId,
-    createdAt: new Date().toISOString(),
+// Update CA settings - stored in CapitalAllowance collection
+router.put('/ca/settings', async (req, res) => {
+  try {
+    const { taxFilingId } = req.body
+    if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
+    
+    // Get existing CA document
+    const caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
+    
+    const existingSettings = caSettingsCache.get(taxFilingId) || caDoc?.settings || {
+      taxFilingId,
+      createdAt: new Date().toISOString(),
+    }
+    
+    const updated = {
+      ...existingSettings,
+      ...req.body,
+      taxFilingId,
+      updatedAt: new Date().toISOString(),
+    }
+    
+    // Update cache
+    caSettingsCache.set(taxFilingId, updated)
+    
+    // Save to DB - add settings to CA document
+    await caRepo.upsertCapitalAllowanceByTaxFilingId(taxFilingId, {
+      assets: caDoc?.assets || [],
+      totals: caDoc?.totals || { totalCost: 0, totalAllowance: 0, totalWDV: 0, totalAssets: 0 },
+      settings: updated,
+    })
+    
+    res.json({ success: true, settings: updated })
+  } catch (error) {
+    console.error('Error updating CA settings:', error)
+    res.status(500).json({ error: error.message || 'Failed to update CA settings' })
   }
-  
-  const updated = {
-    ...existing,
-    ...req.body,
-    taxFilingId,
-    updatedAt: new Date().toISOString(),
-  }
-  
-  caSettings.set(taxFilingId, updated)
-  res.json({ success: true, settings: updated })
 })
 
 module.exports = router

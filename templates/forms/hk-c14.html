@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HK-C14: Computation of Statutory Income - Dividends</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    
+    body {
+      font-family: Arial, 'Segoe UI', sans-serif;
+      font-size: 11px;
+      line-height: 1.4;
+      color: #000;
+      background: #fff;
+      padding: 20px;
+    }
+    
+    .form-container {
+      max-width: 794px;
+      margin: 0 auto;
+      background: white;
+      padding: 24px;
+    }
+    
+    /* Header bar */
+    .form-header {
+      display: flex;
+      align-items: center;
+      background-color: #d0d0d0;
+      padding: 8px 16px;
+      margin-bottom: 16px;
+    }
+    
+    .form-header .form-code {
+      font-weight: bold;
+      font-size: 12px;
+    }
+    
+    .form-header .form-title {
+      flex: 1;
+      text-align: center;
+      font-weight: bold;
+      font-size: 12px;
+    }
+    
+    /* Character boxes */
+    .char-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    
+    .char-label {
+      width: 80px;
+      font-size: 11px;
+    }
+    
+    .char-boxes {
+      display: flex;
+    }
+    
+    .char-box {
+      width: 16px;
+      height: 20px;
+      border: 1px solid #666;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-family: 'Courier New', monospace;
+      margin-left: -1px;
+    }
+    
+    .char-box:first-child {
+      margin-left: 0;
+    }
+    
+    /* TIN and Registration row */
+    .tin-reg-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    
+    .tin-section {
+      display: flex;
+      align-items: center;
+    }
+    
+    .reg-section {
+      display: flex;
+      align-items: center;
+      margin-left: auto;
+    }
+    
+    .reg-label {
+      margin-right: 8px;
+      font-size: 11px;
+    }
+    
+    /* Year of Assessment */
+    .year-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 32px;
+    }
+    
+    .year-label {
+      font-size: 11px;
+      font-weight: 500;
+      margin-right: 12px;
+    }
+    
+    .year-box {
+      width: 24px;
+      height: 24px;
+      border: 1px solid #666;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 500;
+      margin-left: -1px;
+    }
+    
+    .year-box:first-child {
+      margin-left: 0;
+    }
+    
+    /* Computation section */
+    .computation-section {
+      margin-top: 24px;
+    }
+    
+    .computation-row {
+      display: flex;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+    
+    .row-code {
+      width: 32px;
+      font-weight: bold;
+      font-size: 11px;
+    }
+    
+    .row-label {
+      flex: 1;
+      font-size: 11px;
+      padding-right: 16px;
+    }
+    
+    .row-label .sub-text {
+      font-size: 10px;
+      font-style: italic;
+      color: #666;
+    }
+    
+    .amount-box {
+      width: 140px;
+      height: 24px;
+      border: 1px solid #666;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      font-size: 11px;
+      font-family: 'Courier New', monospace;
+    }
+    
+    .less-label {
+      margin-left: 32px;
+      margin-bottom: 16px;
+      font-weight: bold;
+      font-size: 11px;
+    }
+    
+    .row-label.bold {
+      font-weight: bold;
+    }
+    
+    .amount-box.bold {
+      font-weight: bold;
+    }
+    
+    /* Footer */
+    .form-footer {
+      margin-top: 64px;
+      text-align: right;
+      font-weight: bold;
+      font-size: 11px;
+    }
+
+    @media print {
+      body {
+        padding: 10px;
+      }
+      
+      .form-container {
+        padding: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="form-container">
+    <!-- Form Header -->
+    <div class="form-header">
+      <span class="form-code">HK-C14:</span>
+      <span class="form-title">COMPUTATION OF STATUTORY INCOME - DIVIDENDS</span>
+    </div>
+    
+    <!-- Name Row -->
+    <div class="char-row">
+      <span class="char-label">Name</span>
+      <div class="char-boxes">
+        {{nameBoxes}}
+      </div>
+    </div>
+    
+    <!-- TIN and Registration No Row -->
+    <div class="tin-reg-row">
+      <div class="tin-section">
+        <span class="char-label">TIN</span>
+        <div class="char-boxes">
+          {{tinBoxes}}
+        </div>
+      </div>
+      <div class="reg-section">
+        <span class="reg-label">Registration No.</span>
+        <div class="char-boxes">
+          {{regNoBoxes}}
+        </div>
+      </div>
+    </div>
+    
+    <!-- Year of Assessment Row -->
+    <div class="year-row">
+      <span class="year-label">Year of Assessment</span>
+      <div class="char-boxes">
+        {{yearBoxes}}
+      </div>
+    </div>
+    
+    <!-- Computation Section -->
+    <div class="computation-section">
+      <!-- Row A: Gross Dividends -->
+      <div class="computation-row">
+        <span class="row-code">A.</span>
+        <span class="row-label">
+          Gross Dividends <span class="sub-text">(from Appendix B3, B4)</span>
+        </span>
+        <div class="amount-box">{{grossDividends}}</div>
+      </div>
+      
+      <!-- LESS label -->
+      <div class="less-label">LESS:</div>
+      
+      <!-- Row B: Interest Expended -->
+      <div class="computation-row">
+        <span class="row-code">B.</span>
+        <span class="row-label">
+          Interest expended on loan employed exclusively in the production of the above dividend income
+        </span>
+        <div class="amount-box">{{interestExpended}}</div>
+      </div>
+      
+      <!-- Row C: Statutory Income -->
+      <div class="computation-row">
+        <span class="row-code">C.</span>
+        <span class="row-label bold">STATUTORY INCOME (A - B)</span>
+        <div class="amount-box bold">{{statutoryIncome}}</div>
+      </div>
+    </div>
+    
+    <!-- Form Footer -->
+    <div class="form-footer">HK-C14</div>
+  </div>
+</body>
+</html>

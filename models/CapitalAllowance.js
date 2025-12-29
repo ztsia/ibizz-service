@@ -88,6 +88,22 @@ const CapitalAllowanceAssetSchema = new mongoose.Schema({
   writtenDownValue: { type: Number, default: 0 },
 }, { _id: false, strict: false }); // strict: false allows additional fields
 
+// CA Settings Schema for storing settings with the CA document
+const CapitalAllowanceSettingsSchema = new mongoose.Schema({
+  unabsorbedCABF: { type: Number, default: 0 },
+  aca: { type: Number, default: 0 },
+  acaCF: { type: Number, default: 0 },
+  manualACA: { type: Boolean, default: false },
+  manualCA: { type: Boolean, default: false },
+  manualCAEntry: {
+    ia: { type: Number, default: 0 },
+    aa: { type: Number, default: 0 },
+    ba: { type: Number, default: 0 },
+    bc: { type: Number, default: 0 },
+    e12: { type: Number, default: 0 },
+  },
+}, { _id: false, strict: false });
+
 const CapitalAllowanceSchema = new mongoose.Schema({
   taxFilingId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -103,6 +119,7 @@ const CapitalAllowanceSchema = new mongoose.Schema({
     totalWDV: { type: Number, default: 0 },
     totalAssets: { type: Number, default: 0 },
   },
+  settings: { type: CapitalAllowanceSettingsSchema, default: () => ({}) },
   updatedAt: { type: Date, default: Date.now },
 }, { timestamps: true });
 
