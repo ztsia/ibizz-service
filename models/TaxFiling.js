@@ -139,7 +139,23 @@ const taxFilingSchema = new mongoose.Schema({
   documentExtractionIds: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'DocumentExtraction'
-  }]
+  }],
+  
+  // Due Dates - Calculated from Client's financialPeriod
+  // Fixed by LHDN regulations, not editable
+  dueDates: {
+    formC: { type: Date, index: true },
+    cp204Original: { type: Date, index: true },
+    cp204Revision6: { type: Date, index: true },
+    cp204Revision9: { type: Date, index: true },
+    cp204Revision11: { type: Date, index: true }
+  },
+  
+  // Basis Period - Copied from Client's financialPeriod for reference
+  basisPeriod: {
+    start: { type: Date },
+    end: { type: Date }
+  }
 }, {
   timestamps: true,
   toJSON: { virtuals: true },
@@ -157,6 +173,12 @@ taxFilingSchema.index({ reviewStage: 1 });
 taxFilingSchema.index({ taxYear: 1 });
 taxFilingSchema.index({ filingType: 1 });
 taxFilingSchema.index({ createdAt: -1 });
+// Indexes for due dates queries
+taxFilingSchema.index({ 'dueDates.formC': 1 });
+taxFilingSchema.index({ 'dueDates.cp204Original': 1 });
+taxFilingSchema.index({ 'dueDates.cp204Revision6': 1 });
+taxFilingSchema.index({ 'dueDates.cp204Revision9': 1 });
+taxFilingSchema.index({ 'dueDates.cp204Revision11': 1 });
 
 // Virtual for status display
 taxFilingSchema.virtual('statusDisplay').get(function() {

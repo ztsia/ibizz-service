@@ -929,6 +929,319 @@ class TaxFilingRepository extends BaseRepository {
       throw new Error(`Failed to get recent filings: ${error.message}`);
     }
   }
+
+  /**
+   * Get upcoming due dates across all filings
+   * @param {number} limit - Maximum number of due dates to return
+   * @returns {Promise<Array>} Array of due date items with filing and client info
+   */
+  async getUpcomingDueDates(limit = 10) {
+    try {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      // Get all due date fields and flatten them
+      const pipeline = [
+        // Only get filings that have due dates and are not yet submitted
+        {
+          $match: {
+            filingStatus: { $nin: ['submitted'] },
+            $or: [
+              { 'dueDates.formC': { $gte: today } },
+              { 'dueDates.cp204Original': { $gte: today } },
+              { 'dueDates.cp204Revision6': { $gte: today } },
+              { 'dueDates.cp204Revision9': { $gte: today } },
+              { 'dueDates.cp204Revision11': { $gte: today } }
+            ]
+          }
+        },
+        // Lookup client info
+        {
+          $lookup: {
+            from: 'clients',
+            localField: 'clientId',
+            foreignField: '_id',
+            as: 'client'
+          }
+        },
+        { $unwind: { path: '$client', preserveNullAndEmptyArrays: true } },
+        // Project and create due date entries
+        {
+          $project: {
+            taxFilingId: '$_id',
+            clientId: '$clientId',
+            clientName: { $ifNull: ['$client.companyName', '$client.displayName', '$client.name', 'Unknown Client'] },
+            filingType: '$filingType',
+            taxYear: '$taxYear',
+            dueDates: '$dueDates'
+          }
+        }
+      ];
+
+      const filings = await this.aggregate(pipeline);
+
+      // Flatten due dates into individual entries
+      const dueDateEntries = [];
+      const dueDateTypes = [
+        { key: 'formC', label: 'Form C', forTypes: ['Form C'] },
+        { key: 'cp204Original', label: 'CP204 Original Estimate', forTypes: ['CP204'] },
+        { key: 'cp204Revision6', label: 'CP204 6th Month Revision', forTypes: ['CP204'] },
+        { key: 'cp204Revision9', label: 'CP204 9th Month Revision', forTypes: ['CP204'] },
+        { key: 'cp204Revision11', label: 'CP204 11th Month Revision', forTypes: ['CP204'] }
+      ];
+
+      filings.forEach(filing => {
+        if (!filing.dueDates) return;
+
+        dueDateTypes.forEach(dueType => {
+          const dueDate = filing.dueDates[dueType.key];
+          if (!dueDate || new Date(dueDate) < today) return;
+
+          // Only include relevant due dates for the filing type
+          if (!dueType.forTypes.includes(filing.filingType)) return;
+
+          const dueDateObj = new Date(dueDate);
+          const daysRemaining = Math.ceil((dueDateObj - today) / (1000 * 60 * 60 * 24));
+
+          dueDateEntries.push({
+            id: `${filing.taxFilingId}_${dueType.key}`,
+            taxFilingId: filing.taxFilingId,
+            clientId: filing.clientId,
+            clientName: filing.clientName,
+            filingType: filing.filingType,
+            taxYear: filing.taxYear,
+            dueType: dueType.key,
+            dueTypeLabel: dueType.label,
+            dueDate: dueDateObj,
+            daysRemaining
+          });
+        });
+      });
+
+      // Sort by due date (closest first) and limit
+      dueDateEntries.sort((a, b) => a.dueDate - b.dueDate);
+      return dueDateEntries.slice(0, limit);
+    } catch (error) {
+      throw new Error(`Failed to get upcoming due dates: ${error.message}`);
+    }
+  }
+
+  /**
+   * Get due dates that are due soon (within specified days)
+   * @param {number} daysAhead - Number of days to look ahead (default 30)
+   * @returns {Promise<Array>} Array of due date items due within the specified period
+   */
+  async getDueSoon(daysAhead = 30) {
+    try {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      
+      const futureDate = new Date(today);
+      futureDate.setDate(futureDate.getDate() + daysAhead);
+
+      const pipeline = [
+        {
+          $match: {
+            filingStatus: { $nin: ['submitted'] },
+            $or: [
+              { 'dueDates.formC': { $gte: today, $lte: futureDate } },
+              { 'dueDates.cp204Original': { $gte: today, $lte: futureDate } },
+              { 'dueDates.cp204Revision6': { $gte: today, $lte: futureDate } },
+              { 'dueDates.cp204Revision9': { $gte: today, $lte: futureDate } },
+              { 'dueDates.cp204Revision11': { $gte: today, $lte: futureDate } }
+            ]
+          }
+        },
+        {
+          $lookup: {
+            from: 'clients',
+            localField: 'clientId',
+            foreignField: '_id',
+            as: 'client'
+          }
+        },
+        { $unwind: { path: '$client', preserveNullAndEmptyArrays: true } },
+        {
+          $project: {
+            taxFilingId: '$_id',
+            clientId: '$clientId',
+            clientName: { $ifNull: ['$client.companyName', '$client.displayName', '$client.name', 'Unknown Client'] },
+            filingType: '$filingType',
+            taxYear: '$taxYear',
+            dueDates: '$dueDates'
+          }
+        }
+      ];
+
+      const filings = await this.aggregate(pipeline);
+
+      // Flatten and filter due dates
+      const dueDateEntries = [];
+      const dueDateTypes = [
+        { key: 'formC', label: 'Form C', forTypes: ['Form C'] },
+        { key: 'cp204Original', label: 'CP204 Original Estimate', forTypes: ['CP204'] },
+        { key: 'cp204Revision6', label: 'CP204 6th Month Revision', forTypes: ['CP204'] },
+        { key: 'cp204Revision9', label: 'CP204 9th Month Revision', forTypes: ['CP204'] },
+        { key: 'cp204Revision11', label: 'CP204 11th Month Revision', forTypes: ['CP204'] }
+      ];
+
+      filings.forEach(filing => {
+        if (!filing.dueDates) return;
+
+        dueDateTypes.forEach(dueType => {
+          const dueDate = filing.dueDates[dueType.key];
+          if (!dueDate) return;
+
+          const dueDateObj = new Date(dueDate);
+          if (dueDateObj < today || dueDateObj > futureDate) return;
+
+          // Only include relevant due dates for the filing type
+          if (!dueType.forTypes.includes(filing.filingType)) return;
+
+          const daysRemaining = Math.ceil((dueDateObj - today) / (1000 * 60 * 60 * 24));
+
+          dueDateEntries.push({
+            id: `${filing.taxFilingId}_${dueType.key}`,
+            taxFilingId: filing.taxFilingId,
+            clientId: filing.clientId,
+            clientName: filing.clientName,
+            filingType: filing.filingType,
+            taxYear: filing.taxYear,
+            dueType: dueType.key,
+            dueTypeLabel: dueType.label,
+            dueDate: dueDateObj,
+            daysRemaining
+          });
+        });
+      });
+
+      // Sort by due date (closest first)
+      dueDateEntries.sort((a, b) => a.dueDate - b.dueDate);
+      return dueDateEntries;
+    } catch (error) {
+      throw new Error(`Failed to get due soon items: ${error.message}`);
+    }
+  }
+
+  /**
+   * Get due dates for a specific calendar month
+   * @param {number} year - Year
+   * @param {number} month - Month (1-12)
+   * @returns {Promise<Array>} Array of due date items for the month
+   */
+  async getDueDatesByMonth(year, month) {
+    try {
+      const startDate = new Date(year, month - 1, 1);
+      const endDate = new Date(year, month, 0, 23, 59, 59, 999);
+
+      const pipeline = [
+        {
+          $match: {
+            $or: [
+              { 'dueDates.formC': { $gte: startDate, $lte: endDate } },
+              { 'dueDates.cp204Original': { $gte: startDate, $lte: endDate } },
+              { 'dueDates.cp204Revision6': { $gte: startDate, $lte: endDate } },
+              { 'dueDates.cp204Revision9': { $gte: startDate, $lte: endDate } },
+              { 'dueDates.cp204Revision11': { $gte: startDate, $lte: endDate } }
+            ]
+          }
+        },
+        {
+          $lookup: {
+            from: 'clients',
+            localField: 'clientId',
+            foreignField: '_id',
+            as: 'client'
+          }
+        },
+        { $unwind: { path: '$client', preserveNullAndEmptyArrays: true } },
+        {
+          $project: {
+            taxFilingId: '$_id',
+            clientId: '$clientId',
+            clientName: { $ifNull: ['$client.companyName', '$client.displayName', '$client.name', 'Unknown Client'] },
+            filingType: '$filingType',
+            taxYear: '$taxYear',
+            filingStatus: '$filingStatus',
+            dueDates: '$dueDates'
+          }
+        }
+      ];
+
+      const filings = await this.aggregate(pipeline);
+
+      // Flatten due dates
+      const dueDateEntries = [];
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const dueDateTypes = [
+        { key: 'formC', label: 'Form C', forTypes: ['Form C'], color: '#3B82F6' },
+        { key: 'cp204Original', label: 'CP204 Original', forTypes: ['CP204'], color: '#10B981' },
+        { key: 'cp204Revision6', label: 'CP204 6th Month', forTypes: ['CP204'], color: '#F59E0B' },
+        { key: 'cp204Revision9', label: 'CP204 9th Month', forTypes: ['CP204'], color: '#F97316' },
+        { key: 'cp204Revision11', label: 'CP204 11th Month', forTypes: ['CP204'], color: '#EF4444' }
+      ];
+
+      filings.forEach(filing => {
+        if (!filing.dueDates) return;
+
+        dueDateTypes.forEach(dueType => {
+          const dueDate = filing.dueDates[dueType.key];
+          if (!dueDate) return;
+
+          const dueDateObj = new Date(dueDate);
+          if (dueDateObj < startDate || dueDateObj > endDate) return;
+
+          // Only include relevant due dates for the filing type
+          if (!dueType.forTypes.includes(filing.filingType)) return;
+
+          const daysRemaining = Math.ceil((dueDateObj - today) / (1000 * 60 * 60 * 24));
+
+          dueDateEntries.push({
+            id: `${filing.taxFilingId}_${dueType.key}`,
+            taxFilingId: filing.taxFilingId,
+            clientId: filing.clientId,
+            clientName: filing.clientName,
+            filingType: filing.filingType,
+            filingStatus: filing.filingStatus,
+            taxYear: filing.taxYear,
+            dueType: dueType.key,
+            dueTypeLabel: dueType.label,
+            dueDate: dueDateObj,
+            dateString: dueDateObj.toISOString().split('T')[0],
+            daysRemaining,
+            color: dueType.color
+          });
+        });
+      });
+
+      // Sort by due date
+      dueDateEntries.sort((a, b) => a.dueDate - b.dueDate);
+      return dueDateEntries;
+    } catch (error) {
+      throw new Error(`Failed to get due dates by month: ${error.message}`);
+    }
+  }
+
+  /**
+   * Update due dates for a tax filing
+   * @param {string} filingId - Tax filing ID
+   * @param {Object} dueDates - Due dates object
+   * @param {Object} basisPeriod - Basis period object { start, end }
+   * @returns {Promise<Object>} Updated tax filing
+   */
+  async updateDueDates(filingId, dueDates, basisPeriod = null) {
+    try {
+      const updateData = { dueDates };
+      if (basisPeriod) {
+        updateData.basisPeriod = basisPeriod;
+      }
+      return await this.update(filingId, updateData);
+    } catch (error) {
+      throw new Error(`Failed to update due dates: ${error.message}`);
+    }
+  }
 }
 
 module.exports = TaxFilingRepository;
