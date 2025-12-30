@@ -155,6 +155,7 @@ const taxFilingSchema = new mongoose.Schema({
   basisPeriod: {
     start: { type: Date },
     end: { type: Date }
+  },
   // AI Analysis Status
   aiAnalysisStatus: {
     isAnalyzing: {
