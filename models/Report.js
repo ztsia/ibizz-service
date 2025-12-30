@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const reportSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    ref: 'SystemUser',
     required: true
   },
   clientId: {
@@ -80,7 +80,7 @@ const reportSchema = new mongoose.Schema({
       entityIds: [{ type: mongoose.Schema.Types.ObjectId }],
       userIds: [{
         type: mongoose.Schema.Types.ObjectId,
-        ref: 'User'
+        ref: 'SystemUser'
       }],
       statuses: [{ type: String }],
       categories: [{ type: String }],
@@ -158,7 +158,7 @@ const reportSchema = new mongoose.Schema({
     duration: { type: Number }, // in milliseconds
     generatedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
+      ref: 'SystemUser'
     },
     generationMethod: {
       type: String,
@@ -205,7 +205,7 @@ const reportSchema = new mongoose.Schema({
     recipients: [{
       userId: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: 'User'
+        ref: 'SystemUser'
       },
       email: { type: String },
       deliveryMethod: {
@@ -252,7 +252,7 @@ const reportSchema = new mongoose.Schema({
     sharedWith: [{
       userId: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: 'User'
+        ref: 'SystemUser'
       },
       permission: {
         type: String,
@@ -264,7 +264,7 @@ const reportSchema = new mongoose.Schema({
     accessLog: [{
       userId: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: 'User'
+        ref: 'SystemUser'
       },
       action: {
         type: String,
@@ -329,14 +329,14 @@ reportSchema.index({ 'access.visibility': 1 });
 reportSchema.index({ isActive: 1 });
 
 // Virtual for report identifier
-reportSchema.virtual('reportIdentifier').get(function() {
+reportSchema.virtual('reportIdentifier').get(function () {
   return `${this.reportType.toUpperCase()}-${this.createdAt.getFullYear()}-${this._id.toString().slice(-6)}`;
 });
 
 // Virtual for formatted file size
-reportSchema.virtual('formattedFileSize').get(function() {
+reportSchema.virtual('formattedFileSize').get(function () {
   if (!this.output?.fileSize) return 'N/A';
-  
+
   const size = this.output.fileSize;
   if (size < 1024) return `${size} B`;
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
@@ -345,9 +345,9 @@ reportSchema.virtual('formattedFileSize').get(function() {
 });
 
 // Virtual for generation duration
-reportSchema.virtual('formattedDuration').get(function() {
+reportSchema.virtual('formattedDuration').get(function () {
   if (!this.generation?.duration) return 'N/A';
-  
+
   const duration = this.generation.duration;
   if (duration < 1000) return `${duration} ms`;
   if (duration < 60000) return `${(duration / 1000).toFixed(1)} s`;
@@ -355,7 +355,7 @@ reportSchema.virtual('formattedDuration').get(function() {
 });
 
 // Virtual for report summary
-reportSchema.virtual('reportSummary').get(function() {
+reportSchema.virtual('reportSummary').get(function () {
   return {
     identifier: this.reportIdentifier,
     title: this.title,
@@ -371,9 +371,9 @@ reportSchema.virtual('reportSummary').get(function() {
 });
 
 // Virtual for schedule summary
-reportSchema.virtual('scheduleSummary').get(function() {
+reportSchema.virtual('scheduleSummary').get(function () {
   if (!this.schedule?.isScheduled) return null;
-  
+
   return {
     frequency: this.schedule.frequency,
     nextRun: this.schedule.nextRunDate,
@@ -384,7 +384,7 @@ reportSchema.virtual('scheduleSummary').get(function() {
 });
 
 // Pre-populate related data
-reportSchema.pre(/^find/, function(next) {
+reportSchema.pre(/^find/, function (next) {
   this.populate({
     path: 'userId',
     select: 'name email role'
@@ -399,105 +399,105 @@ reportSchema.pre(/^find/, function(next) {
 });
 
 // Pre-save middleware
-reportSchema.pre('save', function(next) {
+reportSchema.pre('save', function (next) {
   // Calculate generation duration
   if (this.generation?.startTime && this.generation?.endTime) {
     this.generation.duration = this.generation.endTime - this.generation.startTime;
   }
-  
+
   // Set expiry date if not set
   if (!this.output?.expiryDate && this.status === 'completed') {
     const expiryDays = this.schedule?.isScheduled ? 30 : 7; // Scheduled reports expire in 30 days, others in 7 days
     this.output.expiryDate = new Date(Date.now() + expiryDays * 24 * 60 * 60 * 1000);
   }
-  
+
   // Generate share token if public
   if (this.access?.visibility === 'public' && !this.output?.shareToken) {
     this.output.shareToken = require('crypto').randomBytes(32).toString('hex');
   }
-  
+
   next();
 });
 
 // Method to start generation
-reportSchema.methods.startGeneration = function(generatedBy) {
+reportSchema.methods.startGeneration = function (generatedBy) {
   this.status = 'generating';
   this.progress = 0;
   this.generation.startTime = new Date();
   this.generation.generatedBy = generatedBy;
   this.errors = [];
-  
+
   return this.save();
 };
 
 // Method to update progress
-reportSchema.methods.updateProgress = function(progress, recordsProcessed = 0) {
+reportSchema.methods.updateProgress = function (progress, recordsProcessed = 0) {
   this.progress = Math.min(Math.max(progress, 0), 100);
   if (recordsProcessed > 0) {
     this.generation.recordsProcessed = recordsProcessed;
   }
-  
+
   return this.save();
 };
 
 // Method to complete generation
-reportSchema.methods.completeGeneration = function(outputData) {
+reportSchema.methods.completeGeneration = function (outputData) {
   this.status = 'completed';
   this.progress = 100;
   this.generation.endTime = new Date();
-  
+
   if (outputData) {
     Object.assign(this.output, outputData);
   }
-  
+
   return this.save();
 };
 
 // Method to fail generation
-reportSchema.methods.failGeneration = function(error) {
+reportSchema.methods.failGeneration = function (error) {
   this.status = 'failed';
   this.generation.endTime = new Date();
-  
+
   this.errors.push({
     errorMessage: error.message || error,
     errorDetails: error.stack || error,
     severity: 'high'
   });
-  
+
   return this.save();
 };
 
 // Method to add error
-reportSchema.methods.addError = function(errorData) {
+reportSchema.methods.addError = function (errorData) {
   this.errors.push({
     ...errorData,
     timestamp: new Date()
   });
-  
+
   this.generation.errorCount = (this.generation.errorCount || 0) + 1;
-  
+
   return this.save();
 };
 
 // Method to add warning
-reportSchema.methods.addWarning = function(warningData) {
+reportSchema.methods.addWarning = function (warningData) {
   this.errors.push({
     ...warningData,
     severity: 'low',
     timestamp: new Date()
   });
-  
+
   this.generation.warningCount = (this.generation.warningCount || 0) + 1;
-  
+
   return this.save();
 };
 
 // Method to share report
-reportSchema.methods.shareWith = function(userId, permission = 'view') {
-  const existingShare = this.access.sharedWith.find(share => 
+reportSchema.methods.shareWith = function (userId, permission = 'view') {
+  const existingShare = this.access.sharedWith.find(share =>
     share.userId.toString() === userId.toString()
   );
-  
+
   if (existingShare) {
     existingShare.permission = permission;
     existingShare.sharedDate = new Date();
@@ -508,12 +508,12 @@ reportSchema.methods.shareWith = function(userId, permission = 'view') {
       sharedDate: new Date()
     });
   }
-  
+
   return this.save();
 };
 
 // Method to log access
-reportSchema.methods.logAccess = function(userId, action, metadata = {}) {
+reportSchema.methods.logAccess = function (userId, action, metadata = {}) {
   this.access.accessLog.push({
     userId,
     action,
@@ -521,37 +521,37 @@ reportSchema.methods.logAccess = function(userId, action, metadata = {}) {
     ipAddress: metadata.ipAddress,
     userAgent: metadata.userAgent
   });
-  
+
   if (action === 'download') {
     this.output.downloadCount = (this.output.downloadCount || 0) + 1;
     this.output.lastDownloaded = new Date();
   }
-  
+
   return this.save();
 };
 
 // Method to schedule report
-reportSchema.methods.scheduleReport = function(scheduleData) {
+reportSchema.methods.scheduleReport = function (scheduleData) {
   this.schedule = {
     ...this.schedule,
     ...scheduleData,
     isScheduled: true,
     isActive: true
   };
-  
+
   // Calculate next run date based on frequency
   this.calculateNextRunDate();
-  
+
   return this.save();
 };
 
 // Method to calculate next run date
-reportSchema.methods.calculateNextRunDate = function() {
+reportSchema.methods.calculateNextRunDate = function () {
   if (!this.schedule?.frequency) return;
-  
+
   const now = new Date();
   let nextRun = new Date(now);
-  
+
   switch (this.schedule.frequency) {
     case 'daily':
       nextRun.setDate(nextRun.getDate() + 1);
@@ -569,21 +569,21 @@ reportSchema.methods.calculateNextRunDate = function() {
       nextRun.setFullYear(nextRun.getFullYear() + 1);
       break;
   }
-  
+
   this.schedule.nextRunDate = nextRun;
 };
 
 // Method to validate report
-reportSchema.methods.validateReport = function() {
+reportSchema.methods.validateReport = function () {
   const errors = [];
   const warnings = [];
-  
+
   // Required field validation
   if (!this.userId) errors.push('User ID is required');
   if (!this.reportType) errors.push('Report type is required');
   if (!this.reportCategory) errors.push('Report category is required');
   if (!this.title) errors.push('Report title is required');
-  
+
   // Parameter validation
   if (this.parameters?.dateRange) {
     const { startDate, endDate } = this.parameters.dateRange;
@@ -591,7 +591,7 @@ reportSchema.methods.validateReport = function() {
       errors.push('Start date cannot be after end date');
     }
   }
-  
+
   // Schedule validation
   if (this.schedule?.isScheduled) {
     if (!this.schedule.frequency) {
@@ -601,25 +601,25 @@ reportSchema.methods.validateReport = function() {
       warnings.push('No recipients specified for scheduled report');
     }
   }
-  
+
   // Output validation
   if (this.status === 'completed' && !this.output?.filePath) {
     errors.push('File path is required for completed reports');
   }
-  
+
   // Warning validations
   if (this.output?.expiryDate && this.output.expiryDate < new Date()) {
     warnings.push('Report has expired');
   }
-  
+
   if (this.generation?.errorCount > 0) {
     warnings.push(`Report generation had ${this.generation.errorCount} errors`);
   }
-  
+
   if (this.data?.summary?.totalRecords === 0) {
     warnings.push('Report contains no data');
   }
-  
+
   return {
     isValid: errors.length === 0,
     errors,
@@ -628,13 +628,13 @@ reportSchema.methods.validateReport = function() {
 };
 
 // Static method to get reports by user
-reportSchema.statics.getByUser = function(userId, options = {}) {
+reportSchema.statics.getByUser = function (userId, options = {}) {
   const { reportType, status, limit = 50, skip = 0 } = options;
   const query = { userId, isActive: true };
-  
+
   if (reportType) query.reportType = reportType;
   if (status) query.status = status;
-  
+
   return this.find(query)
     .sort({ createdAt: -1 })
     .limit(limit)
@@ -642,7 +642,7 @@ reportSchema.statics.getByUser = function(userId, options = {}) {
 };
 
 // Static method to get scheduled reports
-reportSchema.statics.getScheduledReports = function(dueDate = new Date()) {
+reportSchema.statics.getScheduledReports = function (dueDate = new Date()) {
   return this.find({
     'schedule.isScheduled': true,
     'schedule.isActive': true,
@@ -652,7 +652,7 @@ reportSchema.statics.getScheduledReports = function(dueDate = new Date()) {
 };
 
 // Static method to get expired reports
-reportSchema.statics.getExpiredReports = function() {
+reportSchema.statics.getExpiredReports = function () {
   return this.find({
     'output.expiryDate': { $lt: new Date() },
     status: 'completed',
@@ -661,10 +661,10 @@ reportSchema.statics.getExpiredReports = function() {
 };
 
 // Static method to get report statistics
-reportSchema.statics.getReportStats = function(userId, period = 'month') {
+reportSchema.statics.getReportStats = function (userId, period = 'month') {
   const now = new Date();
   let startDate;
-  
+
   switch (period) {
     case 'week':
       startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -678,7 +678,7 @@ reportSchema.statics.getReportStats = function(userId, period = 'month') {
     default:
       startDate = new Date(now.getFullYear(), now.getMonth(), 1);
   }
-  
+
   return this.aggregate([
     {
       $match: {

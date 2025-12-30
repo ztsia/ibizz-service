@@ -6,10 +6,26 @@ const { ERROR_CODES } = require('../utils/errorCodes');
 
 class UserService {
   /**
+   * Format user object for API response
+   * Maps _id to id and removes __v for frontend consumption
+   */
+  static _formatUser(user) {
+    if (!user) return user;
+    const { _id, __v, ...rest } = user;
+    return { id: _id?.toString() || user.id, ...rest };
+  }
+
+  /**
+   * Format array of users for API response
+   */
+  static _formatUsers(users) {
+    return users.map(user => this._formatUser(user));
+  }
+  /**
    * Register a new user
    */
   static async registerUser(userData) {
-    const { firstName, lastName, email, password, role, phone, address } = userData;
+    const { name, email, password, role, phone, address } = userData;
 
     // Check if user exists
     const existingUser = await User.findOne({ email });
@@ -19,8 +35,7 @@ class UserService {
 
     // Create user
     const user = await User.create({
-      firstName,
-      lastName,
+      name,
       email,
       password,
       role: role || 'client',
@@ -34,8 +49,7 @@ class UserService {
     const userResponse = {
       user: {
         id: user._id,
-        firstName: user.firstName,
-        lastName: user.lastName,
+        name: user.name,
         email: user.email,
         role: user.role
       },
@@ -49,33 +63,14 @@ class UserService {
    * Login user
    */
   static async loginUser(email, password) {
-    // Check for user (prefer mongoose doc for update/token; fetch raw if legacy)
-    const user = await User.findOne({ email }).select('+password');
+    // Check for user - select both password fields for authentication
+    const user = await User.findOne({ email }).select('+password +legacyPasswordHash');
     if (!user) {
       throw new Error('INVALID_CREDENTIALS');
     }
 
-    // Attempt bcrypt compare if new field exists; otherwise fallback to legacy hash
-    let authenticated = false;
-    if (typeof user.password === 'string' && user.password.length > 0) {
-      authenticated = await user.matchPassword(password);
-    } else {
-      // Legacy path: read raw document's passwordHash and compare using static-salt SHA-256
-      const raw = await User.collection.findOne(
-        { _id: user._id },
-        { projection: { passwordHash: 1 } },
-      );
-      const legacyHash = raw?.passwordHash;
-      if (typeof legacyHash === 'string' && legacyHash.length > 0) {
-        const crypto = require('crypto');
-        const salt = 'ibizztax-static-salt';
-        const computed = crypto
-          .createHash('sha256')
-          .update(String(password) + salt)
-          .digest('hex');
-        authenticated = computed === legacyHash;
-      }
-    }
+    // Use matchPassword which handles both bcrypt and legacy SHA-256 with salt
+    const authenticated = await user.matchPassword(password);
     if (!authenticated) {
       throw new Error('INVALID_CREDENTIALS');
     }
@@ -93,8 +88,7 @@ class UserService {
     const userResponse = {
       user: {
         id: user._id,
-        firstName: user.firstName,
-        lastName: user.lastName,
+        name: user.name,
         email: user.email,
         role: user.role,
         lastLogin: user.lastLogin
@@ -111,12 +105,12 @@ class UserService {
   static async getUserById(userId) {
     // Use lean() for read-only operations unless we need Mongoose document methods
     const user = await User.findById(userId).lean();
-    
+
     if (!user) {
       throw new Error('USER_NOT_FOUND');
     }
-    
-    return user;
+
+    return this._formatUser(user);
   }
 
   /**
@@ -124,11 +118,21 @@ class UserService {
    */
   static async updateProfile(userId, updateData) {
     const fieldsToUpdate = {
-      firstName: updateData.firstName,
-      lastName: updateData.lastName,
+      name: updateData.name,
       phone: updateData.phone,
-      address: updateData.address,
-      dateOfBirth: updateData.dateOfBirth
+      dateOfBirth: updateData.dateOfBirth,
+      // Nested address updates
+      'address.address1': updateData.address?.address1,
+      'address.address2': updateData.address?.address2,
+      'address.address3': updateData.address?.address3,
+      'address.city': updateData.address?.city,
+      'address.state': updateData.address?.state,
+      'address.zipCode': updateData.address?.zipCode,
+      // Tax profile fields
+      taxAgentNo: updateData.taxAgentNo,
+      taxAgentNric: updateData.taxAgentNric,
+      position: updateData.position,
+      tin: updateData.tin,
     };
 
     // Remove undefined fields
@@ -158,34 +162,14 @@ class UserService {
    * Change user password
    */
   static async changePassword(userId, currentPassword, newPassword) {
-    const user = await User.findById(userId).select('+password');
-    
+    const user = await User.findById(userId).select('+password +legacyPasswordHash');
+
     if (!user) {
       throw new Error('USER_NOT_FOUND');
     }
 
-    // Check current password (support legacy and new)
-    let ok = false;
-    if (typeof user.password === 'string' && user.password.length > 0) {
-      ok = await user.matchPassword(currentPassword);
-    }
-    if (!ok) {
-      // Fallback to legacy SHA-256 passwordHash
-      const raw = await User.collection.findOne(
-        { _id: user._id },
-        { projection: { passwordHash: 1 } },
-      );
-      const legacyHash = raw?.passwordHash;
-      if (typeof legacyHash === 'string' && legacyHash.length > 0) {
-        const crypto = require('crypto');
-        const salt = 'ibizztax-static-salt';
-        const computed = crypto
-          .createHash('sha256')
-          .update(String(currentPassword) + salt)
-          .digest('hex');
-        ok = computed === legacyHash;
-      }
-    }
+    // Verify current password using matchPassword (handles both bcrypt and legacy)
+    const ok = await user.matchPassword(currentPassword);
     if (!ok) {
       throw new Error('INVALID_CURRENT_PASSWORD');
     }
@@ -213,8 +197,7 @@ class UserService {
     }
     if (filters.search) {
       query.$or = [
-        { firstName: { $regex: filters.search, $options: 'i' } },
-        { lastName: { $regex: filters.search, $options: 'i' } },
+        { name: { $regex: filters.search, $options: 'i' } },
         { email: { $regex: filters.search, $options: 'i' } }
       ];
     }
@@ -236,7 +219,7 @@ class UserService {
       pages: Math.ceil(total / limit)
     };
 
-    return { users, pagination: paginationResult };
+    return { users: this._formatUsers(users), pagination: paginationResult };
   }
 
   /**
@@ -281,7 +264,7 @@ class UserService {
    */
   static async addCredit(userId, amount, description = 'Credit addition') {
     const user = await User.findById(userId);
-    
+
     if (!user) {
       throw new Error('USER_NOT_FOUND');
     }
@@ -295,7 +278,7 @@ class UserService {
    */
   static async deductCredit(userId, amount, description = 'Credit deduction') {
     const user = await User.findById(userId);
-    
+
     if (!user) {
       throw new Error('USER_NOT_FOUND');
     }
@@ -310,7 +293,7 @@ class UserService {
   static async getCreditHistory(userId, limit = 20, skip = 0) {
     // Check if user exists (use lean for read-only check)
     const user = await User.findById(userId).select('_id').lean();
-    
+
     if (!user) {
       throw new Error('USER_NOT_FOUND');
     }
@@ -327,7 +310,7 @@ class UserService {
     const user = await User.findById(userId)
       .select('creditBalance creditStatus lastCreditUpdate')
       .lean();
-    
+
     if (!user) {
       throw new Error('USER_NOT_FOUND');
     }

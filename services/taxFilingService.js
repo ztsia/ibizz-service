@@ -380,10 +380,37 @@ class TaxFilingService {
       
       // Also include full workflowData for backward compatibility
       workflowData: taxFiling.workflowData || {},
+      
+      // Tax Analysis Job State
+      taxAnalysisJob: workflow?.taxAnalysisJob || {
+        jobId: null,
+        status: 'idle',
+        progress: 0,
+        results: null,
+        startedAt: null,
+      },
+      
+      // AI Analysis Status (load from top-level TaxFiling model)
+      aiAnalysisStatus: taxFiling.aiAnalysisStatus || {
+        isAnalyzing: false,
+        analysisJobId: null,
+        analysisStartedAt: null,
+        analysisEndsAt: null,
+      },
     };
 
     // Ensure incomeSelections is directly accessible on taxFiling object
     taxFiling.incomeSelections = Array.isArray(taxFiling.incomeSelections) ? taxFiling.incomeSelections : [];
+
+    // Ensure aiAnalysisStatus is directly accessible on taxFiling object (for backward compatibility)
+    if (!taxFiling.aiAnalysisStatus) {
+      taxFiling.aiAnalysisStatus = {
+        isAnalyzing: false,
+        analysisJobId: null,
+        analysisStartedAt: null,
+        analysisEndsAt: null,
+      };
+    }
 
     return taxFiling;
   }
@@ -448,16 +475,26 @@ class TaxFilingService {
     // Handle incomeSelections directly (store directly on TaxFiling model, not in workflowData)
     const incomeSelections = updateData.data?.incomeSelections;
 
-    // Remove financials and incomeSelections from main update query (will be handled separately)
+    // Handle aiAnalysisStatus directly (store directly on TaxFiling model)
+    const aiAnalysisStatus = updateData.data?.aiAnalysisStatus || updateData.aiAnalysisStatus;
+
+    // Remove financials, incomeSelections, and aiAnalysisStatus from main update query (will be handled separately)
     delete updateQuery.financials;
     delete updateQuery.incomeSelections;
+    delete updateQuery.aiAnalysisStatus;
     if (updateQuery.data) {
       delete updateQuery.data.financials;
+      delete updateQuery.data.aiAnalysisStatus;
     }
 
     // Add incomeSelections directly to update query (not nested in workflowData)
     if (incomeSelections !== undefined) {
       updateQuery.incomeSelections = incomeSelections;
+    }
+
+    // Add aiAnalysisStatus directly to update query (not nested in workflowData)
+    if (aiAnalysisStatus !== undefined) {
+      updateQuery.aiAnalysisStatus = aiAnalysisStatus;
     }
 
     // Update main tax filing document (incomeSelections is saved directly on the model)

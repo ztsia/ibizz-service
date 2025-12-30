@@ -4,6 +4,7 @@ const ClientHistory = require('./ClientHistory');
 const clientSchema = new mongoose.Schema({
   // Flat Form Fields
   companyName: { type: String },
+  companyRegistrationNumber: { type: String },
   businessCode: { type: String },
   taxReferenceNo: { type: String },
   businessActivity: { type: String },
@@ -29,7 +30,7 @@ const clientSchema = new mongoose.Schema({
   },
   assignedPreparer: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User'
+    ref: 'SystemUser'
   },
   image: { type: String },
   lastContactTime: { type: Date },
@@ -67,7 +68,7 @@ clientSchema.index({ 'addressLegacy.province': 1 });
 clientSchema.pre(/^find/, function (next) {
   this.populate({
     path: 'assignedPreparer',
-    select: 'firstName lastName email'
+    select: 'name email'
   });
   next();
 });

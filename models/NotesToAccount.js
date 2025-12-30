@@ -24,8 +24,8 @@ const NotesToAccountSchema = new mongoose.Schema(
     // Sequence for ordering items within tax filing
     sequence: { type: Number, default: 0 },
     // Metadata
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
   },
   {
     timestamps: true,

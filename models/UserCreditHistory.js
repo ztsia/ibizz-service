@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const userCreditHistorySchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    ref: 'SystemUser',
     required: [true, 'User ID is required']
   },
   transactionType: {
@@ -33,7 +33,7 @@ const userCreditHistorySchema = new mongoose.Schema({
   },
   processedBy: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User'
+    ref: 'SystemUser'
   },
   transactionId: {
     type: String,
@@ -51,29 +51,29 @@ userCreditHistorySchema.index({ userId: 1, createdAt: -1 });
 userCreditHistorySchema.index({ transactionType: 1 });
 
 // Virtual for transaction date formatting
-userCreditHistorySchema.virtual('formattedDate').get(function() {
+userCreditHistorySchema.virtual('formattedDate').get(function () {
   return this.createdAt.toLocaleDateString();
 });
 
 // Static method to get user's credit history
-userCreditHistorySchema.statics.getUserHistory = function(userId, limit = 50, skip = 0) {
+userCreditHistorySchema.statics.getUserHistory = function (userId, limit = 50, skip = 0) {
   return this.find({ userId })
     .sort({ createdAt: -1 })
     .limit(limit)
     .skip(skip)
-    .populate('processedBy', 'firstName lastName email');
+    .populate('processedBy', 'name email');
 };
 
 // Static method to get credit summary for a user
-userCreditHistorySchema.statics.getCreditSummary = function(userId, startDate, endDate) {
+userCreditHistorySchema.statics.getCreditSummary = function (userId, startDate, endDate) {
   const matchQuery = { userId };
-  
+
   if (startDate || endDate) {
     matchQuery.createdAt = {};
     if (startDate) matchQuery.createdAt.$gte = new Date(startDate);
     if (endDate) matchQuery.createdAt.$lte = new Date(endDate);
   }
-  
+
   return this.aggregate([
     { $match: matchQuery },
     {
