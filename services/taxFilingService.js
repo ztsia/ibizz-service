@@ -889,11 +889,17 @@ class TaxFilingService {
    */
   static async getAvailableFinancialPeriodEnds(userRole, userId) {
     const Client = require('../models/Client');
+    const TaxFiling = require('../models/TaxFiling');
     
     // Get all clients with financial periods
     const clientsWithFYE = await Client.find({
       financialPeriod: { $exists: true, $ne: null, $ne: '' }
     }).select('financialPeriod').lean();
+    
+    // Get all tax filings with basis period end dates
+    const taxFilingsWithFYE = await TaxFiling.find({
+      'basisPeriod.end': { $exists: true, $ne: null }
+    }).select('basisPeriod.end').lean();
     
     // Check if there are clients without financial period
     const clientsWithoutFYE = await Client.countDocuments({
@@ -915,6 +921,16 @@ class TaxFilingService {
         if (parts.length === 2) {
           endDates.add(parts[1].trim()); // Get the end date
         }
+      }
+    });
+    
+    // Extract end dates from tax filing basis periods
+    taxFilingsWithFYE.forEach(taxFiling => {
+      if (taxFiling.basisPeriod?.end) {
+        // Convert Date to YYYY-MM-DD format to match client format
+        const endDate = new Date(taxFiling.basisPeriod.end);
+        const formattedDate = endDate.toISOString().split('T')[0];
+        endDates.add(formattedDate);
       }
     });
     
