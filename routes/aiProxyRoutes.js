@@ -849,6 +849,246 @@ router.get('/documents/extraction-jobs/:jobId/stream', async (req, res) => {
 });
     
 // ============================================================================
+// MODEL IDENTIFICATION ROUTES
+// ============================================================================
+
+/**
+ * @route POST /api/ai/model-identification/file
+ * @desc Identify which model (BalanceSheet, IncomeStatement, etc.) file data should be saved to
+ */
+router.post('/model-identification/file', upload.any(), async (req, res) => {
+  try {
+    const aiRequest = createAIRequest(req);
+    let response;
+    
+    // Check if request has base64 file data (from frontend image paste)
+    if (req.body.fileData && req.body.fileData.startsWith('data:')) {
+      // Convert base64 to buffer for AI service
+      const base64Data = req.body.fileData.split(',')[1]; // Remove data:image/...;base64, prefix
+      const buffer = Buffer.from(base64Data, 'base64');
+      
+      // Create a file-like object for the AI service
+      const formData = new FormData();
+      formData.append('file', buffer, {
+        filename: req.body.fileName || 'image.jpg',
+        contentType: req.body.fileType || 'image/jpeg'
+      });
+      
+      // Add taxFilingId if present
+      if (req.body.taxFilingId) {
+        formData.append('taxFilingId', req.body.taxFilingId);
+      }
+      
+      // Update headers for form data
+      const headers = {
+        ...aiRequest.defaults.headers,
+        ...formData.getHeaders()
+      };
+      delete headers['Content-Type'];
+      
+      response = await aiRequest.post('/api/ai/model-identification/file', formData, { headers });
+    } else if (req.files && req.files.length > 0) {
+      // Handle regular file upload
+      response = await handleFileUpload(aiRequest, '/api/ai/model-identification/file', req);
+    } else {
+      // Handle JSON request
+      response = await aiRequest.post('/api/ai/model-identification/file', req.body);
+    }
+    
+    return sendSuccessResponse(res, response);
+  } catch (error) {
+    return handleProxyError(error, res);
+  }
+});
+
+/**
+ * @route POST /api/ai/model-identification/excel
+ * @desc Identify which model (BalanceSheet, IncomeStatement, etc.) Excel data should be saved to
+ */
+router.post('/model-identification/excel', async (req, res) => {
+  try {
+    const aiRequest = createAIRequest(req);
+    const response = await aiRequest.post('/api/ai/model-identification/excel', req.body);
+    
+    return sendSuccessResponse(res, response);
+  } catch (error) {
+    return handleProxyError(error, res);
+  }
+});
+
+// ============================================================================
+// DATA INSERTION ROUTES
+// ============================================================================
+
+/**
+ * @route POST /api/ai/data-insertion/insert
+ * @desc Insert mapped data into database model
+ */
+router.post('/data-insertion/insert', async (req, res) => {
+  try {
+    // First, map the data using AI service
+    const aiRequest = createAIRequest(req);
+    const mapResponse = await aiRequest.post('/api/ai/data-insertion/insert', req.body);
+    
+    if (!mapResponse.data || !mapResponse.data.success) {
+      throw new Error(mapResponse.data?.message || 'Failed to map data');
+    }
+    
+    const { mappedData, modelType, rowCount } = mapResponse.data.data;
+    const { taxFilingId } = req.body;
+    
+    if (!taxFilingId) {
+      return ApiResponse.error(res, 'taxFilingId is required', 400);
+    }
+    
+    let savedRecord;
+    
+    // Save directly to database using models/repositories
+    switch (modelType) {
+      case 'BalanceSheet': {
+        const { balanceSheet, companyName, yearOfAssessment, taxFileNumber, basisPeriod } = mappedData;
+        const existing = await BalanceSheet.findOne({
+          taxFilingId,
+          yearOfAssessment: yearOfAssessment || new Date().getFullYear().toString()
+        }).sort({ createdAt: -1 });
+        
+        if (existing) {
+          if (balanceSheet) {
+            existing.balanceSheet = {
+              ...existing.balanceSheet,
+              ...balanceSheet,
+            };
+          }
+          if (companyName) existing.companyName = companyName;
+          if (taxFileNumber) existing.taxFileNumber = taxFileNumber;
+          if (yearOfAssessment) existing.yearOfAssessment = yearOfAssessment;
+          if (basisPeriod) existing.basisPeriod = basisPeriod;
+          existing.calculateTotals();
+          savedRecord = await existing.save();
+        } else {
+          savedRecord = new BalanceSheet({
+            taxFilingId,
+            companyName,
+            taxFileNumber,
+            yearOfAssessment: yearOfAssessment || new Date().getFullYear().toString(),
+            basisPeriod,
+            balanceSheet: balanceSheet || {},
+            status: 'draft'
+          });
+          savedRecord.calculateTotals();
+          savedRecord = await savedRecord.save();
+        }
+        break;
+      }
+      case 'IncomeStatement': {
+        const { profitAndLoss, companyName, yearOfAssessment, taxFileNumber, basisPeriod } = mappedData;
+        const existing = await IncomeStatement.findOne({
+          taxFilingId,
+          yearOfAssessment: yearOfAssessment || new Date().getFullYear().toString()
+        }).sort({ createdAt: -1 });
+        
+        if (existing) {
+          if (profitAndLoss) {
+            existing.profitAndLoss = {
+              ...existing.profitAndLoss,
+              ...profitAndLoss,
+            };
+          }
+          if (companyName) existing.companyName = companyName;
+          if (taxFileNumber) existing.taxFileNumber = taxFileNumber;
+          if (yearOfAssessment) existing.yearOfAssessment = yearOfAssessment;
+          if (basisPeriod) existing.basisPeriod = basisPeriod;
+          existing.calculateTotals();
+          savedRecord = await existing.save();
+        } else {
+          savedRecord = new IncomeStatement({
+            taxFilingId,
+            companyName,
+            taxFileNumber,
+            yearOfAssessment: yearOfAssessment || new Date().getFullYear().toString(),
+            basisPeriod,
+            profitAndLoss: profitAndLoss || {},
+            status: 'draft'
+          });
+          savedRecord.calculateTotals();
+          savedRecord = await savedRecord.save();
+        }
+        break;
+      }
+      case 'CapitalAllowance': {
+        const CapitalAllowanceRepository = require('../repositories/CapitalAllowanceRepository');
+        const caRepo = new CapitalAllowanceRepository();
+        
+        // Convert mapped data to assets format
+        const assets = (mappedData.capitalAllowances || []).map(item => ({
+          id: item.id || new mongoose.Types.ObjectId().toString(),
+          description: item.description || '',
+          assetType: item.assetType || 'plant-machinery',
+          yearAcquired: item.yearAcquired || new Date().getFullYear(),
+          dateAcquired: item.dateAcquired || '',
+          cost: item.cost || item.acquisitionCost || 0,
+          ...item
+        }));
+        
+        savedRecord = await caRepo.upsertCapitalAllowanceByTaxFilingId(taxFilingId, {
+          assets,
+        });
+        break;
+      }
+      case 'InterestIncome': {
+        const InterestIncomeService = require('../services/interestIncomeService');
+        
+        savedRecord = await InterestIncomeService.upsertInterestIncomeByTaxFilingId(taxFilingId, {
+          items: mappedData.interestIncomeItems || [],
+        });
+        break;
+      }
+      case 'RentalIncome': {
+        const RentalIncomeRepository = require('../repositories/RentalIncomeRepository');
+        const rentalIncomeRepo = new RentalIncomeRepository();
+        
+        savedRecord = await rentalIncomeRepo.upsertRentalIncomeByTaxFilingId(taxFilingId, {
+          items: mappedData.rentalIncomeItems || [],
+        });
+        break;
+      }
+      case 'HirePurchase': {
+        // HirePurchase uses individual records, not a single document
+        const HirePurchase = require('../models/HirePurchase');
+        const savedRecords = [];
+        
+        for (const agreement of (mappedData.hirePurchaseAgreements || [])) {
+          const hpRecord = new HirePurchase({
+            taxFilingId,
+            description: agreement.description || '',
+            agreementDate: agreement.agreementDate || '',
+            principalAmount: agreement.principalAmount || 0,
+            interestAmount: agreement.interestAmount || 0,
+            monthlyPayment: agreement.monthlyPayment || 0,
+            ...agreement
+          });
+          savedRecords.push(await hpRecord.save());
+        }
+        savedRecord = { count: savedRecords.length, records: savedRecords };
+        break;
+      }
+      default:
+        return ApiResponse.error(res, `Unsupported model type: ${modelType}`, 400);
+    }
+    
+    return ApiResponse.success(res, {
+      savedRecord,
+      rowCount,
+      modelType
+    }, 'Data inserted successfully');
+  } catch (error) {
+    logger.error('Data insertion error:', error);
+    return ApiResponse.error(res, error.message || 'Failed to insert data', 500);
+  }
+});
+
+
+// ============================================================================
 // RAG ROUTES
 // ============================================================================
 
@@ -876,7 +1116,48 @@ router.post('/rag/search', async (req, res) => {
 router.post('/rag/tax-analysis/start', async (req, res) => {
   try {
     const aiRequest = createAIRequest(req);
+    const { taxFilingId } = req.body;
+    
     const response = await aiRequest.post('/api/ai/rag/tax-analysis/start', req.body);
+    const responseData = response.data?.data || response.data?.items || response.data;
+    const jobId = responseData?.jobId || response.data?.jobId;
+    
+    // Update tax filing with AI analysis status (fixed 1 minute processing time)
+    if (taxFilingId && jobId) {
+      const startTime = new Date();
+      const endTime = new Date(startTime.getTime() + 60 * 1000); // 1 minute
+      
+      setImmediate(async () => {
+        try {
+          const TaxFilingService = require('../services/taxFilingService');
+          const userId = req.user?.id || req.user?._id;
+          await TaxFilingService.updateTaxFiling(
+            taxFilingId,
+            {
+              aiAnalysisStatus: {
+                isAnalyzing: true,
+                analysisStartedAt: startTime,
+                analysisEndsAt: endTime,
+                analysisJobId: jobId,
+              },
+            },
+            req.user?.role || 'tax_preparer',
+            userId?.toString()
+          );
+          logger?.info('Updated tax filing AI analysis status to analyzing', {
+            taxFilingId,
+            jobId,
+            endsAt: endTime,
+          });
+        } catch (updateError) {
+          logger?.error('Failed to update tax filing AI analysis status:', {
+            taxFilingId,
+            error: updateError.message,
+          });
+        }
+      });
+    }
+    
     return sendSuccessResponse(res, response);
   } catch (error) {
     return handleProxyError(error, res);
@@ -916,6 +1197,32 @@ router.get('/rag/tax-analysis/progress/:jobId', async (req, res) => {
         // Save in background (don't block the response)
         setImmediate(async () => {
           try {
+            // Update tax filing to clear AI analysis status
+            try {
+              const TaxFilingService = require('../services/taxFilingService');
+              const userId = req.user?.id || req.user?._id;
+              await TaxFilingService.updateTaxFiling(
+                finalTaxFilingId,
+                {
+                  aiAnalysisStatus: {
+                    isAnalyzing: false,
+                    analysisEndsAt: new Date(),
+                  },
+                },
+                req.user?.role || 'tax_preparer',
+                userId?.toString()
+              );
+              logger?.info('Updated tax filing AI analysis status to completed', {
+                taxFilingId: finalTaxFilingId,
+                jobId,
+              });
+            } catch (updateError) {
+              logger?.error('Failed to update tax filing AI analysis status on completion:', {
+                taxFilingId: finalTaxFilingId,
+                error: updateError.message,
+              });
+            }
+            
             const TaxAnalysisResultService = require('../services/taxAnalysisResultService');
             await TaxAnalysisResultService.saveAnalysisResultsToIncomeStatement(
               finalTaxFilingId,
@@ -1068,6 +1375,34 @@ router.get('/rag/tax-analysis/stream/:jobId', async (req, res) => {
                 // Save to DB in background
                 setImmediate(async () => {
                   try {
+                    // Update tax filing to clear AI analysis status
+                    try {
+                      const TaxFilingService = require('../services/taxFilingService');
+                      const userId = req.user?.id || req.user?._id;
+                      await TaxFilingService.updateTaxFiling(
+                        taxFilingId,
+                        {
+                          data: {
+                            aiAnalysisStatus: {
+                              isAnalyzing: false,
+                              analysisEndsAt: new Date(),
+                            },
+                          },
+                        },
+                        req.user?.role || 'tax_preparer',
+                        userId?.toString()
+                      );
+                      logger?.info('Updated tax filing AI analysis status to completed', {
+                        taxFilingId,
+                        jobId,
+                      });
+                    } catch (updateError) {
+                      logger?.error('Failed to update tax filing AI analysis status on completion:', {
+                        taxFilingId,
+                        error: updateError.message,
+                      });
+                    }
+                    
                     const jobResponse = await aiRequest.get(`/api/ai/rag/tax-analysis/progress/${jobId}`);
                     const jobData = jobResponse.data?.data || jobResponse.data?.items || jobResponse.data;
                     

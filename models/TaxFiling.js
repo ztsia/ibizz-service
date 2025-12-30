@@ -126,7 +126,23 @@ const taxFilingSchema = new mongoose.Schema({
   documentExtractionIds: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'DocumentExtraction'
-  }]
+  }],
+  // AI Analysis Status
+  aiAnalysisStatus: {
+    isAnalyzing: {
+      type: Boolean,
+      default: false
+    },
+    analysisStartedAt: {
+      type: Date
+    },
+    analysisEndsAt: {
+      type: Date
+    },
+    analysisJobId: {
+      type: String
+    }
+  }
 }, {
   timestamps: true,
   toJSON: { virtuals: true },
