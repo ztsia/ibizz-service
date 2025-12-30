@@ -11,7 +11,8 @@ const {
   submitTaxFiling,
   getTaxFilingStatistics,
   getTaxFilingsByClient,
-  getTaxFilingProgress
+  getTaxFilingProgress,
+  getFinancialPeriodEnds
 } = require('../controllers/taxFilingController');
 
 /**
@@ -114,6 +115,20 @@ router.route('/')
  *         description: Statistics retrieved successfully
  */
 router.get('/statistics', getTaxFilingStatistics);
+
+/**
+ * @swagger
+ * /api/tax-filings/financial-period-ends:
+ *   get:
+ *     summary: Get available financial period end dates
+ *     tags: [Tax Filings]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Financial period ends retrieved successfully
+ */
+router.get('/financial-period-ends', getFinancialPeriodEnds);
 
 /**
  * @swagger

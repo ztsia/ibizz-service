@@ -26,7 +26,7 @@ const taxFilingSchema = new mongoose.Schema({
   },
   filingType: {
     type: String,
-    enum: ['Form C', 'individual', 'partnership', 'corporate'],
+    enum: ['Form C', 'CP204', 'individual', 'partnership', 'corporate'],
     required: true
   },
   filingStatus: {
@@ -38,6 +38,19 @@ const taxFilingSchema = new mongoose.Schema({
     type: String,
     enum: ['pending', 'submitted', 'acknowledged', 'rejected'],
     default: 'pending'
+  },
+  reviewStage: {
+    type: String,
+    enum: ['internal', 'client', null],
+    default: null
+  },
+  isAmendment: {
+    type: Boolean,
+    default: false
+  },
+  amendmentOf: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'TaxFiling'
   },
   currentWorkflowStep: {
     type: String
@@ -127,6 +140,21 @@ const taxFilingSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'DocumentExtraction'
   }],
+  
+  // Due Dates - Calculated from Client's financialPeriod
+  // Fixed by LHDN regulations, not editable
+  dueDates: {
+    formC: { type: Date, index: true },
+    cp204Original: { type: Date, index: true },
+    cp204Revision6: { type: Date, index: true },
+    cp204Revision9: { type: Date, index: true },
+    cp204Revision11: { type: Date, index: true }
+  },
+  
+  // Basis Period - Copied from Client's financialPeriod for reference
+  basisPeriod: {
+    start: { type: Date },
+    end: { type: Date }
   // AI Analysis Status
   aiAnalysisStatus: {
     isAnalyzing: {
@@ -156,9 +184,16 @@ taxFilingSchema.index({ clientId: 1, taxYear: 1 }, { unique: true, sparse: true 
 taxFilingSchema.index({ userId: 1 });
 taxFilingSchema.index({ filingStatus: 1 });
 taxFilingSchema.index({ submissionStatus: 1 });
+taxFilingSchema.index({ reviewStage: 1 });
 taxFilingSchema.index({ taxYear: 1 });
 taxFilingSchema.index({ filingType: 1 });
 taxFilingSchema.index({ createdAt: -1 });
+// Indexes for due dates queries
+taxFilingSchema.index({ 'dueDates.formC': 1 });
+taxFilingSchema.index({ 'dueDates.cp204Original': 1 });
+taxFilingSchema.index({ 'dueDates.cp204Revision6': 1 });
+taxFilingSchema.index({ 'dueDates.cp204Revision9': 1 });
+taxFilingSchema.index({ 'dueDates.cp204Revision11': 1 });
 
 // Virtual for status display
 taxFilingSchema.virtual('statusDisplay').get(function () {

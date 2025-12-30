@@ -168,7 +168,8 @@ function loadRoutes() {
     'aiDocumentRoutes': '/api/ai/documents',
     'worksheetRoutes': '/api/worksheets',
     'worksheetPdfRoutes': '/api/worksheets/pdf',
-    'aiProxyRoutes': '/api/ai' // Proxy route for AI service - must be loaded after other AI routes
+    'aiProxyRoutes': '/api/ai', // Proxy route for AI service - must be loaded after other AI routes
+    'dueDatesRoutes': '/api/due-dates' // Due dates management routes
   };
 
   // Convert camelCase to kebab-case
