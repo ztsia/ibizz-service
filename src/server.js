@@ -12,6 +12,7 @@ const errorHandler = require('../middleware/errorHandler');
 const notFound = require('../middleware/notFound');
 const sanitizeInput = require('../middleware/sanitize');
 const ApiResponse = require('../utils/apiResponse');
+const NotificationSchedulerService = require('../services/notificationSchedulerService');
 
 // Initialize logger - handle both ES6 and CommonJS
 let logger;
@@ -224,7 +225,7 @@ function loadRoutes() {
     try {
       const routePath = getRoutePath(file);
       const routeModule = require(path.join(routesPath, file));
-      
+
       app.use(routePath, routeModule);
       logger.info(`✅ Proxy routes loaded: ${routePath} (from ${file})`);
       loadedCount++;
@@ -251,7 +252,7 @@ app.post('/api/chat', auth, async (req, res) => {
   try {
     const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:3001';
     const token = req.header('Authorization');
-    
+
     const aiRequest = axios.create({
       baseURL: AI_SERVICE_URL,
       timeout: 300000, // 5 minutes
@@ -310,7 +311,7 @@ app.post('/api/chat', auth, async (req, res) => {
 
     // Regular non-streaming response
     const response = await aiRequest.post('/api/chat', req.body);
-    
+
     // Transform response to match expected format
     if (response.data && response.data.data) {
       return ApiResponse.success(res, response.data.data, response.data.message);
@@ -389,6 +390,15 @@ function startServer() {
     logger.info(`🚀 Server is running on port ${PORT}`);
     logger.info(`🌐 Health check: http://localhost:${PORT}/health`);
     logger.info(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
+
+    // Start notification scheduler for due date reminders
+    try {
+      NotificationSchedulerService.startScheduler();
+      logger.info('📬 Notification scheduler started');
+    } catch (schedulerError) {
+      logger.error('Failed to start notification scheduler:', schedulerError);
+    }
+
     logger.info('🎯 Server ready!');
   });
 }
