@@ -1,5 +1,6 @@
-const { FormCRepository, ClientRepository, TaxCalculationRepository } = require('../repositories');
+const { FormCRepository, ClientRepository, TaxCalculationRepository, UserRepository } = require('../repositories');
 const { ERROR_CODES } = require('../utils/errorCodes');
+const NotificationService = require('./notificationService');
 
 /**
  * Form C Service
@@ -79,10 +80,10 @@ class FormCService {
    */
   static async getFormCRecords(filters, pagination, userRole, userId) {
     const { page, limit } = pagination;
-    
+
     // Build query based on user role
     let query = {};
-    
+
     // Role-based filtering
     if (userRole === 'tax_preparer') {
       query.createdBy = userId; // Tax preparers can only see their own forms
@@ -243,6 +244,34 @@ class FormCService {
       updatedAt: new Date()
     });
 
+    // Send notification to admin users for approval
+    try {
+      const userRepo = new UserRepository();
+      const adminUsers = await userRepo.find({ role: 'admin' });
+      const adminUserIds = adminUsers.map(u => u._id.toString());
+
+      if (adminUserIds.length > 0) {
+        const clientName = formC.clientId?.name || formC.companyName || 'Unknown Client';
+        const submitterName = formC.createdBy?.firstName
+          ? `${formC.createdBy.firstName} ${formC.createdBy.lastName || ''}`.trim()
+          : 'A user';
+
+        await NotificationService.createSubmissionApprovalNotification(
+          adminUserIds,
+          {
+            id: formId,
+            type: 'Form C',
+            clientName,
+            taxYear: formC.taxYear
+          },
+          submitterName
+        );
+      }
+    } catch (notifError) {
+      console.error('Failed to send submission notification:', notifError);
+      // Don't fail the submission if notification fails
+    }
+
     return updatedForm;
   }
 
@@ -275,6 +304,34 @@ class FormCService {
       updatedAt: new Date()
     });
 
+    // Send status update notification to the form creator
+    try {
+      const creatorId = formC.createdBy?._id || formC.createdBy;
+      if (creatorId) {
+        const clientName = formC.clientId?.name || formC.companyName || 'Unknown Client';
+        const userRepo = new UserRepository();
+        const approver = await userRepo.findById(userId);
+        const approverName = approver?.firstName
+          ? `${approver.firstName} ${approver.lastName || ''}`.trim()
+          : 'Admin';
+
+        await NotificationService.createStatusUpdateNotification(
+          creatorId.toString(),
+          {
+            id: formId,
+            type: 'Form C',
+            clientName,
+            taxYear: formC.taxYear
+          },
+          'submitted',
+          'approved',
+          approverName
+        );
+      }
+    } catch (notifError) {
+      console.error('Failed to send approval notification:', notifError);
+    }
+
     return updatedForm;
   }
 
@@ -306,6 +363,33 @@ class FormCService {
       rejectedBy: userId,
       updatedAt: new Date()
     });
+
+    // Send rejection notification to the form creator
+    try {
+      const creatorId = formC.createdBy?._id || formC.createdBy;
+      if (creatorId) {
+        const clientName = formC.clientId?.name || formC.companyName || 'Unknown Client';
+        const userRepo = new UserRepository();
+        const rejector = await userRepo.findById(userId);
+        const rejectorName = rejector?.firstName
+          ? `${rejector.firstName} ${rejector.lastName || ''}`.trim()
+          : 'Admin';
+
+        await NotificationService.createRejectionNotification(
+          creatorId.toString(),
+          {
+            id: formId,
+            type: 'Form C',
+            clientName,
+            taxYear: formC.taxYear
+          },
+          rejectionReason,
+          rejectorName
+        );
+      }
+    } catch (notifError) {
+      console.error('Failed to send rejection notification:', notifError);
+    }
 
     return updatedForm;
   }
@@ -389,11 +473,11 @@ class FormCService {
     if (formC.accountingPeriod) {
       const startDate = new Date(formC.accountingPeriod.startDate);
       const endDate = new Date(formC.accountingPeriod.endDate);
-      
+
       if (startDate >= endDate) {
         errors.push('Accounting period start date must be before end date');
       }
-      
+
       const periodLength = (endDate - startDate) / (1000 * 60 * 60 * 24);
       if (periodLength > 366) {
         warnings.push('Accounting period is longer than 12 months');
@@ -405,11 +489,11 @@ class FormCService {
       if (formC.financialData.revenue && formC.financialData.revenue < 0) {
         errors.push('Revenue cannot be negative');
       }
-      
+
       if (formC.financialData.expenses && formC.financialData.expenses < 0) {
         errors.push('Expenses cannot be negative');
       }
-      
+
       if (formC.financialData.revenue && formC.financialData.expenses) {
         const profit = formC.financialData.revenue - formC.financialData.expenses;
         if (profit < 0) {
@@ -433,24 +517,24 @@ class FormCService {
   static performTaxCalculation(formC) {
     const financialData = formC.financialData;
     const taxYear = formC.taxYear;
-    
+
     // Basic corporate tax calculation for Malaysia
     // This is a simplified version - actual tax calculation would be more complex
-    
+
     const revenue = financialData.revenue || 0;
     const expenses = financialData.expenses || 0;
     const allowableDeductions = financialData.allowableDeductions || 0;
     const capitalAllowances = financialData.capitalAllowances || 0;
-    
+
     // Calculate adjusted income
     const grossIncome = revenue;
     const totalDeductions = expenses + allowableDeductions + capitalAllowances;
     const adjustedIncome = Math.max(0, grossIncome - totalDeductions);
-    
+
     // Apply tax rates (simplified Malaysian corporate tax rates)
     let taxPayable = 0;
     let taxRate = 0;
-    
+
     if (adjustedIncome <= 600000) {
       // Small and Medium Enterprise (SME) rate
       if (adjustedIncome <= 600000) {
@@ -462,15 +546,15 @@ class FormCService {
       taxPayable = (600000 * 0.17) + ((adjustedIncome - 600000) * 0.24); // 24% above RM600k
       taxRate = 24;
     }
-    
+
     // Apply tax credits and reliefs
     const taxCredits = financialData.taxCredits || 0;
     const finalTaxPayable = Math.max(0, taxPayable - taxCredits);
-    
+
     // Calculate installment payments and balance
     const installmentsPaid = financialData.installmentsPaid || 0;
     const taxBalance = finalTaxPayable - installmentsPaid;
-    
+
     return {
       grossIncome,
       totalDeductions,
@@ -503,7 +587,7 @@ class FormCService {
    */
   static async getFormCStatistics(filters, userRole, userId) {
     const formCRepo = new FormCRepository();
-    
+
     // Build base query based on user role
     let baseQuery = {};
     if (userRole === 'tax_preparer') {
@@ -513,7 +597,7 @@ class FormCService {
     // Apply filters
     if (filters.taxYear) baseQuery.taxYear = filters.taxYear;
     if (filters.status) baseQuery.status = filters.status;
-    
+
     // Date range filter
     if (filters.dateRange && (filters.dateRange.start || filters.dateRange.end)) {
       baseQuery.createdAt = {};
@@ -574,7 +658,7 @@ class FormCService {
    */
   static async getPendingFormCSubmissions(userRole, userId, pagination = {}) {
     const { page = 1, limit = 10 } = pagination;
-    
+
     // Only admin can view pending submissions
     if (userRole !== 'admin') {
       throw new Error('FORM_C_NOT_FOUND');
@@ -614,7 +698,7 @@ class FormCService {
    */
   static async getFormCSummary(userRole, userId, taxYear = null) {
     const formCRepo = new FormCRepository();
-    
+
     // Build base query based on user role
     let baseQuery = {};
     if (userRole === 'tax_preparer') {
