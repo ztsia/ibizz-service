@@ -78,8 +78,8 @@ const HirePurchaseSchema = new mongoose.Schema({
   controlTransferIn: { type: Boolean, default: false },
   controlTransferOut: { type: Boolean, default: false },
   
-  // Link to Fixed Asset
-  fixedAssetId: { type: mongoose.Schema.Types.ObjectId, ref: 'FixedAsset' },
+  // Link to Fixed Asset (using String to support custom IDs like fa_xxx)
+  fixedAssetId: { type: String },
   
   // Source tracking
   source: { type: String, enum: ['manual', 'ai-extraction', 'upload'], default: 'manual' },

@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Declaration - Form C</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    
+    body {
+      font-family: Arial, 'Segoe UI', sans-serif;
+      font-size: 11px;
+      line-height: 1.4;
+      color: #000;
+      background: #fff;
+      padding: 20px;
+    }
+    
+    .form-container {
+      max-width: 794px;
+      margin: 0 auto;
+      background: white;
+      padding: 24px;
+    }
+    
+    /* Company Header */
+    .company-header {
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #ccc;
+    }
+    
+    .company-header-row {
+      display: flex;
+      margin-bottom: 6px;
+      font-size: 11px;
+    }
+    
+    .company-header-label {
+      width: 140px;
+      font-weight: 600;
+    }
+    
+    .company-header-value {
+      flex: 1;
+    }
+    
+    /* Declaration Section */
+    .declaration-section {
+      border: 1px solid #000;
+    }
+    
+    .declaration-header {
+      background: #4a4a4a;
+      color: white;
+      text-align: center;
+      font-weight: bold;
+      font-size: 14px;
+      padding: 8px;
+      letter-spacing: 1px;
+    }
+    
+    .declaration-content {
+      padding: 16px 20px;
+    }
+    
+    /* Person Row */
+    .person-row {
+      display: flex;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    
+    .person-row-label {
+      font-size: 11px;
+    }
+    
+    .underline-box {
+      border-bottom: 1px solid #000;
+      min-width: 200px;
+      padding: 2px 8px;
+      display: inline-block;
+      font-size: 11px;
+    }
+    
+    .underline-box.wide {
+      min-width: 280px;
+    }
+    
+    .id-section {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      margin-left: auto;
+    }
+    
+    .id-label {
+      font-size: 10px;
+    }
+    
+    .delete-note {
+      font-size: 9px;
+      color: #666;
+    }
+    
+    /* Declaration Text */
+    .declaration-text {
+      font-size: 11px;
+      line-height: 1.6;
+      margin-bottom: 16px;
+      text-align: justify;
+    }
+    
+    /* Checkbox Section */
+    .checkbox-section {
+      margin-bottom: 20px;
+      padding-left: 20px;
+    }
+    
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+    
+    .checkbox-indicator {
+      font-size: 10px;
+      margin-right: 8px;
+      margin-top: 2px;
+    }
+    
+    .checkbox-box {
+      width: 16px;
+      height: 16px;
+      border: 1px solid #000;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-right: 8px;
+      font-size: 12px;
+      font-weight: bold;
+      flex-shrink: 0;
+    }
+    
+    .checkbox-box.checked::after {
+      content: "✓";
+    }
+    
+    .checkbox-number {
+      font-size: 11px;
+      margin-right: 8px;
+      min-width: 16px;
+    }
+    
+    .checkbox-text {
+      font-size: 10px;
+      flex: 1;
+      line-height: 1.5;
+    }
+    
+    .checkbox-equals {
+      margin: 0 4px;
+    }
+    
+    /* Signature Section */
+    .signature-section {
+      margin-top: 24px;
+    }
+    
+    .signature-row {
+      display: flex;
+      align-items: flex-end;
+      margin-bottom: 16px;
+    }
+    
+    .signature-left {
+      flex: 1;
+    }
+    
+    .signature-right {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    
+    .signature-label {
+      font-size: 11px;
+      font-weight: 500;
+    }
+    
+    .signature-box {
+      width: 180px;
+      height: 60px;
+      border: 1px solid #000;
+    }
+    
+    .field-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    
+    .field-label {
+      font-size: 11px;
+    }
+    
+    .date-format {
+      font-size: 10px;
+      color: #666;
+      margin-left: 4px;
+    }
+    
+    /* Watermark styling for draft */
+    .watermark {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-45deg);
+      font-size: 80px;
+      color: rgba(200, 200, 200, 0.3);
+      font-weight: bold;
+      pointer-events: none;
+      z-index: 1000;
+    }
+    
+    @media print {
+      body {
+        padding: 0;
+      }
+      
+      .form-container {
+        padding: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="form-container">
+    <!-- Company Header -->
+    <div class="company-header">
+      <div class="company-header-row">
+        <span class="company-header-label">Company Name:</span>
+        <span class="company-header-value">{{companyName}}</span>
+      </div>
+      <div class="company-header-row">
+        <span class="company-header-label">Tax File Number:</span>
+        <span class="company-header-value">{{taxFileNumber}}</span>
+      </div>
+      <div class="company-header-row">
+        <span class="company-header-label">Year of Assessment:</span>
+        <span class="company-header-value">{{yearOfAssessment}}</span>
+      </div>
+      <div class="company-header-row">
+        <span class="company-header-label">Basis Period:</span>
+        <span class="company-header-value">{{basisPeriod}}</span>
+      </div>
+    </div>
+    
+    <!-- Declaration Section -->
+    <div class="declaration-section">
+      <div class="declaration-header">DECLARATION</div>
+      
+      <div class="declaration-content">
+        <!-- Person Row -->
+        <div class="person-row">
+          <span class="person-row-label">I</span>
+          <span class="underline-box wide">{{personName}}</span>
+          <div class="id-section">
+            <span class="id-label">{{identityTypeLabel}} *</span>
+            <span class="underline-box">{{idNumber}}</span>
+          </div>
+        </div>
+        
+        <div style="font-size: 9px; color: #666; margin-bottom: 12px; text-align: right;">
+          (* Delete whichever is not relevant)
+        </div>
+        
+        <!-- Declaration Text -->
+        <p class="declaration-text">
+          hereby declare that this return form ** contains information that is true, correct and complete pertaining to the income tax of this company as required under the Income Tax Act 1967.
+        </p>
+        
+        <!-- Checkbox Section -->
+        <div class="checkbox-section">
+          <div class="checkbox-row">
+            <span class="checkbox-indicator">**</span>
+            <span class="checkbox-box {{checkbox1Checked}}"></span>
+            <span class="checkbox-number">1</span>
+            <span class="checkbox-equals">=</span>
+            <span class="checkbox-text">This return form is prepared based on audited financial statements in accordance with the requirements under any written law.</span>
+          </div>
+          
+          <div class="checkbox-row">
+            <span class="checkbox-indicator" style="visibility: hidden;">**</span>
+            <span class="checkbox-box {{checkbox2Checked}}"></span>
+            <span class="checkbox-number">2</span>
+            <span class="checkbox-equals">=</span>
+            <span class="checkbox-text">This return form is prepared based on unaudited financial statements which are exempted under any written law.</span>
+          </div>
+          
+          <div class="checkbox-row">
+            <span class="checkbox-indicator" style="visibility: hidden;">**</span>
+            <span class="checkbox-box {{checkbox3Checked}}"></span>
+            <span class="checkbox-number">3</span>
+            <span class="checkbox-equals">=</span>
+            <span class="checkbox-text">This return form is prepared based on the liquidator's account in accordance with the requirements under any written law (If item 8 = 3).</span>
+          </div>
+        </div>
+        
+        <!-- Signature Section -->
+        <div class="signature-section">
+          <div class="signature-row">
+            <div class="signature-left">
+              <div class="field-row">
+                <span class="field-label">Designation</span>
+                <span class="underline-box wide">{{designation}}</span>
+              </div>
+              <div class="field-row">
+                <span class="field-label">Date:</span>
+                <span class="underline-box">{{signDate}}</span>
+                <span class="date-format">(dd/mm/yyyy)</span>
+              </div>
+            </div>
+            <div class="signature-right">
+              <span class="signature-label">Signature:</span>
+              <div class="signature-box"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+

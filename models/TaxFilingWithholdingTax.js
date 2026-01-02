@@ -614,7 +614,15 @@ const TaxFilingWithholdingTaxSchema = new mongoose.Schema({
 
   // Notes and comments
   notes: { type: String },
-  internalNotes: { type: String }
+  internalNotes: { type: String },
+
+  // Dashboard fields - editable summary fields
+  dashboardFields: {
+    actualAmountPaidInInstallment: { type: Number, default: null },
+    exemptCreditBalanceBf: { type: Number, default: null },
+    exemptDividendPaidCreditedDistributed: { type: Number, default: null },
+    formCCP207Clip: { type: Number, default: null }
+  }
 
 }, {
   timestamps: true,

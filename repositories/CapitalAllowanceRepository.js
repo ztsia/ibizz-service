@@ -44,7 +44,27 @@ class CapitalAllowanceRepository extends BaseRepository {
           processedAsset.id = new mongoose.Types.ObjectId().toString();
         }
         
-        // Map frontend field names to model field names
+        // Map frontend field names to model field names (handle case variations)
+        // qualifyingCostBF -> qualifyingCostBf
+        if (processedAsset.qualifyingCostBF !== undefined && processedAsset.qualifyingCostBf === undefined) {
+          processedAsset.qualifyingCostBf = processedAsset.qualifyingCostBF;
+        }
+        // residueValueBF -> residueValueBf
+        if (processedAsset.residueValueBF !== undefined && processedAsset.residueValueBf === undefined) {
+          processedAsset.residueValueBf = processedAsset.residueValueBF;
+        }
+        // iaPercentage -> iaPercent
+        if (processedAsset.iaPercentage !== undefined && processedAsset.iaPercent === undefined) {
+          processedAsset.iaPercent = processedAsset.iaPercentage;
+        }
+        // aaPercentage -> aaPercent
+        if (processedAsset.aaPercentage !== undefined && processedAsset.aaPercent === undefined) {
+          processedAsset.aaPercent = processedAsset.aaPercentage;
+        }
+        // claimRestrictedPercentage -> claimRestrictedPercent
+        if (processedAsset.claimRestrictedPercentage !== undefined && processedAsset.claimRestrictedPercent === undefined) {
+          processedAsset.claimRestrictedPercent = processedAsset.claimRestrictedPercentage;
+        }
         // yaAcquired -> yearAcquired
         if (processedAsset.yaAcquired !== undefined && processedAsset.yearAcquired === undefined) {
           processedAsset.yearAcquired = processedAsset.yaAcquired;
@@ -53,6 +73,29 @@ class CapitalAllowanceRepository extends BaseRepository {
         // acquisitionCost or qualifyingCost -> cost
         if (processedAsset.cost === undefined) {
           processedAsset.cost = processedAsset.acquisitionCost || processedAsset.qualifyingCost || 0;
+        }
+        
+        // Map qualifyingCost from qualifyingCostAddition if not set
+        if (!processedAsset.qualifyingCost && processedAsset.qualifyingCostAddition) {
+          processedAsset.qualifyingCost = processedAsset.qualifyingCostAddition;
+        }
+        
+        // Map initialAllowance/annualAllowance to ia/aa
+        if (processedAsset.initialAllowance !== undefined && processedAsset.ia === undefined) {
+          processedAsset.ia = processedAsset.initialAllowance;
+        }
+        if (processedAsset.annualAllowance !== undefined && processedAsset.aa === undefined) {
+          processedAsset.aa = processedAsset.annualAllowance;
+        }
+        
+        // Map residueValueCF -> residueValueCf
+        if (processedAsset.residueValueCF !== undefined && processedAsset.residueValueCf === undefined) {
+          processedAsset.residueValueCf = processedAsset.residueValueCF;
+        }
+        
+        // Map qualifyingCostCF -> qualifyingCostCf
+        if (processedAsset.qualifyingCostCF !== undefined && processedAsset.qualifyingCostCf === undefined) {
+          processedAsset.qualifyingCostCf = processedAsset.qualifyingCostCF;
         }
         
         // Ensure required fields have defaults
@@ -76,6 +119,14 @@ class CapitalAllowanceRepository extends BaseRepository {
         }
         if (processedAsset.writtenDownValue === undefined || processedAsset.writtenDownValue === null) {
           processedAsset.writtenDownValue = processedAsset.residueValueCf || 0;
+        }
+        
+        // Normalize specialClaimType - convert invalid values to null
+        // Valid enum values: 'rental-iba', 'iba', 'claim-ra', 'claim-ita', null
+        const validSpecialClaimTypes = ['rental-iba', 'iba', 'claim-ra', 'claim-ita'];
+        if (!processedAsset.specialClaimType || 
+            !validSpecialClaimTypes.includes(processedAsset.specialClaimType)) {
+          processedAsset.specialClaimType = null;
         }
         
         return processedAsset;

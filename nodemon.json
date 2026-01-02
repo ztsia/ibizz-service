@@ -1,0 +1,6 @@
+{
+  "watch": ["src", "controllers", "models", "repositories", "routes", "services", "middleware", "utils", "config.js", "logger.js"],
+  "ext": "js,mjs,cjs",
+  "ignore": ["output/**", "node_modules/**", "*.log", "tests/**"],
+  "delay": "500"
+}
