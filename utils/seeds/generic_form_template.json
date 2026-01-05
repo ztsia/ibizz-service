@@ -4301,7 +4301,7 @@
                                 "dynamicOptions": {
                                     "property": "adjustmentNotes",
                                     "flattenArray": true,
-                                    "labelKey": "description",
+                                    "labelKey": "linkedItem.description",
                                     "valueKey": "id"
                                 }
                             },
@@ -4509,7 +4509,7 @@
                                 "dynamicOptions": {
                                     "property": "adjustmentNotes",
                                     "flattenArray": true,
-                                    "labelKey": "description",
+                                    "labelKey": "linkedItem.description",
                                     "valueKey": "id"
                                 }
                             },

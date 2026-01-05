@@ -67,7 +67,7 @@ class WorksheetPdfService {
 
       // Wait for any dynamic content or fonts to load
       await page.evaluateHandle(() => document.fonts.ready);
-      
+
       // Wait for all stylesheets to load
       await page.evaluate(() => {
         return Promise.all(
@@ -84,7 +84,7 @@ class WorksheetPdfService {
           })
         );
       });
-      
+
       // Wait for CSS/styling to render (replacement for deprecated waitForTimeout)
       await new Promise((resolve) => setTimeout(resolve, 1500));
 
@@ -138,12 +138,12 @@ class WorksheetPdfService {
       if (pdfBuffer.length < 4) {
         throw new Error(`Generated PDF buffer is too small to be valid (${pdfBuffer.length} bytes)`);
       }
-      
+
       const firstByte = pdfBuffer[0];
       const secondByte = pdfBuffer[1];
       const thirdByte = pdfBuffer[2];
       const fourthByte = pdfBuffer[3];
-      
+
       // Check for PDF magic bytes: %PDF
       if (firstByte !== 0x25 || secondByte !== 0x50 || thirdByte !== 0x44 || fourthByte !== 0x46) {
         // Log first few bytes for debugging
@@ -151,7 +151,7 @@ class WorksheetPdfService {
           .map(b => '0x' + b.toString(16).padStart(2, '0'))
           .join(' ');
         logger.error(`Invalid PDF header for ${worksheetCode}. First 50 bytes: ${headerBytes}`);
-        
+
         // Try to read as string to see if it's an error message
         try {
           const errorText = pdfBuffer.toString('utf8', 0, Math.min(1000, pdfBuffer.length));
@@ -162,7 +162,7 @@ class WorksheetPdfService {
         } catch (e) {
           // If parsing fails, continue with generic error
         }
-        
+
         throw new Error(`Generated buffer does not appear to be a valid PDF (missing %PDF header). First bytes: ${firstByte.toString(16)} ${secondByte.toString(16)} ${thirdByte.toString(16)} ${fourthByte.toString(16)}`);
       }
 
@@ -294,12 +294,12 @@ class WorksheetPdfService {
       if (pdfBuffer.length < 4) {
         throw new Error(`Generated PDF buffer is too small to be valid (${pdfBuffer.length} bytes)`);
       }
-      
+
       const firstByte = pdfBuffer[0];
       const secondByte = pdfBuffer[1];
       const thirdByte = pdfBuffer[2];
       const fourthByte = pdfBuffer[3];
-      
+
       // Check for PDF magic bytes: %PDF
       if (firstByte !== 0x25 || secondByte !== 0x50 || thirdByte !== 0x44 || fourthByte !== 0x46) {
         // Log first few bytes for debugging
@@ -307,7 +307,7 @@ class WorksheetPdfService {
           .map(b => '0x' + b.toString(16).padStart(2, '0'))
           .join(' ');
         logger.error(`Invalid PDF header from URL for ${worksheetCode}. First 50 bytes: ${headerBytes}`);
-        
+
         // Try to read as string to see if it's an error message
         try {
           const errorText = pdfBuffer.toString('utf8', 0, Math.min(1000, pdfBuffer.length));
@@ -318,7 +318,7 @@ class WorksheetPdfService {
         } catch (e) {
           // If parsing fails, continue with generic error
         }
-        
+
         throw new Error(`Generated buffer does not appear to be a valid PDF (missing %PDF header). First bytes: ${firstByte.toString(16)} ${secondByte.toString(16)} ${thirdByte.toString(16)} ${fourthByte.toString(16)}`);
       }
 
@@ -360,10 +360,10 @@ class WorksheetPdfService {
 
     // Load template
     const template = await WorksheetTemplateService.loadTemplate(worksheetCode);
-    
+
     // Render template with data
     const html = WorksheetTemplateService.renderTemplate(template, data);
-    
+
     // Generate PDF
     return await this.generatePdfFromHtml({
       html,
@@ -393,13 +393,14 @@ class WorksheetPdfService {
     // If no HTML provided, try to use template
     if (!html && worksheetCode) {
       logger.info(`🔍 Checking for template: ${worksheetCode}`);
+
+      // Get template path first so it's available for both success and error logging
+      const templatePath = WorksheetTemplateService.getTemplatePath(worksheetCode);
       const exists = WorksheetTemplateService.templateExists(worksheetCode);
-      if (exists) {
-        const templatePath = WorksheetTemplateService.getTemplatePath(worksheetCode);
-        logger.info(`🔍 Template path: ${templatePath}`);
-      }
+
+      logger.info(`🔍 Template path: ${templatePath}`);
       logger.info(`🔍 Template exists: ${exists}`);
-      
+
       if (exists) {
         logger.info(`📄 Using template for ${worksheetCode}`);
         return await this.generatePdfFromTemplate({

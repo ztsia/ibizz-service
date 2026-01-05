@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Schedule of Provisions</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        body {
+            font-family: Arial, 'Segoe UI', sans-serif;
+            font-size: 11px;
+            line-height: 1.4;
+            color: #000;
+            background: #fff;
+            padding: 20px;
+        }
+
+        .form-container {
+            max-width: 794px;
+            margin: 0 auto;
+            background: white;
+            padding: 24px;
+        }
+
+        .form-title {
+            background-color: #1f2937;
+            color: white;
+            padding: 10px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 24px;
+        }
+
+        .info-section {
+            margin-bottom: 24px;
+        }
+
+        .info-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .info-row label {
+            width: 150px;
+            font-weight: 600;
+            font-size: 12px;
+        }
+
+        .info-row .value {
+            flex: 1;
+            border: 1px solid #9ca3af;
+            padding: 6px 12px;
+            font-size: 12px;
+            background: white;
+            min-height: 28px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 16px;
+        }
+
+        th {
+            background-color: #e5e7eb;
+            border: 1px solid #6b7280;
+            padding: 8px;
+            font-weight: 600;
+            text-align: center;
+            font-size: 11px;
+        }
+
+        td {
+            border: 1px solid #6b7280;
+            padding: 6px 8px;
+            background: white;
+            font-size: 11px;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .total-row {
+            background-color: #f3f4f6;
+            font-weight: 600;
+        }
+
+        .amount-col {
+            text-align: right;
+            width: 130px;
+        }
+
+        .form-footer {
+            margin-top: 24px;
+            text-align: right;
+            font-weight: bold;
+            font-size: 12px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="form-container">
+        <div class="form-title">SCHEDULE OF PROVISIONS</div>
+        <div class="info-section">
+            <div class="info-row">
+                <label>Company Name</label>
+                <div class="value">{{companyName}}</div>
+            </div>
+            <div class="info-row">
+                <label>Tax File Number</label>
+                <div class="value" style="width: 180px;">{{taxFileNumber}}</div>
+                <label style="margin-left: 24px;">Year of Assessment</label>
+                <div class="value" style="width: 80px; text-align: center;">{{yearOfAssessment}}</div>
+            </div>
+            <div class="info-row">
+                <label>Basis Period</label>
+                <div class="value">{{basisPeriod}}</div>
+            </div>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 35%;">Description of Provision</th>
+                    <th class="amount-col">Opening Balance (RM)</th>
+                    <th class="amount-col">Addition (RM)</th>
+                    <th class="amount-col">Utilization (RM)</th>
+                    <th class="amount-col">Closing Balance (RM)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>{{item1_description}}</td>
+                    <td class="amount-col">{{item1_openingBalance}}</td>
+                    <td class="amount-col">{{item1_addition}}</td>
+                    <td class="amount-col">{{item1_utilization}}</td>
+                    <td class="amount-col">{{item1_closingBalance}}</td>
+                </tr>
+                <tr>
+                    <td>{{item2_description}}</td>
+                    <td class="amount-col">{{item2_openingBalance}}</td>
+                    <td class="amount-col">{{item2_addition}}</td>
+                    <td class="amount-col">{{item2_utilization}}</td>
+                    <td class="amount-col">{{item2_closingBalance}}</td>
+                </tr>
+                <tr>
+                    <td>{{item3_description}}</td>
+                    <td class="amount-col">{{item3_openingBalance}}</td>
+                    <td class="amount-col">{{item3_addition}}</td>
+                    <td class="amount-col">{{item3_utilization}}</td>
+                    <td class="amount-col">{{item3_closingBalance}}</td>
+                </tr>
+                <tr>
+                    <td>{{item4_description}}</td>
+                    <td class="amount-col">{{item4_openingBalance}}</td>
+                    <td class="amount-col">{{item4_addition}}</td>
+                    <td class="amount-col">{{item4_utilization}}</td>
+                    <td class="amount-col">{{item4_closingBalance}}</td>
+                </tr>
+                <tr>
+                    <td>{{item5_description}}</td>
+                    <td class="amount-col">{{item5_openingBalance}}</td>
+                    <td class="amount-col">{{item5_addition}}</td>
+                    <td class="amount-col">{{item5_utilization}}</td>
+                    <td class="amount-col">{{item5_closingBalance}}</td>
+                </tr>
+                <tr class="total-row">
+                    <td>TOTAL</td>
+                    <td class="amount-col">{{totalOpeningBalance}}</td>
+                    <td class="amount-col">{{totalAddition}}</td>
+                    <td class="amount-col">{{totalUtilization}}</td>
+                    <td class="amount-col">{{totalClosingBalance}}</td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="form-footer">
+            <div>Provisions</div>
+        </div>
+    </div>
+</body>
+
+</html>

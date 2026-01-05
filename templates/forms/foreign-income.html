@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Foreign Income Summary</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        body {
+            font-family: Arial, 'Segoe UI', sans-serif;
+            font-size: 11px;
+            line-height: 1.4;
+            color: #000;
+            background: #fff;
+            padding: 20px;
+        }
+
+        .form-container {
+            max-width: 794px;
+            margin: 0 auto;
+            background: white;
+            padding: 24px;
+        }
+
+        .form-header {
+            margin-bottom: 20px;
+        }
+
+        .form-tag {
+            background-color: #e5e7eb;
+            padding: 6px 12px;
+            font-size: 11px;
+            font-weight: bold;
+            float: right;
+        }
+
+        .form-title {
+            background-color: #f3f4f6;
+            border: 1px solid #6b7280;
+            padding: 12px;
+            text-align: center;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            clear: both;
+        }
+
+        .info-section {
+            margin-bottom: 20px;
+        }
+
+        .info-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .info-row label {
+            width: 140px;
+            font-weight: 600;
+            font-size: 11px;
+        }
+
+        .info-row .value {
+            flex: 1;
+            border: 1px solid #9ca3af;
+            padding: 5px 10px;
+            font-size: 11px;
+            background: white;
+            min-height: 26px;
+        }
+
+        .section-header {
+            background-color: #f3f4f6;
+            border: 1px solid #6b7280;
+            padding: 8px;
+            font-weight: 600;
+            font-size: 12px;
+            margin-bottom: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            font-size: 10px;
+        }
+
+        th {
+            background-color: #f3f4f6;
+            border: 1px solid #6b7280;
+            padding: 6px 4px;
+            font-weight: 600;
+            text-align: center;
+            font-size: 10px;
+        }
+
+        td {
+            border: 1px solid #6b7280;
+            padding: 6px;
+            background: white;
+            font-size: 10px;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .total-row {
+            background-color: #f3f4f6;
+            font-weight: 600;
+        }
+
+        .amount-col {
+            text-align: right;
+            width: 100px;
+        }
+
+        .aggregate-section {
+            background-color: #f3f4f6;
+            border: 1px solid #6b7280;
+            padding: 10px;
+            margin-bottom: 20px;
+        }
+
+        .aggregate-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .aggregate-label {
+            font-weight: 600;
+            font-size: 11px;
+        }
+
+        .aggregate-value {
+            border: 1px solid #6b7280;
+            padding: 6px 12px;
+            width: 120px;
+            text-align: right;
+            background: white;
+        }
+
+        .note-section {
+            margin-top: 20px;
+            font-size: 10px;
+        }
+
+        .note-section .title {
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .form-footer {
+            margin-top: 24px;
+            text-align: right;
+            font-weight: bold;
+            font-size: 11px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="form-container">
+        <div class="form-header">
+            <div class="form-tag">Item A2 (Attachment)</div>
+        </div>
+        <div class="form-title">
+            SUMMARY OF STATUTORY INCOME FROM SOURCES OF BUSINESS(ES) AND PARTNERSHIP(S) OUTSIDE MALAYSIA RECEIVED IN
+            MALAYSIA
+            <br><span style="font-weight: normal;">(IF 6 = MYS)</span>
+        </div>
+        <div class="info-section">
+            <div class="info-row">
+                <label>Company Name</label>
+                <div class="value">{{companyName}}</div>
+            </div>
+            <div class="info-row">
+                <label>Tax File Number</label>
+                <div class="value" style="width: 160px;">{{taxFileNumber}}</div>
+                <label style="margin-left: 20px;">Year of Assessment</label>
+                <div class="value" style="width: 70px; text-align: center;">{{yearOfAssessment}}</div>
+            </div>
+        </div>
+        <div class="section-header">PART I: BUSINESS</div>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 8%;">No.</th>
+                    <th style="width: 18%;">Business Code</th>
+                    <th style="width: 18%;">Country</th>
+                    <th class="amount-col">Gross Income (RM)</th>
+                    <th class="amount-col">Tax Charged (RM)</th>
+                    <th class="amount-col">Statutory Income (RM)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="text-center">(i)</td>
+                    <td class="text-center">{{bus1_businessCode}}</td>
+                    <td class="text-center">{{bus1_country}}</td>
+                    <td class="amount-col">{{bus1_grossIncome}}</td>
+                    <td class="amount-col">{{bus1_taxCharged}}</td>
+                    <td class="amount-col">{{bus1_statutoryIncome}}</td>
+                </tr>
+                <tr>
+                    <td class="text-center">(ii)</td>
+                    <td class="text-center">{{bus2_businessCode}}</td>
+                    <td class="text-center">{{bus2_country}}</td>
+                    <td class="amount-col">{{bus2_grossIncome}}</td>
+                    <td class="amount-col">{{bus2_taxCharged}}</td>
+                    <td class="amount-col">{{bus2_statutoryIncome}}</td>
+                </tr>
+                <tr>
+                    <td class="text-center">(iii)</td>
+                    <td class="text-center">{{bus3_businessCode}}</td>
+                    <td class="text-center">{{bus3_country}}</td>
+                    <td class="amount-col">{{bus3_grossIncome}}</td>
+                    <td class="amount-col">{{bus3_taxCharged}}</td>
+                    <td class="amount-col">{{bus3_statutoryIncome}}</td>
+                </tr>
+                <tr>
+                    <td class="text-center">(iv)</td>
+                    <td class="text-center">{{bus4_businessCode}}</td>
+                    <td class="text-center">{{bus4_country}}</td>
+                    <td class="amount-col">{{bus4_grossIncome}}</td>
+                    <td class="amount-col">{{bus4_taxCharged}}</td>
+                    <td class="amount-col">{{bus4_statutoryIncome}}</td>
+                </tr>
+                <tr>
+                    <td class="text-center">(v)</td>
+                    <td class="text-center">{{bus5_businessCode}}</td>
+                    <td class="text-center">{{bus5_country}}</td>
+                    <td class="amount-col">{{bus5_grossIncome}}</td>
+                    <td class="amount-col">{{bus5_taxCharged}}</td>
+                    <td class="amount-col">{{bus5_statutoryIncome}}</td>
+                </tr>
+                <tr class="total-row">
+                    <td colspan="5">TOTAL: (I)</td>
+                    <td class="amount-col">{{totalBusinessStatutoryIncome}}</td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="section-header">PART II: PARTNERSHIP</div>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 8%;">No.</th>
+                    <th style="width: 18%;">Business Code</th>
+                    <th style="width: 18%;">Country</th>
+                    <th class="amount-col">Gross Income (RM)</th>
+                    <th class="amount-col">Tax Charged (RM)</th>
+                    <th class="amount-col">Statutory Income (RM)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="text-center">(i)</td>
+                    <td class="text-center">{{part1_businessCode}}</td>
+                    <td class="text-center">{{part1_country}}</td>
+                    <td class="amount-col">{{part1_grossIncome}}</td>
+                    <td class="amount-col">{{part1_taxCharged}}</td>
+                    <td class="amount-col">{{part1_statutoryIncome}}</td>
+                </tr>
+                <tr>
+                    <td class="text-center">(ii)</td>
+                    <td class="text-center">{{part2_businessCode}}</td>
+                    <td class="text-center">{{part2_country}}</td>
+                    <td class="amount-col">{{part2_grossIncome}}</td>
+                    <td class="amount-col">{{part2_taxCharged}}</td>
+                    <td class="amount-col">{{part2_statutoryIncome}}</td>
+                </tr>
+                <tr>
+                    <td class="text-center">(iii)</td>
+                    <td class="text-center">{{part3_businessCode}}</td>
+                    <td class="text-center">{{part3_country}}</td>
+                    <td class="amount-col">{{part3_grossIncome}}</td>
+                    <td class="amount-col">{{part3_taxCharged}}</td>
+                    <td class="amount-col">{{part3_statutoryIncome}}</td>
+                </tr>
+                <tr class="total-row">
+                    <td colspan="5">TOTAL: (II)</td>
+                    <td class="amount-col">{{totalPartnershipStatutoryIncome}}</td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="aggregate-section">
+            <div class="aggregate-row">
+                <div class="aggregate-label">
+                    AGGREGATE STATUTORY INCOME (I + II) <span style="color: #2563eb; font-weight: normal;">(Transfer to
+                        item A2)</span>
+                </div>
+                <div class="aggregate-value">{{aggregateStatutoryIncome}}</div>
+            </div>
+        </div>
+        <div class="note-section">
+            <div class="title">Note:</div>
+            <div>
+                Foreign tax for the purpose of tax credit relief is the tax charged on income by the country in which
+                the income arose.
+            </div>
+        </div>
+        <div class="form-footer">
+            <div>Foreign Income</div>
+        </div>
+    </div>
+</body>
+
+</html>
