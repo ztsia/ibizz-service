@@ -65,6 +65,21 @@ class LookupService {
   }
 
   async createItem(slug, item) {
+    // Get schema to find the primary key field (typically first column like 'code')
+    const group = await this.repo.findBySlug(slug);
+    const firstColumnKey = group?.columns_schema?.[0]?.key || 'code';
+    const codeValue = item[firstColumnKey];
+
+    // Check if item with same code already exists
+    if (codeValue) {
+      // aggregateRows returns array directly when count=false
+      const existing = await this.repo.aggregateRows(slug, { q: codeValue });
+      const duplicate = existing?.find(row => row[firstColumnKey] === codeValue);
+      if (duplicate) {
+        throw new Error(`Item with ${firstColumnKey} "${codeValue}" already exists`);
+      }
+    }
+
     const id = item.id ?? require('crypto').randomUUID();
     const payload = { ...item, id };
     await this.repo.pushRow(slug, payload);

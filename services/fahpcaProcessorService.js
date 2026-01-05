@@ -159,14 +159,27 @@ async function processFile(fileId, buffer, progressCallback) {
       const pct = Math.min(30 + Math.floor((idx - 1) * (40 / Math.max(wsCount, 1))), 70)
       if (progressCallback) progressCallback({ percentage: pct, message: `Extracting ${ws.name || 'Sheet'} (${idx}/${wsCount})` })
       const headerRow = ws.getRow(1)
-      const headers = headerRow.values.filter(Boolean).map(h => toKey(h))
+      // ExcelJS row.values is 1-indexed (index 0 is undefined), so we need to handle this properly
+      const rawHeaderValues = headerRow.values || []
+      
+      // Create a mapping of column index to header key
+      const headerMap = new Map()
+      for (let colIdx = 1; colIdx < rawHeaderValues.length; colIdx++) {
+        const headerVal = rawHeaderValues[colIdx]
+        if (headerVal !== undefined && headerVal !== null && headerVal !== '') {
+          headerMap.set(colIdx, toKey(headerVal))
+        }
+      }
+      
       const rawRows = []
       const rowCount = ws.rowCount
       for (let r = 2; r <= rowCount; r++) {
         const row = ws.getRow(r)
-        const vals = row.values
+        const vals = row.values || []
         const rec = {}
-        headers.forEach((h, i) => { rec[h] = vals[i] })
+        // Map each column value to its header using the same column index
+        headerMap.forEach((headerKey, colIdx) => { rec[headerKey] = vals[colIdx] })
+        
         // Skip empty rows
         const hasData = Object.values(rec).some(v => v !== undefined && v !== null && v !== '')
         if (hasData) {

@@ -80,6 +80,10 @@ async function createItem(req, res) {
     const data = await svc.createItem(req.params.slug, req.body || {});
     return ApiResponse.created(res, data, 'Item created');
   } catch (error) {
+    // Return 409 Conflict for duplicate code errors
+    if (error.message.includes('already exists')) {
+      return ApiResponse.conflict(res, error.message);
+    }
     return ApiResponse.internalError(res, null, error.message);
   }
 }

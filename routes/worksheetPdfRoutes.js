@@ -371,5 +371,271 @@ router.post(
   }
 );
 
+/**
+ * @route POST /api/worksheets/pdf/declaration
+ * @desc Generate declaration PDF
+ * @body {string} taxFilingId - Tax filing ID
+ * @body {Object} pdfOptions - Optional Puppeteer PDF options
+ * @returns {Buffer} PDF file buffer
+ */
+router.post(
+  '/declaration',
+  [
+    body('taxFilingId')
+      .notEmpty()
+      .withMessage('Tax filing ID is required')
+      .isString()
+      .withMessage('Tax filing ID must be a string'),
+    body('pdfOptions')
+      .optional()
+      .isObject()
+      .withMessage('PDF options must be an object'),
+  ],
+  async (req, res) => {
+    try {
+      // Check validation errors
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return ApiResponse.validationError(res, errors.array(), 'Validation failed');
+      }
+
+      const { taxFilingId, pdfOptions = {} } = req.body;
+
+      logger.info(`📄 Generating declaration PDF for tax filing: ${taxFilingId}`);
+
+      // Import required models/repositories
+      const TaxFiling = require('../models/TaxFiling');
+      const PersonInCharge = require('../models/PersonInCharge');
+
+      // Fetch tax filing
+      const taxFiling = await TaxFiling.findById(taxFilingId).populate('clientId');
+      if (!taxFiling) {
+        return ApiResponse.notFound(res, 'Tax filing not found');
+      }
+
+      // Get declaration data from formData
+      const declaration = taxFiling.formData?.declaration;
+      if (!declaration) {
+        return ApiResponse.validationError(res, [{ msg: 'Declaration data not found. Please fill in the declaration first.' }]);
+      }
+
+      // Fetch person in charge details
+      let personDetails = null;
+      if (declaration.personId) {
+        try {
+          personDetails = await PersonInCharge.findById(declaration.personId);
+        } catch (err) {
+          logger.warn(`Could not find PersonInCharge with id ${declaration.personId}:`, err.message);
+        }
+      }
+
+      // Get client details
+      const client = taxFiling.clientId;
+      
+      // Format date as dd/mm/yyyy
+      const formatDate = (dateStr) => {
+        if (!dateStr) return '';
+        try {
+          const d = new Date(dateStr);
+          const day = String(d.getDate()).padStart(2, '0');
+          const month = String(d.getMonth() + 1).padStart(2, '0');
+          const year = d.getFullYear();
+          return `${day}/${month}/${year}`;
+        } catch {
+          return dateStr;
+        }
+      };
+
+      // Format basis period
+      const formatBasisPeriod = () => {
+        const workflow = taxFiling.workflowData || {};
+        const accountingPeriod = workflow.selectedAccountingPeriod?.accountingPeriod;
+        if (accountingPeriod?.startDate && accountingPeriod?.endDate) {
+          const start = new Date(accountingPeriod.startDate);
+          const end = new Date(accountingPeriod.endDate);
+          return `${start.toLocaleDateString('en-GB')} - ${end.toLocaleDateString('en-GB')}`;
+        }
+        if (taxFiling.basisPeriod?.start && taxFiling.basisPeriod?.end) {
+          const start = new Date(taxFiling.basisPeriod.start);
+          const end = new Date(taxFiling.basisPeriod.end);
+          return `${start.toLocaleDateString('en-GB')} - ${end.toLocaleDateString('en-GB')}`;
+        }
+        return '';
+      };
+
+      // Determine checkbox state
+      const financialStatementType = declaration.financialStatementType || 1;
+
+      // Prepare template data
+      const templateData = {
+        // Company details
+        companyName: client?.basicParticulars?.companyName || 
+                     client?.companyName || 
+                     client?.name || 
+                     'N/A',
+        taxFileNumber: client?.basicParticulars?.taxIdentificationNumber || 
+                       client?.taxFileNumber || 
+                       '',
+        yearOfAssessment: taxFiling.taxYear?.toString() || new Date().getFullYear().toString(),
+        basisPeriod: formatBasisPeriod(),
+        
+        // Person details (from PersonInCharge or declaration)
+        personName: personDetails?.name || declaration.personName || '',
+        idNumber: personDetails?.idNumber || declaration.idNumber || '',
+        identityTypeLabel: (personDetails?.identityType || declaration.identityType) === 'passport' 
+          ? 'Passport No' 
+          : 'Identification No',
+        designation: personDetails?.designation || declaration.designation || '',
+        
+        // Date
+        signDate: formatDate(declaration.signDate),
+        
+        // Checkboxes
+        checkbox1Checked: financialStatementType === 1 ? 'checked' : '',
+        checkbox2Checked: financialStatementType === 2 ? 'checked' : '',
+        checkbox3Checked: financialStatementType === 3 ? 'checked' : '',
+      };
+
+      // Generate PDF using template
+      const pdfBuffer = await WorksheetPdfService.generateWorksheetPdf({
+        worksheetCode: 'declaration',
+        data: templateData,
+        pdfOptions: {
+          format: 'A4',
+          printBackground: true,
+          margin: {
+            top: '10mm',
+            right: '10mm',
+            bottom: '10mm',
+            left: '10mm',
+          },
+          ...pdfOptions,
+        },
+      });
+
+      // Set response headers
+      const filename = `declaration_${new Date().toISOString().split('T')[0]}.pdf`;
+      
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+
+      // Send PDF buffer
+      res.send(pdfBuffer);
+    } catch (error) {
+      logger.error('❌ Error generating declaration PDF:', error);
+      return ApiResponse.internalError(
+        res,
+        error.message || 'Failed to generate declaration PDF',
+        process.env.NODE_ENV === 'production' ? null : error.stack
+      );
+    }
+  }
+);
+
+/**
+ * @route GET /api/worksheets/pdf/declaration-data/:taxFilingId
+ * @desc Get declaration data as JSON (for preview)
+ * @param {string} taxFilingId - Tax filing ID
+ * @returns {Object} Declaration data as JSON
+ */
+router.get(
+  '/declaration-data/:taxFilingId',
+  [
+    param('taxFilingId')
+      .notEmpty()
+      .withMessage('Tax filing ID is required')
+      .isString()
+      .withMessage('Tax filing ID must be a string'),
+  ],
+  async (req, res) => {
+    try {
+      // Check validation errors
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return ApiResponse.validationError(res, errors.array(), 'Validation failed');
+      }
+
+      const { taxFilingId } = req.params;
+
+      logger.info(`📊 Getting declaration data for tax filing: ${taxFilingId}`);
+
+      // Import required models
+      const TaxFiling = require('../models/TaxFiling');
+      const PersonInCharge = require('../models/PersonInCharge');
+
+      // Fetch tax filing
+      const taxFiling = await TaxFiling.findById(taxFilingId).populate('clientId');
+      if (!taxFiling) {
+        return ApiResponse.notFound(res, 'Tax filing not found');
+      }
+
+      // Get declaration data from formData
+      const declaration = taxFiling.formData?.declaration;
+      
+      // Fetch person in charge details if available
+      let personDetails = null;
+      if (declaration?.personId) {
+        try {
+          personDetails = await PersonInCharge.findById(declaration.personId);
+        } catch (err) {
+          logger.warn(`Could not find PersonInCharge:`, err.message);
+        }
+      }
+
+      // Get client details
+      const client = taxFiling.clientId;
+
+      // Format basis period
+      const formatBasisPeriod = () => {
+        const workflow = taxFiling.workflowData || {};
+        const accountingPeriod = workflow.selectedAccountingPeriod?.accountingPeriod;
+        if (accountingPeriod?.startDate && accountingPeriod?.endDate) {
+          const start = new Date(accountingPeriod.startDate);
+          const end = new Date(accountingPeriod.endDate);
+          return `${start.toLocaleDateString('en-GB')} - ${end.toLocaleDateString('en-GB')}`;
+        }
+        if (taxFiling.basisPeriod?.start && taxFiling.basisPeriod?.end) {
+          const start = new Date(taxFiling.basisPeriod.start);
+          const end = new Date(taxFiling.basisPeriod.end);
+          return `${start.toLocaleDateString('en-GB')} - ${end.toLocaleDateString('en-GB')}`;
+        }
+        return '';
+      };
+
+      // Return data for preview
+      return res.status(200).json({
+        success: true,
+        data: {
+          hasDeclaration: !!declaration,
+          companyName: client?.basicParticulars?.companyName || 
+                       client?.companyName || 
+                       client?.name || 
+                       'N/A',
+          taxFileNumber: client?.basicParticulars?.taxIdentificationNumber || 
+                         client?.taxFileNumber || 
+                         '',
+          yearOfAssessment: taxFiling.taxYear?.toString() || new Date().getFullYear().toString(),
+          basisPeriod: formatBasisPeriod(),
+          personName: personDetails?.name || declaration?.personName || '',
+          idNumber: personDetails?.idNumber || declaration?.idNumber || '',
+          identityType: personDetails?.identityType || declaration?.identityType || 'ic',
+          designation: personDetails?.designation || declaration?.designation || '',
+          signDate: declaration?.signDate || '',
+          submitDate: declaration?.submitDate || '',
+          financialStatementType: declaration?.financialStatementType || 1,
+        },
+      });
+    } catch (error) {
+      logger.error('❌ Error getting declaration data:', error);
+      return ApiResponse.internalError(
+        res,
+        error.message || 'Failed to get declaration data',
+        process.env.NODE_ENV === 'production' ? null : error.stack
+      );
+    }
+  }
+);
+
 module.exports = router;
 
