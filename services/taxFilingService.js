@@ -661,17 +661,22 @@ class TaxFilingService {
     if (financials.capitalAllowanceItems !== undefined) {
       const capitalAllowanceRepo = new CapitalAllowanceRepository();
       // Convert items format to assets format for the repository
+      // Accept both legacy field names (assetDescription, assetCategory, etc.) and new field names (description, assetType, etc.)
       const assets = financials.capitalAllowanceItems.map(item => ({
         id: item.id,
-        description: item.assetDescription,
-        assetType: item.assetCategory,
-        yearAcquired: item.year,
-        dateAcquired: item.purchaseDate,
-        cost: item.purchaseCost,
+        description: item.assetDescription || item.description,
+        assetType: item.assetCategory || item.assetType,
+        yearAcquired: item.year || item.yearAcquired,
+        dateAcquired: item.purchaseDate || item.dateAcquired,
+        cost: item.purchaseCost || item.cost,
         allowanceRate: item.allowanceRate,
-        allowanceAmount: item.allowanceAmount,
-        writtenDownValue: item.remainingValue,
+        allowanceAmount: item.allowanceAmount || item.currentYearAllowance,
+        writtenDownValue: item.remainingValue || item.netBookValue,
         remarks: item.remarks,
+        // Preserve additional fields from frontend if present
+        ia: item.ia,
+        aa: item.aa,
+        notionalAllowanceApplied: item.notionalAllowanceApplied,
       }));
       collectionUpdates.push(
         capitalAllowanceRepo.upsertCapitalAllowanceByTaxFilingId(taxFilingId, {
