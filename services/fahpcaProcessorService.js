@@ -37,8 +37,8 @@ function addRecordTypes(rows, fileId, sheetIdx) {
     // "Depreciation BF" -> depreciationBf
     const depreciationBF = safeNumber(row.depreciationBf || row.depreciationBF || row.depreciation_bf || 0)
     const depreciationCharged = safeNumber(row.depreciationCharged || 0)
-    // "Written Off" -> writtenOff
-    const depreciationDeleted = safeNumber(row.writtenOff || row.depreciationDeleted || 0)
+    // "Depreciation Deleted" -> depreciationDeleted (NOT writtenOff - that's a Y/N indicator)
+    const depreciationDeleted = safeNumber(row.depreciationDeleted || 0)
     const costCF = costBF + costAddition - costDisposal
     const depreciationCF = depreciationBF + depreciationCharged - depreciationDeleted
     // "NBV" column or calculated

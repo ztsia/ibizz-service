@@ -111,7 +111,7 @@ function mapCAAssetsFromResult(result) {
         disposalStatus: costDisposal > 0 ? 'disposal' : 'not-applicable',
         costDisposal,
         disposalPrice: num(r.disposalPrice || 0),
-        depreciationDeleted: num(r.depreciationDeleted || r.writtenOff || 0),
+        depreciationDeleted: num(r.depreciationDeleted || 0),
         
         // Control Transfers
         controlTransferIn: !!(r.controlTransferIn || r.controlIn),
