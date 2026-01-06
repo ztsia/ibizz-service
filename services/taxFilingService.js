@@ -380,10 +380,37 @@ class TaxFilingService {
       
       // Also include full workflowData for backward compatibility
       workflowData: taxFiling.workflowData || {},
+      
+      // Tax Analysis Job State
+      taxAnalysisJob: workflow?.taxAnalysisJob || {
+        jobId: null,
+        status: 'idle',
+        progress: 0,
+        results: null,
+        startedAt: null,
+      },
+      
+      // AI Analysis Status (load from top-level TaxFiling model)
+      aiAnalysisStatus: taxFiling.aiAnalysisStatus || {
+        isAnalyzing: false,
+        analysisJobId: null,
+        analysisStartedAt: null,
+        analysisEndsAt: null,
+      },
     };
 
     // Ensure incomeSelections is directly accessible on taxFiling object
     taxFiling.incomeSelections = Array.isArray(taxFiling.incomeSelections) ? taxFiling.incomeSelections : [];
+
+    // Ensure aiAnalysisStatus is directly accessible on taxFiling object (for backward compatibility)
+    if (!taxFiling.aiAnalysisStatus) {
+      taxFiling.aiAnalysisStatus = {
+        isAnalyzing: false,
+        analysisJobId: null,
+        analysisStartedAt: null,
+        analysisEndsAt: null,
+      };
+    }
 
     return taxFiling;
   }
@@ -448,11 +475,16 @@ class TaxFilingService {
     // Handle incomeSelections directly (store directly on TaxFiling model, not in workflowData)
     const incomeSelections = updateData.data?.incomeSelections;
 
-    // Remove financials and incomeSelections from main update query (will be handled separately)
+    // Handle aiAnalysisStatus directly (store directly on TaxFiling model)
+    const aiAnalysisStatus = updateData.data?.aiAnalysisStatus || updateData.aiAnalysisStatus;
+
+    // Remove financials, incomeSelections, and aiAnalysisStatus from main update query (will be handled separately)
     delete updateQuery.financials;
     delete updateQuery.incomeSelections;
+    delete updateQuery.aiAnalysisStatus;
     if (updateQuery.data) {
       delete updateQuery.data.financials;
+      delete updateQuery.data.aiAnalysisStatus;
     }
 
     // Handle formData updates (deep merge with existing formData)
@@ -472,6 +504,11 @@ class TaxFilingService {
     // Add incomeSelections directly to update query (not nested in workflowData)
     if (incomeSelections !== undefined) {
       updateQuery.incomeSelections = incomeSelections;
+    }
+
+    // Add aiAnalysisStatus directly to update query (not nested in workflowData)
+    if (aiAnalysisStatus !== undefined) {
+      updateQuery.aiAnalysisStatus = aiAnalysisStatus;
     }
 
     // Clean up: if updateQuery.data is now empty, remove it to avoid setting an empty 'data' field
@@ -847,6 +884,7 @@ class TaxFilingService {
    */
   static async getTaxFilingStatistics(filters, userRole, userId) {
     const taxFilingRepo = new TaxFilingRepository();
+    const Client = require('../models/Client');
 
     // Build base query based on user role
     let baseQuery = {};
@@ -859,8 +897,109 @@ class TaxFilingService {
     if (filters.filingType) baseQuery.filingType = filters.filingType;
     if (filters.clientId) baseQuery.clientId = filters.clientId;
 
+    // Filter by financial period end
+    if (filters.financialPeriodEnd) {
+      let clients;
+      
+      if (filters.financialPeriodEnd === 'no_fye_set') {
+        // Special case: Find clients without financial period
+        clients = await Client.find({
+          $or: [
+            { financialPeriod: { $exists: false } },
+            { financialPeriod: null },
+            { financialPeriod: '' }
+          ]
+        }).select('_id').lean();
+      } else {
+        // Find all clients whose financial period ends with this date
+        // Handle both " - " and " to " separators
+        clients = await Client.find({
+          $or: [
+            { financialPeriod: { $regex: ' - ' + filters.financialPeriodEnd + '$' } },
+            { financialPeriod: { $regex: ' to ' + filters.financialPeriodEnd + '$' } }
+          ]
+        }).select('_id').lean();
+      }
+      
+      const clientIds = clients.map(c => c._id);
+      
+      if (clientIds.length > 0) {
+        baseQuery.clientId = { $in: clientIds };
+      } else {
+        // No clients match, return empty stats
+        return {
+          summary: { totalFilings: 0, avgProgress: 0 },
+          statusDistribution: [],
+          filingTypeDistribution: [],
+          statusByFormType: [],
+        };
+      }
+    }
+
     const statistics = await taxFilingRepo.getStatistics(baseQuery);
     return statistics;
+  }
+
+  /**
+   * Get available financial period end dates
+   * @param {string} userRole - User role
+   * @param {string} userId - User ID
+   * @returns {Promise<Object>} Object with periodEnds array and hasClientsWithoutFYE flag
+   */
+  static async getAvailableFinancialPeriodEnds(userRole, userId) {
+    const Client = require('../models/Client');
+    const TaxFiling = require('../models/TaxFiling');
+    
+    // Get all clients with financial periods
+    const clientsWithFYE = await Client.find({
+      financialPeriod: { $exists: true, $ne: null, $ne: '' }
+    }).select('financialPeriod').lean();
+    
+    // Get all tax filings with basis period end dates
+    const taxFilingsWithFYE = await TaxFiling.find({
+      'basisPeriod.end': { $exists: true, $ne: null }
+    }).select('basisPeriod.end').lean();
+    
+    // Check if there are clients without financial period
+    const clientsWithoutFYE = await Client.countDocuments({
+      $or: [
+        { financialPeriod: { $exists: false } },
+        { financialPeriod: null },
+        { financialPeriod: '' }
+      ]
+    });
+    
+    // Extract end dates from financial period strings
+    const endDates = new Set();
+    
+    clientsWithFYE.forEach(client => {
+      if (client.financialPeriod) {
+        // financialPeriod format can be: "2023-01-01 - 2023-12-31" OR "2023-01-01 to 2023-12-31"
+        const separator = client.financialPeriod.includes(' to ') ? ' to ' : ' - ';
+        const parts = client.financialPeriod.split(separator);
+        if (parts.length === 2) {
+          endDates.add(parts[1].trim()); // Get the end date
+        }
+      }
+    });
+    
+    // Extract end dates from tax filing basis periods
+    taxFilingsWithFYE.forEach(taxFiling => {
+      if (taxFiling.basisPeriod?.end) {
+        // Convert Date to YYYY-MM-DD format to match client format
+        const endDate = new Date(taxFiling.basisPeriod.end);
+        const formattedDate = endDate.toISOString().split('T')[0];
+        endDates.add(formattedDate);
+      }
+    });
+    
+    // Convert to array and sort (most recent first)
+    const periodEnds = Array.from(endDates).sort().reverse();
+    
+    return {
+      periodEnds,
+      hasClientsWithoutFYE: clientsWithoutFYE > 0
+    };
   }
 
   /**
