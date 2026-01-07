@@ -281,6 +281,61 @@ const getFormCStatistics = async (req, res) => {
   }
 };
 
+// Save Form C mapping data from workflow
+const saveFormCMappingData = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const { taxFilingId, mappingData } = req.body;
+
+    if (!taxFilingId) {
+      return ApiResponse.error(res, 'Tax filing ID is required', 400);
+    }
+
+    if (!mappingData) {
+      return ApiResponse.error(res, 'Mapping data is required', 400);
+    }
+
+    const formC = await FormCService.saveFormCMappingData(
+      taxFilingId,
+      mappingData,
+      req.user.id
+    );
+
+    return ApiResponse.success(res, 'Form C mapping data saved successfully', formC);
+  } catch (error) {
+    console.error('Error saving Form C mapping data:', error);
+    if (error.message === 'CLIENT_ID_AND_TAX_YEAR_REQUIRED') {
+      return ApiResponse.error(res, error.message, 400);
+    }
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
+// Get Form C by tax filing ID
+const getFormCByTaxFilingId = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+    }
+
+    const formC = await FormCService.getFormCByTaxFilingId(req.params.taxFilingId);
+
+    if (!formC) {
+      return ApiResponse.error(res, 'Form C not found', 404);
+    }
+
+    return ApiResponse.success(res, 'Form C retrieved successfully', formC);
+  } catch (error) {
+    console.error('Error getting Form C by tax filing ID:', error);
+    return ApiResponse.error(res, 'Internal server error', 500);
+  }
+};
+
 // Validation middleware
 const validateFormCCreation = [
   body('clientId').isMongoId().withMessage('Invalid client ID'),
@@ -323,6 +378,8 @@ module.exports = {
   validateFormC,
   submitFormC,
   getFormCStatistics,
+  saveFormCMappingData,
+  getFormCByTaxFilingId,
   validateFormCCreation,
   validateFormCUpdate,
   validateFormCId,

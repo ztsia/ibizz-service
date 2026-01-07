@@ -11,7 +11,9 @@ const {
   getFormCsByYear,
   validateFormC,
   submitFormC,
-  getFormCStatistics
+  getFormCStatistics,
+  saveFormCMappingData,
+  getFormCByTaxFilingId
 } = require('../controllers/formCController');
 
 // Apply authentication to all routes
@@ -78,6 +80,12 @@ router.get('/year/:taxYear', getFormCsByYear);
 
 // Validate Form C
 router.post('/validate', authorize('admin', 'tax_preparer'), validateFormC);
+
+// Save Form C mapping data from workflow
+router.post('/mapping/save', authorize('admin', 'tax_preparer'), saveFormCMappingData);
+
+// Get Form C by tax filing ID
+router.get('/tax-filing/:taxFilingId', getFormCByTaxFilingId);
 
 /**
  * @swagger

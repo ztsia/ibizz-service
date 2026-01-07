@@ -16,9 +16,14 @@ class FormCService {
   static async createFormC(formData, userId) {
     const {
       clientId,
+      taxFilingId,
       taxYear,
       companyName,
       registrationNumber,
+      basicParticulars,
+      sectionA,
+      sectionB,
+      g17Attachment,
       businessAddress,
       principalActivities,
       accountingPeriod,
@@ -41,12 +46,31 @@ class FormCService {
       throw new Error('FORM_C_ALREADY_EXISTS');
     }
 
-    // Create Form C
+    // Extract company name and registration from basicParticulars if available
+    const finalCompanyName = companyName || basicParticulars?.companyName || client.name || '';
+    const finalRegistrationNumber = registrationNumber || basicParticulars?.registrationNo || '';
+
+    // Prepare assessment year from tax year
+    const assessmentYear = new Date(taxYear || new Date().getFullYear(), 0, 1);
+
+    // Create Form C with complete mapping structure
     const formC = await formCRepo.create({
+      taxFilingId: taxFilingId || null,
       clientId,
-      taxYear,
-      companyName,
-      registrationNumber,
+      companyName: finalCompanyName,
+      registrationNumber: finalRegistrationNumber,
+      taxFileNumber: basicParticulars?.taxIdentificationNumber || '',
+      companyType: client.companyType || 'sdn_bhd',
+      registeredAddress: businessAddress?.fullAddress || client.address || '',
+      
+      // Complete mapping structure - 100% matching Excel
+      basicParticulars: basicParticulars || {},
+      sectionA: sectionA || {},
+      sectionB: sectionB || {},
+      g17Attachment: g17Attachment || {},
+      
+      // Legacy fields for backward compatibility
+      assessmentYear,
       businessAddress: businessAddress || {},
       principalActivities: principalActivities || '',
       accountingPeriod: accountingPeriod || {
@@ -176,10 +200,76 @@ class FormCService {
 
     // Update timestamp
     updateData.updatedAt = new Date();
+    updateData.updatedBy = userId;
 
-    // Update Form C
+    // Update Form C (will automatically calculate totals via pre-save middleware)
     const updatedForm = await formCRepo.update(formId, updateData);
     return updatedForm;
+  }
+
+  /**
+   * Save or update Form C mapping data from workflow
+   * @param {string} taxFilingId - Tax Filing ID
+   * @param {Object} mappingData - Complete Form C mapping data
+   * @param {string} userId - User ID
+   * @returns {Promise<Object>} Saved/Updated Form C
+   */
+  static async saveFormCMappingData(taxFilingId, mappingData, userId) {
+    const formCRepo = new FormCRepository();
+    
+    // Try to find existing Form C by taxFilingId
+    let formC = await formCRepo.findOne({ taxFilingId });
+
+    const {
+      clientId,
+      taxYear,
+      basicParticulars,
+      sectionA,
+      sectionB,
+      g17Attachment
+    } = mappingData;
+
+    if (formC) {
+      // Update existing Form C - 100% matching Excel
+      const updateData = {
+        basicParticulars: basicParticulars || formC.basicParticulars || {},
+        sectionA: sectionA || formC.sectionA || {},
+        sectionB: sectionB || formC.sectionB || {},
+        g17Attachment: g17Attachment || formC.g17Attachment || {},
+        updatedBy: userId,
+        updatedAt: new Date()
+      };
+
+      // Update company name and registration if provided in basicParticulars
+      if (basicParticulars?.companyName) {
+        updateData.companyName = basicParticulars.companyName;
+      }
+      if (basicParticulars?.registrationNo) {
+        updateData.registrationNumber = basicParticulars.registrationNo;
+      }
+      if (basicParticulars?.taxIdentificationNumber) {
+        updateData.taxFileNumber = basicParticulars.taxIdentificationNumber;
+      }
+
+      formC = await formCRepo.update(formC._id, updateData);
+    } else {
+      // Create new Form C with mapping data
+      if (!clientId || !taxYear) {
+        throw new Error('CLIENT_ID_AND_TAX_YEAR_REQUIRED');
+      }
+
+      formC = await this.createFormC({
+        taxFilingId,
+        clientId,
+        taxYear,
+        basicParticulars,
+        sectionA,
+        sectionB,
+        g17Attachment
+      }, userId);
+    }
+
+    return formC;
   }
 
   /**
@@ -465,11 +555,125 @@ class FormCService {
       errors.push('Registration number is required');
     }
 
-    if (!formC.principalActivities || formC.principalActivities.trim() === '') {
-      warnings.push('Principal activities should be specified');
+    // Validate Section A calculations - 100% matching Excel formulas
+    if (formC.sectionA) {
+      const a = formC.sectionA;
+      
+      // Check A1 total calculation
+      if (a.a1) {
+        const calculatedA1PartI = (a.a1.partI?.business1 || 0) + (a.a1.partI?.business2 || 0);
+        if (a.a1.partI?.total && Math.abs(a.a1.partI.total - calculatedA1PartI) > 0.01) {
+          warnings.push(`Section A1 PART I calculation mismatch: expected ${calculatedA1PartI}, got ${a.a1.partI.total}`);
+        }
+        
+        const calculatedA1PartII = (a.a1.partII?.partnership1 || 0) + (a.a1.partII?.partnership2 || 0);
+        if (a.a1.partII?.total && Math.abs(a.a1.partII.total - calculatedA1PartII) > 0.01) {
+          warnings.push(`Section A1 PART II calculation mismatch: expected ${calculatedA1PartII}, got ${a.a1.partII.total}`);
+        }
+        
+        const calculatedA1Total = (a.a1.partI?.total || 0) + (a.a1.partII?.total || 0);
+        if (a.a1.total && Math.abs(a.a1.total - calculatedA1Total) > 0.01) {
+          warnings.push(`Section A1 total calculation mismatch: expected ${calculatedA1Total}, got ${a.a1.total}`);
+        }
+      }
+      
+      // Check A6 total calculation
+      if (a.a6) {
+        const calculatedA6Total = (a.a6.i || 0) + (a.a6.ii || 0) + (a.a6.iii || 0) + (a.a6.iv || 0) +
+                                   (a.a6.v || 0) + (a.a6.vi || 0) + (a.a6.vii || 0) + (a.a6.viii || 0);
+        if (a.a6.total && Math.abs(a.a6.total - calculatedA6Total) > 0.01) {
+          warnings.push(`Section A6 total calculation mismatch: expected ${calculatedA6Total}, got ${a.a6.total}`);
+        }
+      }
+      
+      // Check A3 calculation
+      const calculatedA3 = (a.a1?.total || 0) + (a.a2 || 0);
+      if (a.a3 && Math.abs(a.a3 - calculatedA3) > 0.01) {
+        warnings.push(`Section A3 calculation mismatch: expected ${calculatedA3}, got ${a.a3}`);
+      }
+
+      // Check A5 calculation
+      const calculatedA5 = (a.a3 || 0) - (a.a4 || 0);
+      if (a.a5 && Math.abs(a.a5 - calculatedA5) > 0.01) {
+        warnings.push(`Section A5 calculation mismatch: expected ${calculatedA5}, got ${a.a5}`);
+      }
+
+      // Check A8 calculation
+      const calculatedA8 = (a.a6?.total || 0) + (a.a7 || 0);
+      if (a.a8 && Math.abs(a.a8 - calculatedA8) > 0.01) {
+        warnings.push(`Section A8 calculation mismatch: expected ${calculatedA8}, got ${a.a8}`);
+      }
+
+      // Check A9 calculation
+      const calculatedA9 = (a.a5 || 0) + (a.a8 || 0);
+      if (a.a9 && Math.abs(a.a9 - calculatedA9) > 0.01) {
+        warnings.push(`Section A9 calculation mismatch: expected ${calculatedA9}, got ${a.a9}`);
+      }
+
+      // Check A14 calculation
+      const a11Total = (a.a11?.i || 0) + (a.a11?.ii || 0) + (a.a11?.iii || 0) + (a.a11?.iv || 0);
+      const calculatedA14 = (a.a9 || 0) - ((a.a10 || 0) + a11Total + (a.a12 || 0) + (a.a13 || 0));
+      if (a.a14 && Math.abs(a.a14 - calculatedA14) > 0.01) {
+        warnings.push(`Section A14 calculation mismatch: expected ${calculatedA14}, got ${a.a14}`);
+      }
+
+      // Check A16 calculation
+      const calculatedA16 = (a.a14 || 0) - (a.a15 || 0);
+      if (a.a16 && Math.abs(a.a16 - calculatedA16) > 0.01) {
+        warnings.push(`Section A16 calculation mismatch: expected ${calculatedA16}, got ${a.a16}`);
+      }
+      
+      // Check A18 calculation
+      const calculatedA18 = (a.a16 || 0) + (a.a17 || 0);
+      if (a.a18 && Math.abs(a.a18 - calculatedA18) > 0.01) {
+        warnings.push(`Section A18 calculation mismatch: expected ${calculatedA18}, got ${a.a18}`);
+      }
     }
 
-    // Accounting period validation
+    // Validate Section B calculations
+    if (formC.sectionB) {
+      const b = formC.sectionB;
+      
+      // Check B6 calculation
+      const calculatedB6 = (b.b3 || 0) - (b.b4 || 0) - (b.b5 || 0);
+      if (b.b6 && Math.abs(b.b6 - calculatedB6) > 0.01) {
+        warnings.push(`Section B6 calculation mismatch: expected ${calculatedB6}, got ${b.b6}`);
+      }
+
+      // Check B1 calculation
+      if (formC.sectionA) {
+        const calculatedB1 = (formC.sectionA.a18 || 0) + (formC.sectionA.a19 || 0) + (formC.sectionA.a20 || 0);
+        if (b.b1 && Math.abs(b.b1 - calculatedB1) > 0.01) {
+          warnings.push(`Section B1 calculation mismatch: expected ${calculatedB1}, got ${b.b1}`);
+        }
+      }
+      
+      // Check B10 / B11 calculation
+      const taxPayableCalc = (b.b6 || 0) - ((b.b7 || 0) + (b.b8 || 0) + (b.b9 || 0));
+      if (taxPayableCalc >= 0) {
+        if (b.b10 !== undefined && Math.abs(b.b10 - taxPayableCalc) > 0.01) {
+          warnings.push(`Section B10 calculation mismatch: expected ${taxPayableCalc}, got ${b.b10}`);
+        }
+        if (b.b11 !== undefined && b.b11 !== 0) {
+          warnings.push(`Section B11 should be 0 when tax is payable: got ${b.b11}`);
+        }
+      } else {
+        if (b.b11 !== undefined && Math.abs(b.b11 - Math.abs(taxPayableCalc)) > 0.01) {
+          warnings.push(`Section B11 calculation mismatch: expected ${Math.abs(taxPayableCalc)}, got ${b.b11}`);
+        }
+        if (b.b10 !== undefined && b.b10 !== 0) {
+          warnings.push(`Section B10 should be 0 when tax is refundable: got ${b.b10}`);
+        }
+      }
+
+      // Check B13 calculation
+      const calculatedB13 = (b.b10 || 0) - (b.b12a || 0) - (b.b12b || 0);
+      if (b.b13 !== undefined && Math.abs(b.b13 - calculatedB13) > 0.01) {
+        warnings.push(`Section B13 calculation mismatch: expected ${calculatedB13}, got ${b.b13}`);
+      }
+    }
+
+    // Basic accounting period validation
     if (formC.accountingPeriod) {
       const startDate = new Date(formC.accountingPeriod.startDate);
       const endDate = new Date(formC.accountingPeriod.endDate);
@@ -484,23 +688,6 @@ class FormCService {
       }
     }
 
-    // Financial data validation
-    if (formC.financialData) {
-      if (formC.financialData.revenue && formC.financialData.revenue < 0) {
-        errors.push('Revenue cannot be negative');
-      }
-
-      if (formC.financialData.expenses && formC.financialData.expenses < 0) {
-        errors.push('Expenses cannot be negative');
-      }
-
-      if (formC.financialData.revenue && formC.financialData.expenses) {
-        const profit = formC.financialData.revenue - formC.financialData.expenses;
-        if (profit < 0) {
-          warnings.push('Company shows a loss for the tax year');
-        }
-      }
-    }
 
     return {
       isValid: errors.length === 0,
@@ -710,6 +897,51 @@ class FormCService {
 
     const summary = await formCRepo.getSummary(baseQuery);
     return summary;
+  }
+
+  /**
+   * Validate Form C data (for validation endpoint)
+   * @param {string} formId - Form ID
+   * @param {Object} formData - Form data to validate
+   * @param {string} userRole - User role
+   * @param {string} userId - User ID
+   * @returns {Promise<Object>} Validation result
+   */
+  static async validateFormCData(formId, formData, userRole, userId) {
+    const formCRepo = new FormCRepository();
+    const formC = await formCRepo.findById(formId);
+
+    if (!formC) {
+      throw new Error('FORM_C_NOT_FOUND');
+    }
+
+    // Check access permissions
+    if (userRole === 'tax_preparer' && formC.createdBy.toString() !== userId) {
+      throw new Error('FORM_C_NOT_FOUND');
+    }
+
+    // Validate the form data (merge existing with new data)
+    const formCData = formC.toObject ? formC.toObject() : formC;
+    const validationResult = this.validateFormC({ ...formCData, ...formData });
+
+    return validationResult;
+  }
+
+  /**
+   * Get Form C by tax filing ID
+   * @param {string} taxFilingId - Tax Filing ID
+   * @returns {Promise<Object>} Form C
+   */
+  static async getFormCByTaxFilingId(taxFilingId) {
+    const formCRepo = new FormCRepository();
+    const formC = await formCRepo.findOne({ taxFilingId }, {
+      populate: [
+        { path: 'clientId', select: 'name basicParticulars auditorParticulars' },
+        { path: 'taxFilingId', select: 'taxYear filingStatus' }
+      ]
+    });
+
+    return formC;
   }
 }
 
