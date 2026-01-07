@@ -528,6 +528,20 @@ class TaxFilingService {
       delete updateQuery.data.aiAnalysisStatus;
     }
 
+    // Handle formData updates (deep merge with existing formData)
+    const incomingFormData = updateData.data?.formData || updateData.formData;
+    if (incomingFormData) {
+      const existingFormData = taxFiling.formData || {};
+      updateQuery.formData = {
+        ...existingFormData,
+        ...incomingFormData,
+      };
+      // Remove formData from nested data to avoid incorrect structure
+      if (updateQuery.data?.formData) {
+        delete updateQuery.data.formData;
+      }
+    }
+
     // Add incomeSelections directly to update query (not nested in workflowData)
     if (incomeSelections !== undefined) {
       updateQuery.incomeSelections = incomeSelections;
@@ -537,6 +551,14 @@ class TaxFilingService {
     if (aiAnalysisStatus !== undefined) {
       updateQuery.aiAnalysisStatus = aiAnalysisStatus;
     }
+
+    // Clean up: if updateQuery.data is now empty, remove it to avoid setting an empty 'data' field
+    if (updateQuery.data && Object.keys(updateQuery.data).length === 0) {
+      delete updateQuery.data;
+    }
+
+    // Clean up: remove expectedVersion from updateQuery (it's for conflict detection, not storage)
+    delete updateQuery.expectedVersion;
 
     // Update main tax filing document (incomeSelections is saved directly on the model)
     const updatedTaxFiling = await taxFilingRepo.update(taxFilingId, updateQuery);

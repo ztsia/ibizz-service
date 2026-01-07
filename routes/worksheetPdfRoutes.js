@@ -469,12 +469,13 @@ router.post(
       // Prepare template data
       const templateData = {
         // Company details
-        companyName: client?.basicParticulars?.companyName || 
-                     client?.companyName || 
+        companyName: client?.companyName || 
+                     client?.step1?.companyName || 
+                     client?.company || 
                      client?.name || 
                      'N/A',
-        taxFileNumber: client?.basicParticulars?.taxIdentificationNumber || 
-                       client?.taxFileNumber || 
+        taxFileNumber: client?.taxReferenceNo || 
+                       client?.step1?.taxReferenceNo || 
                        '',
         yearOfAssessment: taxFiling.taxYear?.toString() || new Date().getFullYear().toString(),
         basisPeriod: formatBasisPeriod(),
@@ -608,12 +609,13 @@ router.get(
         success: true,
         data: {
           hasDeclaration: !!declaration,
-          companyName: client?.basicParticulars?.companyName || 
-                       client?.companyName || 
+          companyName: client?.companyName || 
+                       client?.step1?.companyName || 
+                       client?.company || 
                        client?.name || 
                        'N/A',
-          taxFileNumber: client?.basicParticulars?.taxIdentificationNumber || 
-                         client?.taxFileNumber || 
+          taxFileNumber: client?.taxReferenceNo || 
+                         client?.step1?.taxReferenceNo || 
                          '',
           yearOfAssessment: taxFiling.taxYear?.toString() || new Date().getFullYear().toString(),
           basisPeriod: formatBasisPeriod(),

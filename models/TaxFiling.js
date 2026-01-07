@@ -217,7 +217,7 @@ taxFilingSchema.virtual('documentExtractions', {
 taxFilingSchema.pre(/^find/, function (next) {
   this.populate({
     path: 'clientId',
-    select: 'name contactEmail companyRegistrationNumber'
+    select: 'name companyName company taxReferenceNo step1 contactEmail companyRegistrationNumber'
   }).populate({
     path: 'userId',
     select: 'name email'

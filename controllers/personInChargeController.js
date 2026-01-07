@@ -69,7 +69,12 @@ const getPersonInChargeById = async (req, res) => {
  */
 const createPersonInCharge = async (req, res) => {
   try {
-    const { clientId, name, identityType, idNumber, designation } = req.body;
+    const { clientId, name, identityType, idNumber, designation: rawDesignation } = req.body;
+
+    // Normalize designation to string (defensive handling for non-string values)
+    const designation = (rawDesignation !== null && rawDesignation !== undefined)
+      ? String(rawDesignation)
+      : '';
 
     // Validation
     const errors = [];
@@ -127,7 +132,12 @@ const createPersonInCharge = async (req, res) => {
 const updatePersonInCharge = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, identityType, idNumber, designation, isActive } = req.body;
+    const { name, identityType, idNumber, designation: rawDesignation, isActive } = req.body;
+
+    // Normalize designation to string if provided (defensive handling)
+    const designation = (rawDesignation !== undefined)
+      ? (rawDesignation !== null ? String(rawDesignation) : '')
+      : undefined;
 
     if (!id || !mongoose.Types.ObjectId.isValid(id)) {
       return ApiResponse.validationError(res, [{ msg: 'Valid person ID is required' }]);
@@ -236,4 +246,5 @@ module.exports = {
   updatePersonInCharge,
   deletePersonInCharge,
 };
+
 
