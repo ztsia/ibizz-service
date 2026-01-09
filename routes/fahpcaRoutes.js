@@ -27,7 +27,7 @@ router.post('/upload', upload.single('file'), (req, res) => {
     status: 'uploaded',
   }
   jobs.set(fileId, jobObj)
-  jobRepo.createJob({ fileId, status: 'uploaded', fileName: req.file.originalname, fileSize: req.file.size, uploadedAt: new Date() }).catch(() => {})
+  jobRepo.createJob({ fileId, status: 'uploaded', fileName: req.file.originalname, fileSize: req.file.size, uploadedAt: new Date() }).catch(() => { })
   res.json({ fileId, fileName: req.file.originalname, fileSize: req.file.size, uploadedAt: new Date().toISOString() })
 })
 
@@ -42,7 +42,7 @@ router.post('/process/:fileId', async (req, res) => {
   processFile(fileId, job.buffer, (p) => {
     const cur = jobs.get(fileId)
     if (cur) { cur.progress = p.percentage; cur.currentStep = p.message }
-    jobRepo.updateStatusByFileId(fileId, { status: 'processing', progress: p.percentage, currentStep: p.message }).catch(() => {})
+    jobRepo.updateStatusByFileId(fileId, { status: 'processing', progress: p.percentage, currentStep: p.message }).catch(() => { })
   }).then(result => {
     const outDir = path.join(process.cwd(), 'output')
     const outPath = path.join(outDir, `fahpca_results_${fileId}.json`)
@@ -56,7 +56,7 @@ router.post('/process/:fileId', async (req, res) => {
       cur.result = result
       cur.resultPath = outPath
     }
-    jobRepo.updateStatusByFileId(fileId, { status: 'completed', progress: 100, currentStep: 'Processing completed', completedAt: new Date(), resultPath: outPath }).catch(() => {})
+    jobRepo.updateStatusByFileId(fileId, { status: 'completed', progress: 100, currentStep: 'Processing completed', completedAt: new Date(), resultPath: outPath }).catch(() => { })
   }).catch(err => {
     const cur = jobs.get(fileId)
     if (cur) {
@@ -65,7 +65,7 @@ router.post('/process/:fileId', async (req, res) => {
       cur.currentStep = 'Processing failed'
       cur.error = err?.message || 'Processing error'
     }
-    jobRepo.updateStatusByFileId(fileId, { status: 'failed', progress: 0, currentStep: 'Processing failed', error: err?.message || 'Processing error' }).catch(() => {})
+    jobRepo.updateStatusByFileId(fileId, { status: 'failed', progress: 0, currentStep: 'Processing failed', error: err?.message || 'Processing error' }).catch(() => { })
   })
 
   res.json({ success: true, fileId, status: 'processing' })
@@ -125,11 +125,26 @@ router.get('/results/:fileId/download', (req, res) => {
 
 router.post('/reports/fa/generate', async (req, res) => {
   const fileId = req.body.fileId || req.body.sessionId
-  if (!fileId) return res.status(400).json({ error: 'fileId is required' })
-  const job = jobs.get(fileId)
-  if (!job || job.status !== 'completed' || !job.result) return res.status(404).json({ error: 'Results not found' })
+  const taxFilingId = req.body.taxFilingId
+
   try {
-    const out = await ReportService.generateFAReport(job.result, req.body.companyInfo || {}, req.body.reportingPeriod || {})
+    let result
+
+    // If taxFilingId provided, fetch from database
+    if (taxFilingId) {
+      const assets = await faRepo.getByTaxFilingId(taxFilingId)
+      result = { sheets: [{ extractedData: assets.map(a => ({ ...a, recordType: 'fixedAsset' })) }] }
+    } else if (fileId) {
+      const job = jobs.get(fileId)
+      if (!job || job.status !== 'completed' || !job.result) {
+        return res.status(404).json({ error: 'Results not found' })
+      }
+      result = job.result
+    } else {
+      return res.status(400).json({ error: 'fileId or taxFilingId is required' })
+    }
+
+    const out = await ReportService.generateFAReport(result, req.body.companyInfo || {}, req.body.reportingPeriod || {})
     return res.json({ reportId: out.reportId, status: 'completed' })
   } catch (e) {
     return res.status(500).json({ error: e.message })
@@ -137,11 +152,25 @@ router.post('/reports/fa/generate', async (req, res) => {
 })
 router.post('/reports/fa/generate-summary', async (req, res) => {
   const fileId = req.body.fileId || req.body.sessionId
-  if (!fileId) return res.status(400).json({ error: 'fileId is required' })
-  const job = jobs.get(fileId)
-  if (!job || job.status !== 'completed' || !job.result) return res.status(404).json({ error: 'Results not found' })
+  const taxFilingId = req.body.taxFilingId
+
   try {
-    const out = await ReportService.generateFASummaryReport(job.result, req.body.companyInfo || {}, req.body.reportingPeriod || {})
+    let result
+
+    if (taxFilingId) {
+      const assets = await faRepo.getByTaxFilingId(taxFilingId)
+      result = { sheets: [{ extractedData: assets.map(a => ({ ...a, recordType: 'fixedAsset' })) }] }
+    } else if (fileId) {
+      const job = jobs.get(fileId)
+      if (!job || job.status !== 'completed' || !job.result) {
+        return res.status(404).json({ error: 'Results not found' })
+      }
+      result = job.result
+    } else {
+      return res.status(400).json({ error: 'fileId or taxFilingId is required' })
+    }
+
+    const out = await ReportService.generateFASummaryReport(result, req.body.companyInfo || {}, req.body.reportingPeriod || {})
     return res.json({ reportId: out.reportId, status: 'completed' })
   } catch (e) {
     return res.status(500).json({ error: e.message })
@@ -149,11 +178,25 @@ router.post('/reports/fa/generate-summary', async (req, res) => {
 })
 router.post('/reports/fa/generate-disposal', async (req, res) => {
   const fileId = req.body.fileId || req.body.sessionId
-  if (!fileId) return res.status(400).json({ error: 'fileId is required' })
-  const job = jobs.get(fileId)
-  if (!job || job.status !== 'completed' || !job.result) return res.status(404).json({ error: 'Results not found' })
+  const taxFilingId = req.body.taxFilingId
+
   try {
-    const out = await ReportService.generateFADisposalReport(job.result, req.body.companyInfo || {}, req.body.reportingPeriod || {})
+    let result
+
+    if (taxFilingId) {
+      const assets = await faRepo.getByTaxFilingId(taxFilingId)
+      result = { sheets: [{ extractedData: assets.map(a => ({ ...a, recordType: 'fixedAsset' })) }] }
+    } else if (fileId) {
+      const job = jobs.get(fileId)
+      if (!job || job.status !== 'completed' || !job.result) {
+        return res.status(404).json({ error: 'Results not found' })
+      }
+      result = job.result
+    } else {
+      return res.status(400).json({ error: 'fileId or taxFilingId is required' })
+    }
+
+    const out = await ReportService.generateFADisposalReport(result, req.body.companyInfo || {}, req.body.reportingPeriod || {})
     return res.json({ reportId: out.reportId, status: 'completed' })
   } catch (e) {
     return res.status(500).json({ error: e.message })
@@ -162,11 +205,25 @@ router.post('/reports/fa/generate-disposal', async (req, res) => {
 router.post('/reports/hp/generate', (req, res) => { res.json(ReportService.queueReport('hp', req.body)) })
 router.post('/reports/hp/schedule/generate', async (req, res) => {
   const fileId = req.body.fileId || req.body.sessionId
-  if (!fileId) return res.status(400).json({ error: 'fileId is required' })
-  const job = jobs.get(fileId)
-  if (!job || job.status !== 'completed' || !job.result) return res.status(404).json({ error: 'Results not found' })
+  const taxFilingId = req.body.taxFilingId
+
   try {
-    const out = await ReportService.generateHPScheduleReport(job.result, req.body.companyInfo || {}, req.body.reportingPeriod || {})
+    let result
+
+    if (taxFilingId) {
+      const assets = await hpRepo.getByTaxFilingId(taxFilingId)
+      result = { sheets: [{ extractedData: assets.map(a => ({ ...a, recordType: 'hirePurchase' })) }] }
+    } else if (fileId) {
+      const job = jobs.get(fileId)
+      if (!job || job.status !== 'completed' || !job.result) {
+        return res.status(404).json({ error: 'Results not found' })
+      }
+      result = job.result
+    } else {
+      return res.status(400).json({ error: 'fileId or taxFilingId is required' })
+    }
+
+    const out = await ReportService.generateHPScheduleReport(result, req.body.companyInfo || {}, req.body.reportingPeriod || {})
     return res.json({ reportId: out.reportId, status: 'completed' })
   } catch (e) {
     return res.status(500).json({ error: e.message })
@@ -174,11 +231,26 @@ router.post('/reports/hp/schedule/generate', async (req, res) => {
 })
 router.post('/reports/ca/schedule/generate', async (req, res) => {
   const fileId = req.body.fileId || req.body.sessionId
-  if (!fileId) return res.status(400).json({ error: 'fileId is required' })
-  const job = jobs.get(fileId)
-  if (!job || job.status !== 'completed' || !job.result) return res.status(404).json({ error: 'Results not found' })
+  const taxFilingId = req.body.taxFilingId
+
   try {
-    const out = await ReportService.generateCAScheduleReport(job.result, req.body.companyInfo || {}, req.body.reportingPeriod || {})
+    let result
+
+    if (taxFilingId) {
+      const caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
+      const assets = caDoc?.assets || []
+      result = { sheets: [{ extractedData: assets.map(a => ({ ...a, recordType: 'capitalAllowance' })) }] }
+    } else if (fileId) {
+      const job = jobs.get(fileId)
+      if (!job || job.status !== 'completed' || !job.result) {
+        return res.status(404).json({ error: 'Results not found' })
+      }
+      result = job.result
+    } else {
+      return res.status(400).json({ error: 'fileId or taxFilingId is required' })
+    }
+
+    const out = await ReportService.generateCAScheduleReport(result, req.body.companyInfo || {}, req.body.reportingPeriod || {})
     return res.json({ reportId: out.reportId, status: 'completed' })
   } catch (e) {
     return res.status(500).json({ error: e.message })
@@ -211,7 +283,7 @@ router.get('/reports/:type/download/:reportId', (req, res) => {
   const { type, reportId } = req.params
   const pdfPath = ReportService.getReportFilePath(reportId)
   if (!pdfPath || !fs.existsSync(pdfPath)) return res.status(404).json({ error: 'Report not found' })
-  
+
   // Generate a friendly filename based on report type
   const timestamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
   const filenameMap = {
@@ -225,7 +297,7 @@ router.get('/reports/:type/download/:reportId', (req, res) => {
     'ca-schedule': `Capital_Allowance_Schedule_${timestamp}.pdf`,
   }
   const filename = filenameMap[type] || `Report_${type}_${timestamp}.pdf`
-  
+
   res.setHeader('Content-Type', 'application/pdf')
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
   return res.sendFile(pdfPath)
@@ -294,7 +366,7 @@ const paginateResults = (items, page = 1, pageSize = 10) => {
   const startIndex = (pageNum - 1) * size
   const endIndex = startIndex + size
   const paginatedItems = items.slice(startIndex, endIndex)
-  
+
   return {
     items: paginatedItems,
     pagination: {
@@ -316,36 +388,36 @@ const paginateResults = (items, page = 1, pageSize = 10) => {
 router.get('/assets/fa', async (req, res) => {
   try {
     const { taxFilingId, fileId, page, pageSize, limit } = req.query
-    
+
     if (!taxFilingId) {
       return res.json({ success: true, assets: [] })
     }
-    
+
     let assets = await faRepo.getByTaxFilingId(taxFilingId)
-    
+
     // Filter by fileId if provided
     if (fileId) {
       assets = assets.filter(a => a.fileId === fileId)
     }
-    
+
     // Map MongoDB _id to id for frontend compatibility
     assets = assets.map(a => ({
       ...a,
       id: a.customId || a._id.toString(),
       recordType: 'fixedAsset',
     }))
-    
+
     // Apply pagination if requested
     const paginationSize = pageSize || limit || 10
     if (page || pageSize || limit) {
       const paginated = paginateResults(assets, page, paginationSize)
-      return res.json({ 
-        success: true, 
+      return res.json({
+        success: true,
         assets: paginated.items,
         pagination: paginated.pagination
       })
     }
-    
+
     // Return all assets if no pagination requested (backward compatibility)
     res.json({ success: true, assets })
   } catch (error) {
@@ -359,7 +431,7 @@ router.get('/assets/fa/:id', async (req, res) => {
   try {
     const asset = await faRepo.getById(req.params.id)
     if (!asset) return res.status(404).json({ error: 'Asset not found' })
-    
+
     // Map for frontend compatibility
     const result = {
       ...asset,
@@ -380,9 +452,9 @@ router.post('/assets/fa', async (req, res) => {
       ...req.body,
       recordType: 'fixedAsset',
     }
-    
+
     const asset = await faRepo.createAsset(assetData)
-    
+
     // If linked to HP, create HP record
     if (asset.isHP && req.body.taxFilingId) {
       const hpData = {
@@ -413,7 +485,7 @@ router.post('/assets/fa', async (req, res) => {
       // Update FA with HP link
       await faRepo.updateAsset(asset.id, { linkedHPId: hpAsset.id, hpRecordId: hpAsset._id })
     }
-    
+
     res.status(201).json({ success: true, asset })
   } catch (error) {
     console.error('Error creating FA asset:', error)
@@ -426,7 +498,7 @@ router.put('/assets/fa/:id', async (req, res) => {
   try {
     const updated = await faRepo.updateAsset(req.params.id, req.body)
     if (!updated) return res.status(404).json({ error: 'Asset not found' })
-    
+
     // Sync linked HP if exists
     if (updated.linkedHPId || updated.hpRecordId) {
       const hpId = updated.linkedHPId || updated.hpRecordId?.toString()
@@ -449,7 +521,7 @@ router.put('/assets/fa/:id', async (req, res) => {
         })
       }
     }
-    
+
     res.json({ success: true, asset: updated })
   } catch (error) {
     console.error('Error updating FA asset:', error)
@@ -462,7 +534,7 @@ router.delete('/assets/fa/:id', async (req, res) => {
   try {
     const existing = await faRepo.getById(req.params.id)
     if (!existing) return res.status(404).json({ error: 'Asset not found' })
-    
+
     // Remove linked HP if exists
     if (existing.linkedHPId || existing.hpRecordId) {
       const hpId = existing.linkedHPId || existing.hpRecordId?.toString()
@@ -470,7 +542,7 @@ router.delete('/assets/fa/:id', async (req, res) => {
         await hpRepo.deleteAsset(hpId)
       }
     }
-    
+
     await faRepo.deleteAsset(req.params.id)
     res.json({ success: true, message: 'Asset deleted' })
   } catch (error) {
@@ -487,36 +559,36 @@ router.delete('/assets/fa/:id', async (req, res) => {
 router.get('/assets/hp', async (req, res) => {
   try {
     const { taxFilingId, fileId, page, pageSize, limit } = req.query
-    
+
     if (!taxFilingId) {
       return res.json({ success: true, assets: [] })
     }
-    
+
     let assets = await hpRepo.getByTaxFilingId(taxFilingId)
-    
+
     // Filter by fileId if provided
     if (fileId) {
       assets = assets.filter(a => a.fileId === fileId)
     }
-    
+
     // Map MongoDB _id to id for frontend compatibility
     assets = assets.map(a => ({
       ...a,
       id: a.customId || a._id.toString(),
       recordType: 'hirePurchase',
     }))
-    
+
     // Apply pagination if requested
     const paginationSize = pageSize || limit || 10
     if (page || pageSize || limit) {
       const paginated = paginateResults(assets, page, paginationSize)
-      return res.json({ 
-        success: true, 
+      return res.json({
+        success: true,
         assets: paginated.items,
         pagination: paginated.pagination
       })
     }
-    
+
     // Return all assets if no pagination requested (backward compatibility)
     res.json({ success: true, assets })
   } catch (error) {
@@ -530,7 +602,7 @@ router.get('/assets/hp/:id', async (req, res) => {
   try {
     const asset = await hpRepo.getById(req.params.id)
     if (!asset) return res.status(404).json({ error: 'Asset not found' })
-    
+
     // Map for frontend compatibility
     const result = {
       ...asset,
@@ -551,9 +623,9 @@ router.post('/assets/hp', async (req, res) => {
       ...req.body,
       recordType: 'hirePurchase',
     }
-    
+
     const asset = await hpRepo.createAsset(assetData)
-    
+
     res.status(201).json({ success: true, asset })
   } catch (error) {
     console.error('Error creating HP asset:', error)
@@ -566,7 +638,7 @@ router.put('/assets/hp/:id', async (req, res) => {
   try {
     const updated = await hpRepo.updateAsset(req.params.id, req.body)
     if (!updated) return res.status(404).json({ error: 'Asset not found' })
-    
+
     // Sync linked FA if exists
     if (updated.fixedAssetId || updated.linkedFAId) {
       const faId = updated.linkedFAId || updated.fixedAssetId?.toString()
@@ -583,7 +655,7 @@ router.put('/assets/hp/:id', async (req, res) => {
         })
       }
     }
-    
+
     res.json({ success: true, asset: updated })
   } catch (error) {
     console.error('Error updating HP asset:', error)
@@ -596,7 +668,7 @@ router.delete('/assets/hp/:id', async (req, res) => {
   try {
     const existing = await hpRepo.getById(req.params.id)
     if (!existing) return res.status(404).json({ error: 'Asset not found' })
-    
+
     // Update linked FA to remove HP link
     if (existing.fixedAssetId || existing.linkedFAId) {
       const faId = existing.linkedFAId || existing.fixedAssetId?.toString()
@@ -604,7 +676,7 @@ router.delete('/assets/hp/:id', async (req, res) => {
         await faRepo.updateAsset(faId, { isHP: false, linkedHPId: null, hpRecordId: null })
       }
     }
-    
+
     await hpRepo.deleteAsset(req.params.id)
     res.json({ success: true, message: 'Asset deleted' })
   } catch (error) {
@@ -621,38 +693,38 @@ router.delete('/assets/hp/:id', async (req, res) => {
 router.get('/assets/ca', async (req, res) => {
   try {
     const { taxFilingId, fileId, page, pageSize, limit } = req.query
-    
+
     if (!taxFilingId) {
       return res.json({ success: true, assets: [] })
     }
-    
+
     // Get CA document for this tax filing
     const caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
     let assets = caDoc?.assets || []
-    
+
     // Filter by fileId if provided
     if (fileId) {
       assets = assets.filter(a => a.fileId === fileId)
     }
-    
+
     // Map for frontend compatibility
     assets = assets.map(a => ({
       ...a,
       id: a.id || a._id?.toString(),
       recordType: 'capitalAllowance',
     }))
-    
+
     // Apply pagination if requested
     const paginationSize = pageSize || limit || 10
     if (page || pageSize || limit) {
       const paginated = paginateResults(assets, page, paginationSize)
-      return res.json({ 
-        success: true, 
+      return res.json({
+        success: true,
         assets: paginated.items,
         pagination: paginated.pagination
       })
     }
-    
+
     // Return all assets if no pagination requested (backward compatibility)
     res.json({ success: true, assets })
   } catch (error) {
@@ -666,12 +738,12 @@ router.get('/assets/ca/:id', async (req, res) => {
   try {
     const { taxFilingId } = req.query
     if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
-    
+
     const caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
     const asset = caDoc?.assets?.find(a => a.id === req.params.id)
-    
+
     if (!asset) return res.status(404).json({ error: 'Asset not found' })
-    
+
     res.json({ success: true, asset: { ...asset, recordType: 'capitalAllowance' } })
   } catch (error) {
     console.error('Error fetching CA asset:', error)
@@ -684,7 +756,7 @@ router.post('/assets/ca', async (req, res) => {
   try {
     const { taxFilingId } = req.body
     if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
-    
+
     const id = generateId('ca')
     const asset = {
       id,
@@ -693,20 +765,20 @@ router.post('/assets/ca', async (req, res) => {
       updatedAt: new Date().toISOString(),
       ...req.body,
     }
-    
+
     // Get existing CA document or create new one
     let caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
     const existingAssets = caDoc?.assets || []
-    
+
     // Add the new asset
     const updatedAssets = [...existingAssets, asset]
-    
+
     // Upsert the CA document
     await caRepo.upsertCapitalAllowanceByTaxFilingId(taxFilingId, {
       assets: updatedAssets,
       totals: caDoc?.totals || { totalCost: 0, totalAllowance: 0, totalWDV: 0, totalAssets: updatedAssets.length },
     })
-    
+
     // If linked to HP, create HP record
     if (asset.isHP && taxFilingId) {
       const hpData = {
@@ -736,7 +808,7 @@ router.post('/assets/ca', async (req, res) => {
       const hpAsset = await hpRepo.createAsset(hpData)
       asset.linkedHPId = hpAsset.id
     }
-    
+
     res.status(201).json({ success: true, asset })
   } catch (error) {
     console.error('Error creating CA asset:', error)
@@ -749,16 +821,16 @@ router.put('/assets/ca/:id', async (req, res) => {
   try {
     const { taxFilingId } = req.body
     if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
-    
+
     // Get existing CA document
     const caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
     if (!caDoc) return res.status(404).json({ error: 'CA document not found' })
-    
+
     const assetIndex = caDoc.assets?.findIndex(a => a.id === req.params.id)
     if (assetIndex === -1 || assetIndex === undefined) {
       return res.status(404).json({ error: 'Asset not found' })
     }
-    
+
     // Update the asset
     const existingAsset = caDoc.assets[assetIndex]
     const updated = {
@@ -767,15 +839,15 @@ router.put('/assets/ca/:id', async (req, res) => {
       id: existingAsset.id,
       updatedAt: new Date().toISOString(),
     }
-    
+
     caDoc.assets[assetIndex] = updated
-    
+
     // Save updated CA document
     await caRepo.upsertCapitalAllowanceByTaxFilingId(taxFilingId, {
       assets: caDoc.assets,
       totals: caDoc.totals,
     })
-    
+
     // Sync linked HP if exists
     if (updated.linkedHPId) {
       await hpRepo.updateAsset(updated.linkedHPId, {
@@ -789,7 +861,7 @@ router.put('/assets/ca/:id', async (req, res) => {
         interestPaid: updated.interestPaid,
       })
     }
-    
+
     res.json({ success: true, asset: updated })
   } catch (error) {
     console.error('Error updating CA asset:', error)
@@ -802,37 +874,37 @@ router.delete('/assets/ca/:id', async (req, res) => {
   try {
     const { taxFilingId } = req.query
     if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
-    
+
     // Get existing CA document
     const caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
     if (!caDoc) return res.status(404).json({ error: 'CA document not found' })
-    
+
     const assetIndex = caDoc.assets?.findIndex(a => a.id === req.params.id)
     if (assetIndex === -1 || assetIndex === undefined) {
       return res.status(404).json({ error: 'Asset not found' })
     }
-    
+
     const existing = caDoc.assets[assetIndex]
-    
+
     // Update linked FA to remove CA link
     if (existing.linkedFAId) {
       await faRepo.updateAsset(existing.linkedFAId, { claimCA: false, linkedCAId: null, caRecordId: null })
     }
-    
+
     // Update linked HP to remove CA link
     if (existing.linkedHPId) {
       await hpRepo.updateAsset(existing.linkedHPId, { claimCA: false, linkedCAId: null, caRecordId: null })
     }
-    
+
     // Remove the asset from array
     caDoc.assets.splice(assetIndex, 1)
-    
+
     // Save updated CA document
     await caRepo.upsertCapitalAllowanceByTaxFilingId(taxFilingId, {
       assets: caDoc.assets,
       totals: { ...caDoc.totals, totalAssets: caDoc.assets.length },
     })
-    
+
     res.json({ success: true, message: 'Asset deleted' })
   } catch (error) {
     console.error('Error deleting CA asset:', error)
@@ -849,10 +921,10 @@ router.get('/ca/settings', async (req, res) => {
   try {
     const { taxFilingId } = req.query
     if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
-    
+
     // Get CA document to extract settings
     const caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
-    
+
     // Check cache first, then DB
     let settings = caSettingsCache.get(taxFilingId) || caDoc?.settings || {
       taxFilingId,
@@ -865,7 +937,7 @@ router.get('/ca/settings', async (req, res) => {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     }
-    
+
     res.json({ success: true, settings })
   } catch (error) {
     console.error('Error fetching CA settings:', error)
@@ -878,32 +950,32 @@ router.put('/ca/settings', async (req, res) => {
   try {
     const { taxFilingId } = req.body
     if (!taxFilingId) return res.status(400).json({ error: 'taxFilingId is required' })
-    
+
     // Get existing CA document
     const caDoc = await caRepo.getCapitalAllowanceByTaxFilingId(taxFilingId)
-    
+
     const existingSettings = caSettingsCache.get(taxFilingId) || caDoc?.settings || {
       taxFilingId,
       createdAt: new Date().toISOString(),
     }
-    
+
     const updated = {
       ...existingSettings,
       ...req.body,
       taxFilingId,
       updatedAt: new Date().toISOString(),
     }
-    
+
     // Update cache
     caSettingsCache.set(taxFilingId, updated)
-    
+
     // Save to DB - add settings to CA document
     await caRepo.upsertCapitalAllowanceByTaxFilingId(taxFilingId, {
       assets: caDoc?.assets || [],
       totals: caDoc?.totals || { totalCost: 0, totalAllowance: 0, totalWDV: 0, totalAssets: 0 },
       settings: updated,
     })
-    
+
     res.json({ success: true, settings: updated })
   } catch (error) {
     console.error('Error updating CA settings:', error)
