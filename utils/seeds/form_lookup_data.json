@@ -173,5 +173,46 @@
             "code_format": null
         },
         "rows": []
+    },
+    {
+        "id": "6926bb3f3b9693be7fb11daf",
+        "slug": "average-lending-rate",
+        "title": "Average Lending Rate",
+        "category_id": "financial-banking",
+        "columns_schema": [
+            {
+                "key": "year",
+                "type": "year",
+                "label": "Year",
+                "required": true
+            },
+            {
+                "key": "month",
+                "type": "month",
+                "label": "Month",
+                "required": true
+            },
+            {
+                "key": "average_lending_rate",
+                "type": "double",
+                "label": "Average Lending Rate",
+                "required": true
+            }
+        ],
+        "created_at": "2025-11-26T08:33:05.753Z",
+        "updated_at": "2026-01-07T08:00:17.790Z",
+        "short_description": "Average Lending Rate (ALR) related lookup values.",
+        "validation": {
+            "code_regex": "^[0-9]+$",
+            "code_format": "Numeric"
+        },
+        "rows": [
+            {
+                "year": "2025",
+                "month": "2025-08",
+                "average_lending_rate": 5.32,
+                "id": "5ce48a86-e74d-4616-87c5-6ce10c144fef"
+            }
+        ]
     }
 ]
