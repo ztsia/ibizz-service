@@ -16,14 +16,14 @@ function addRecordTypes(rows, fileId, sheetIdx) {
 
   rows.forEach((row, rowIdx) => {
     const baseId = row.id || `${fileId}_${sheetIdx}_${rowIdx + 2}`
-    
+
     // Check if HP based on isHP column (handles "isHp" from toKey transformation) or HP-specific fields having data
     const isHPValue = row.isHp || row.isHP || row.ishp
     const isHPColumn = isHPValue && (String(isHPValue).toLowerCase() === 'y' || String(isHPValue).toLowerCase() === 'yes' || isHPValue === true)
     // HP field hints - check for any HP-related data in the row
-    const hpHints = ['bank', 'interestMethod', 'loanPeriodMonth', 'monthlyPrincipal', 'monthlyInterest', 
-                     'principalBalanceBf', 'principalBalanceBF', 'interestBalanceBf', 'interestBalanceBF',
-                     'installmentBalanceBf', 'downPayment', 'financeCharges']
+    const hpHints = ['bank', 'interestMethod', 'loanPeriodMonth', 'monthlyPrincipal', 'monthlyInterest',
+      'principalBalanceBf', 'principalBalanceBF', 'interestBalanceBf', 'interestBalanceBF',
+      'installmentBalanceBf', 'downPayment', 'financeCharges']
     const hasHPData = hpHints.some(k => row[k] !== undefined && row[k] !== '' && row[k] !== 0)
     const isHP = isHPColumn || hasHPData
 
@@ -74,13 +74,13 @@ function addRecordTypes(rows, fileId, sheetIdx) {
 
     // Create Capital Allowance record (always)
     // Check if this asset should have CA claimed (based on "Is CA" column or default to true)
-    const claimCA = row.isCa === 'Y' || row.isCa === 'y' || row.isCa === 'Yes' || row.isCa === 'yes' || 
-                    row.isCa === true || row.claimCa === true || row.claimCA === true ||
-                    (row.isCa === undefined && row.claimCa === undefined && row.claimCA === undefined) // default to true if not specified
-    
+    const claimCA = row.isCa === 'Y' || row.isCa === 'y' || row.isCa === 'Yes' || row.isCa === 'yes' ||
+      row.isCa === true || row.claimCa === true || row.claimCA === true ||
+      (row.isCa === undefined && row.claimCa === undefined && row.claimCA === undefined) // default to true if not specified
+
     // Extract CA-specific fields from the row (handling various column name formats)
     // "Qualifying" column or "Qualifying Cost" or fallback to costCF
-    const qualifyingCost = safeNumber(row.qualifying || row.qualifyingCost || row.qualifying_cost || row.acquisitionCost || costCF)
+    const qualifyingCost = safeNumber(row.qualifying || row.qualifyingCost || row.qualifying_cost || row.acquisitionCost || 0)
     // "Qualifying Cost BF" -> qualifyingCostBf (note lowercase 'f')
     const qualifyingCostBF = safeNumber(row.qualifyingCostBf || row.qualifyingCostBF || row.qualifying_cost_bf || 0)
     const qualifyingCostAddition = safeNumber(row.qualifyingCostAddition || row.qualifying_cost_addition || costAddition)
@@ -93,13 +93,13 @@ function addRecordTypes(rows, fileId, sheetIdx) {
     const claimRestrictedPercentage = safeNumber(row.claimRestricted || row.claimRestrictedPercentage || row.claim_restricted_percentage || 0)
     const claimRestrictedAmount = safeNumber(row.claimRestrictedAmount || row.claim_restricted_amount || 0)
     const specialClaimType = row.specialClaimType || row.special_claim_type || ''
-    
+
     // Calculate CA values
     const qualifyingCostCF = qualifyingCostBF + qualifyingCostAddition - costDisposal
     const initialAllowance = qualifyingCostAddition * (iaPercentage / 100)
     const annualAllowance = qualifyingCostCF * (aaPercentage / 100)
     const residueValueCF = residueValueBF + qualifyingCostAddition - initialAllowance - annualAllowance
-    
+
     const caRecord = {
       ...row,
       id: `${baseId}_ca`,
@@ -161,7 +161,7 @@ async function processFile(fileId, buffer, progressCallback) {
       const headerRow = ws.getRow(1)
       // ExcelJS row.values is 1-indexed (index 0 is undefined), so we need to handle this properly
       const rawHeaderValues = headerRow.values || []
-      
+
       // Create a mapping of column index to header key
       const headerMap = new Map()
       for (let colIdx = 1; colIdx < rawHeaderValues.length; colIdx++) {
@@ -170,7 +170,7 @@ async function processFile(fileId, buffer, progressCallback) {
           headerMap.set(colIdx, toKey(headerVal))
         }
       }
-      
+
       const rawRows = []
       const rowCount = ws.rowCount
       for (let r = 2; r <= rowCount; r++) {
@@ -179,17 +179,17 @@ async function processFile(fileId, buffer, progressCallback) {
         const rec = {}
         // Map each column value to its header using the same column index
         headerMap.forEach((headerKey, colIdx) => { rec[headerKey] = vals[colIdx] })
-        
+
         // Skip empty rows
         const hasData = Object.values(rec).some(v => v !== undefined && v !== null && v !== '')
         if (hasData) {
           rawRows.push(rec)
         }
       }
-      
+
       // Add record types - creates FA, HP, CA records from each row
       const { records, faCount, hpCount, caCount } = addRecordTypes(rawRows, fileId, ws.id || idx)
-      
+
       totalRecords += records.length
       faTotal += faCount
       hpTotal += hpCount

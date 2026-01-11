@@ -65,18 +65,25 @@ class LookupService {
   }
 
   async createItem(slug, item) {
-    // Get schema to find the primary key field (typically first column like 'code')
     const group = await this.repo.findBySlug(slug);
     const firstColumnKey = group?.columns_schema?.[0]?.key || 'code';
-    const codeValue = item[firstColumnKey];
-
-    // Check if item with same code already exists
-    if (codeValue) {
-      // aggregateRows returns array directly when count=false
-      const existing = await this.repo.aggregateRows(slug, { q: codeValue });
-      const duplicate = existing?.find(row => row[firstColumnKey] === codeValue);
-      if (duplicate) {
-        throw new Error(`Item with ${firstColumnKey} "${codeValue}" already exists`);
+    if (slug === 'average-lending-rate') {
+      const doc = await this.repo.model.findOne({ slug }, { rows: 1 }).lean();
+      const rows = Array.isArray(doc?.rows) ? doc.rows : [];
+      const y = String(item.year ?? '');
+      const m = String(item.month ?? '');
+      const exists = rows.some(r => String(r.year ?? '') === y && String(r.month ?? '') === m);
+      if (exists) {
+        throw new Error(`Item with year "${y}" and month "${m}" already exists`);
+      }
+    } else {
+      const codeValue = item[firstColumnKey];
+      if (codeValue) {
+        const existing = await this.repo.aggregateRows(slug, { q: codeValue });
+        const duplicate = existing?.find(row => row[firstColumnKey] === codeValue);
+        if (duplicate) {
+          throw new Error(`Item with ${firstColumnKey} "${codeValue}" already exists`);
+        }
       }
     }
 
@@ -87,6 +94,17 @@ class LookupService {
   }
 
   async updateItem(slug, rowId, updates) {
+    if (slug === 'average-lending-rate') {
+      const doc = await this.repo.model.findOne({ slug }, { rows: 1 }).lean();
+      const rows = Array.isArray(doc?.rows) ? doc.rows : [];
+      const current = rows.find(r => String(r.id) === String(rowId)) || {};
+      const y = String((updates.year ?? current.year) ?? '');
+      const m = String((updates.month ?? current.month) ?? '');
+      const exists = rows.some(r => String(r.id) !== String(rowId) && String(r.year ?? '') === y && String(r.month ?? '') === m);
+      if (exists) {
+        throw new Error(`Item with year "${y}" and month "${m}" already exists`);
+      }
+    }
     return this.repo.updateRow(slug, rowId, updates);
   }
 
