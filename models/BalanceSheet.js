@@ -49,7 +49,8 @@ const balanceSheetSchema = new mongoose.Schema({
     fixedAssetItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
-      isReviewed: { type: Boolean, default: false }
+      isReviewed: { type: Boolean, default: false },
+      category: { type: String }
     }],
     currentAssets: {
       type: Number,
@@ -59,7 +60,8 @@ const balanceSheetSchema = new mongoose.Schema({
     currentAssetItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
-      isReviewed: { type: Boolean, default: false }
+      isReviewed: { type: Boolean, default: false },
+      category: { type: String }
     }],
     investment: {
       type: Number,
@@ -69,7 +71,8 @@ const balanceSheetSchema = new mongoose.Schema({
     investmentItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
-      isReviewed: { type: Boolean, default: false }
+      isReviewed: { type: Boolean, default: false },
+      category: { type: String }
     }],
     currentLiabilities: {
       type: Number,
@@ -79,7 +82,8 @@ const balanceSheetSchema = new mongoose.Schema({
     currentLiabilityItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
-      isReviewed: { type: Boolean, default: false }
+      isReviewed: { type: Boolean, default: false },
+      category: { type: String }
     }],
     longTermLiabilities: {
       type: Number,
@@ -89,7 +93,8 @@ const balanceSheetSchema = new mongoose.Schema({
     longTermLiabilityItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
-      isReviewed: { type: Boolean, default: false }
+      isReviewed: { type: Boolean, default: false },
+      category: { type: String }
     }],
     shareCapital: {
       type: Number,
@@ -102,7 +107,8 @@ const balanceSheetSchema = new mongoose.Schema({
     capitalItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
-      isReviewed: { type: Boolean, default: false }
+      isReviewed: { type: Boolean, default: false },
+      category: { type: String }
     }]
   },
   
