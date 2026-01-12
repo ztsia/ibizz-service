@@ -79,7 +79,7 @@ class WithholdingTaxRepository extends BaseRepository {
   async updateDashboardFields(taxFilingId, dashboardFields) {
     try {
       const updateData = {};
-      
+
       if (dashboardFields.actualAmountPaidInInstallment !== undefined) {
         updateData['dashboardFields.actualAmountPaidInInstallment'] = dashboardFields.actualAmountPaidInInstallment;
       }
@@ -113,10 +113,10 @@ class WithholdingTaxRepository extends BaseRepository {
   async addFormEntry(taxFilingId, formType, formData) {
     try {
       const formKey = `forms.${formType}`;
-      
+
       return await this.updateOne(
         { taxFilingId },
-        { 
+        {
           $push: { [formKey]: formData },
           $set: { updatedAt: new Date() }
         },
@@ -139,7 +139,7 @@ class WithholdingTaxRepository extends BaseRepository {
     try {
       const formKey = `forms.${formType}.${formIndex}`;
       const updateData = {};
-      
+
       // Build update object for each field
       Object.keys(formData).forEach(key => {
         updateData[`${formKey}.${key}`] = formData[key];
@@ -197,10 +197,10 @@ class WithholdingTaxRepository extends BaseRepository {
   async addFormReceipt(taxFilingId, formType, formIndex, receiptData) {
     try {
       const formKey = `forms.${formType}.${formIndex}.uploadedForms`;
-      
+
       return await this.updateOne(
         { taxFilingId },
-        { 
+        {
           $push: { [formKey]: receiptData },
           $set: { updatedAt: new Date() }
         },
@@ -233,38 +233,83 @@ class WithholdingTaxRepository extends BaseRepository {
         form109E: { type: '109E', typeOfIncome: 'Resident Company' },
         form109F: { type: '109F', typeOfIncome: 'Non Resident' },
         form109G: { type: '109G', typeOfIncome: 'Private Retirement Scheme' },
+        formPrecedingYear: { type: 'precedingYear', typeOfIncome: "Preceding Year's Taxable Income" },
       };
 
       Object.entries(doc.forms || {}).forEach(([formType, forms]) => {
         if (Array.isArray(forms)) {
           forms.forEach((form, index) => {
             const labels = formTypeLabels[formType] || { type: formType, typeOfIncome: 'Unknown' };
-            
+
             // Calculate amount based on form type
             let amount = 0;
             if (form.deductionDetails) {
-              amount = form.deductionDetails.deductionAmount || 
-                       form.deductionDetails.deduction107A1a || 
-                       form.deductionDetails.deduction107A1b || 
-                       (form.deductionDetails.royalty?.deductionAmount || 0) +
-                       (form.deductionDetails.interest?.deductionAmount || 0) ||
-                       0;
+              amount = form.deductionDetails.deductionAmount ||
+                form.deductionDetails.deduction107A1a ||
+                form.deductionDetails.deduction107A1b ||
+                (form.deductionDetails.royalty?.deductionAmount || 0) +
+                (form.deductionDetails.interest?.deductionAmount || 0) ||
+                0;
             }
             if (form.paymentDetails?.total2PercentTaxDeduction) {
               amount = form.paymentDetails.total2PercentTaxDeduction;
             }
 
-            listingItems.push({
+            // Extract payee details
+            const payeeName = form.payeeParticulars?.fullName ||
+              form.nonResidentContractor?.fullName ||
+              form.entertainerParticulars?.fullName || null;
+            const tin = form.payeeParticulars?.tin ||
+              form.payeeParticulars?.malaysianTin ||
+              form.nonResidentContractor?.malaysianTin || null;
+
+            // Extract amounts
+            const grossAmount = form.deductionDetails?.grossAmount ||
+              form.deductionDetails?.grossContractPayment ||
+              form.deductionDetails?.grossIncomeDistributed ||
+              form.deductionDetails?.royalty?.grossAmount ||
+              form.contractDetails?.totalGrossIncome || null;
+            const deductionAmount = form.deductionDetails?.deductionAmount ||
+              form.deductionDetails?.deduction107A1a ||
+              form.deductionDetails?.royalty?.deductionAmount || null;
+            const netAmount = form.deductionDetails?.netAmount ||
+              form.deductionDetails?.netAmountDistributed ||
+              form.deductionDetails?.royalty?.netAmount || null;
+
+            // Get file URL from first uploaded form
+            const fileUrl = form.uploadedForms && form.uploadedForms.length > 0
+              ? form.uploadedForms[0].fileUrl
+              : null;
+
+            // Build listing item
+            const listingItem = {
               formType,
               formIndex: index,
               type: labels.type,
               typeOfIncome: labels.typeOfIncome,
-              assessmentYear: doc.taxYear,
+              assessmentYear: formType === 'formPrecedingYear' ? form.assessmentYear : doc.taxYear,
               amount,
               status: form.status || 'draft',
               receiptNo: form.receiptNo || '',
               hasReceipt: form.uploadedForms && form.uploadedForms.length > 0,
-            });
+              payeeName,
+              tin,
+              grossAmount,
+              deductionAmount,
+              netAmount,
+              fileUrl,
+            };
+
+            // Add Preceding Year specific fields
+            if (formType === 'formPrecedingYear') {
+              listingItem.taxableIncome = form.taxableIncome || null;
+              listingItem.additionalTax = form.additionalTax || null;
+              listingItem.reducedTax = form.reducedTax || null;
+              listingItem.taxRepayable = form.taxRepayable || null;
+              listingItem.typeOfIncome = form.typeOfIncome || "Preceding Year's Taxable Income";
+            }
+
+            listingItems.push(listingItem);
           });
         }
       });
