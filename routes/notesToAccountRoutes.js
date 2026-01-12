@@ -21,6 +21,9 @@ router.get('/parents', controller.listParents);
 // Get notes by itemIdOrKey
 router.get('/by-item', controller.listByItem);
 
+// Export Notes to Account as PDF
+router.get('/export-pdf', controller.exportPdf);
+
 // Reorder notes
 router.post('/reorder', authorize('admin', 'tax_preparer'), controller.reorder);
 

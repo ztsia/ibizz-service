@@ -307,8 +307,72 @@ class TaxFilingService {
       parentsMap.set(parent._id.toString(), parent);
     });
 
+    // Recalculate summaries for all parents to ensure they're up to date
+    const mongoose = require('mongoose');
+    const updateParentSummary = async (taxFilingId, linkedItemId) => {
+      const parent = await NotesToAccount.findOne({
+        taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+        'linkedItem.id': linkedItemId,
+      }).lean();
+      
+      if (!parent) return;
+      
+      const details = await NotesToAccountDetail.find({
+        parentId: parent._id,
+      }).lean();
+
+      const summary = {
+        totalS390: 0,
+        totalS60F: 0,
+        totalAmount: 0,
+        notesCount: details.length,
+      };
+
+      details.forEach((detail) => {
+        const amount = Number(detail.amount) || 0;
+        const absorb = Number(detail.absorb) || 0;
+        
+        summary.totalAmount += amount;
+        
+        if (detail.s390) {
+          summary.totalS390 += amount * (absorb / 100);
+        }
+        
+        if (detail.s60f) {
+          summary.totalS60F += amount * (absorb / 100);
+        }
+      });
+
+      await NotesToAccount.findByIdAndUpdate(
+        parent._id,
+        {
+          $set: {
+            totalS390: summary.totalS390,
+            totalS60F: summary.totalS60F,
+            totalAmount: summary.totalAmount,
+            notesCount: summary.notesCount,
+            updatedAt: new Date(),
+          },
+        },
+        { new: true }
+      );
+    };
+
+    // Recalculate all parent summaries
+    for (const parent of (notesToAccountParents || [])) {
+      if (parent.linkedItem?.id) {
+        await updateParentSummary(taxFilingId, parent.linkedItem.id);
+      }
+    }
+
+    // Fetch updated parents after recalculation
+    const updatedParents = await NotesToAccount.find({ taxFilingId })
+      .sort({ sequence: 1, createdAt: 1 })
+      .lean()
+      .catch(() => []);
+
     // Combine details with their parent's linkedItem info, sequence, and parentId
-    const notesToAccount = notesToAccountParents;
+    const notesToAccount = updatedParents;
 
 
     // Process messages to ensure proper structure and restore workflow messages
