@@ -290,6 +290,35 @@ const listByItem = async (req, res) => {
   }
 };
 
+// Get all parent records only (without details)
+const listParents = async (req, res) => {
+  try {
+    const { taxFilingId } = req.query;
+
+    if (!taxFilingId) {
+      return ApiResponse.validationError(res, [{ msg: 'taxFilingId is required' }]);
+    }
+
+    // Get all parents for this tax filing, sorted by sequence
+    const parents = await NotesToAccount.find({
+      taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+    })
+      .sort({ sequence: 1, createdAt: 1 })
+      .lean();
+
+    // Transform to include id field from _id
+    const parentsWithId = parents.map(parent => ({
+      ...parent,
+      id: parent._id.toString(),
+    }));
+
+    return ApiResponse.success(res, parentsWithId, 'Notes to account parents retrieved');
+  } catch (error) {
+    console.error('List NotesToAccount parents error:', error);
+    return ApiResponse.internalError(res, 'Internal server error');
+  }
+};
+
 // Get all parents with their details (no grouping needed)
 const listGrouped = async (req, res) => {
   try {
@@ -590,6 +619,7 @@ module.exports = {
   list,
   listByItem,
   listGrouped,
+  listParents,
   update,
   remove,
   reorder,

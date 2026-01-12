@@ -15,6 +15,9 @@ router.get('/', controller.list);
 // Get notes grouped by itemIdOrKey
 router.get('/grouped', controller.listGrouped);
 
+// Get all parent NotesToAccount records (without details)
+router.get('/parents', controller.listParents);
+
 // Get notes by itemIdOrKey
 router.get('/by-item', controller.listByItem);
 
