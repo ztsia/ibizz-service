@@ -509,6 +509,53 @@ class TaxFilingService {
       throw new Error('TAX_FILING_NOT_FOUND');
     }
 
+    // Prevent updating clientId and year (taxYear) - these are immutable
+    const existingClientId = taxFiling.clientId?.toString();
+    const existingYear = taxFiling.year || taxFiling.taxYear;
+    
+    // Check if updateData contains clientId or year
+    if (updateData.clientId !== undefined) {
+      const updateClientId = typeof updateData.clientId === 'string' 
+        ? updateData.clientId 
+        : (updateData.clientId?.toString() || updateData.clientId?._id?.toString());
+      
+      if (updateClientId && updateClientId !== existingClientId) {
+        throw new Error('CLIENT_ID_CANNOT_BE_UPDATED');
+      }
+    }
+
+    // Check nested clientId in data object
+    if (updateData.data?.clientId !== undefined || updateData.data?.selectedClient?.id !== undefined) {
+      const nestedClientId = updateData.data.clientId?.toString() || updateData.data.selectedClient?.id?.toString();
+      if (nestedClientId && nestedClientId !== existingClientId) {
+        throw new Error('CLIENT_ID_CANNOT_BE_UPDATED');
+      }
+    }
+
+    // Check if updateData contains year or taxYear
+    if (updateData.year !== undefined || updateData.taxYear !== undefined) {
+      const updateYear = updateData.year || updateData.taxYear;
+      if (updateYear !== undefined && updateYear !== existingYear) {
+        throw new Error('TAX_YEAR_CANNOT_BE_UPDATED');
+      }
+    }
+
+    // Check nested year in data object
+    if (updateData.data?.year !== undefined || updateData.data?.taxYear !== undefined) {
+      const nestedYear = updateData.data.year || updateData.data.taxYear;
+      if (nestedYear !== undefined && nestedYear !== existingYear) {
+        throw new Error('TAX_YEAR_CANNOT_BE_UPDATED');
+      }
+    }
+
+    // Verify that financials.selectedClient matches existing clientId if provided
+    if (updateData.data?.financials?.selectedClient?.id !== undefined) {
+      const financialsClientId = updateData.data.financials.selectedClient.id?.toString();
+      if (financialsClientId && financialsClientId !== existingClientId) {
+        throw new Error('CLIENT_ID_MISMATCH');
+      }
+    }
+
     // Handle financials field - split data into multiple collections
     const updateQuery = { ...updateData };
     const financials = updateData.data?.financials || {};
@@ -518,6 +565,16 @@ class TaxFilingService {
 
     // Handle aiAnalysisStatus directly (store directly on TaxFiling model)
     const aiAnalysisStatus = updateData.data?.aiAnalysisStatus || updateData.aiAnalysisStatus;
+
+    // Remove immutable fields (clientId, year, taxYear) from update query
+    delete updateQuery.clientId;
+    delete updateQuery.year;
+    delete updateQuery.taxYear;
+    if (updateQuery.data) {
+      delete updateQuery.data.clientId;
+      delete updateQuery.data.year;
+      delete updateQuery.data.taxYear;
+    }
 
     // Remove financials, incomeSelections, and aiAnalysisStatus from main update query (will be handled separately)
     delete updateQuery.financials;
