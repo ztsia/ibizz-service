@@ -510,7 +510,7 @@ class TaxFilingService {
     }
 
     // Prevent updating clientId and year (taxYear) - these are immutable
-    const existingClientId = taxFiling.clientId?.toString();
+    const existingClientId = taxFiling.clientId?._id?.toString();
     const existingYear = taxFiling.year || taxFiling.taxYear;
     
     // Check if updateData contains clientId or year
