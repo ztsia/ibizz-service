@@ -417,8 +417,10 @@ class WorksheetPdfService {
       throw new Error('HTML content is required or provide a valid worksheet code with template');
     }
 
-    // Inject custom CSS for PDF optimization
-    const enhancedHtml = this.enhanceHtmlForPdf(html);
+    // If HTML is a complete document (has <!DOCTYPE html>), skip enhancement
+    // Frontend-rendered PDFs already have all styles included
+    const isCompleteDocument = html.trim().startsWith('<!DOCTYPE html>');
+    const enhancedHtml = isCompleteDocument ? html : this.enhanceHtmlForPdf(html);
 
     return await this.generatePdfFromHtml({
       html: enhancedHtml,
