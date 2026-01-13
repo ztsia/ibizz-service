@@ -461,6 +461,30 @@ const Form109GSchema = new mongoose.Schema({
   lastModifiedAt: { type: Date, default: Date.now }
 }, { _id: false });
 
+// (M9) Preceding Year's Taxable Income
+const FormPrecedingYearSchema = new mongoose.Schema({
+  // Uploaded form documents (PDFs)
+  uploadedForms: { type: [UploadedFormDocumentSchema], default: [] },
+
+  // Form data
+  typeOfIncome: { type: String },
+  assessmentYear: { type: Number },
+  taxableIncome: { type: Number, default: 0 },
+  additionalTax: { type: Number, default: 0 },
+  reducedTax: { type: Number, default: 0 },
+  taxRepayable: { type: Number, default: 0 },
+
+  status: {
+    type: String,
+    enum: ['draft', 'form_uploaded', 'data_entered', 'completed', 'submitted', 'verified'],
+    default: 'draft'
+  },
+  notes: { type: String },
+  receiptNo: { type: String },
+  lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SystemUser' },
+  lastModifiedAt: { type: Date, default: Date.now }
+}, { _id: false });
+
 // ==================== MAIN SCHEMA ====================
 
 const TaxFilingWithholdingTaxSchema = new mongoose.Schema({
@@ -494,11 +518,9 @@ const TaxFilingWithholdingTaxSchema = new mongoose.Schema({
   // Selected form types (which forms the user needs to submit)
   selectedFormTypes: [{
     type: String,
-    enum: ['107A', '107D', '109', '109A', '109B', '109E', '109F', '109G']
+    enum: ['107A', '107D', '109', '109A', '109B', '109E', '109F', '109G', 'precedingYear']
   }],
 
-  // Withholding Tax Forms - organized by section
-  // Each form type can have multiple entries (e.g., multiple 107A forms for different contractors)
   forms: {
     form107A: { type: [Form107ASchema], default: [] },
     form107D: { type: [Form107DSchema], default: [] },
@@ -507,7 +529,8 @@ const TaxFilingWithholdingTaxSchema = new mongoose.Schema({
     form109B: { type: [Form109BSchema], default: [] },
     form109E: { type: [Form109ESchema], default: [] },
     form109F: { type: [Form109FSchema], default: [] },
-    form109G: { type: [Form109GSchema], default: [] }
+    form109G: { type: [Form109GSchema], default: [] },
+    formPrecedingYear: { type: [FormPrecedingYearSchema], default: [] }
   },
 
   // Summary calculations

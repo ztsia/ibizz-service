@@ -2,6 +2,9 @@ const WithholdingTaxRepository = require('../repositories/WithholdingTaxReposito
 const TaxFiling = require('../models/TaxFiling');
 const mongoose = require('mongoose');
 const crypto = require('crypto');
+const axios = require('axios');
+const FormData = require('form-data');
+const fs = require('fs');
 
 /**
  * Withholding Tax Service
@@ -131,7 +134,7 @@ class WithholdingTaxService {
       }
 
       const repository = new WithholdingTaxRepository();
-      
+
       // Check if record exists, create if not
       let record = await repository.getByTaxFilingId(taxFilingId);
       if (!record) {
@@ -167,7 +170,7 @@ class WithholdingTaxService {
       }
 
       // Validate form type
-      const validFormTypes = ['107A', '107D', '109', '109A', '109B', '109E', '109F', '109G'];
+      const validFormTypes = ['107A', '107D', '109', '109A', '109B', '109E', '109F', '109G', 'precedingYear'];
       if (!validFormTypes.includes(formType)) {
         throw new Error(`Invalid form type. Must be one of: ${validFormTypes.join(', ')}`);
       }
@@ -227,21 +230,21 @@ class WithholdingTaxService {
         throw new Error('Valid form index is required');
       }
 
-      const validFormTypes = ['107A', '107D', '109', '109A', '109B', '109E', '109F', '109G'];
+      const validFormTypes = ['107A', '107D', '109', '109A', '109B', '109E', '109F', '109G', 'precedingYear'];
       if (!validFormTypes.includes(formType)) {
         throw new Error(`Invalid form type. Must be one of: ${validFormTypes.join(', ')}`);
       }
 
       const repository = new WithholdingTaxRepository();
       const record = await repository.getByTaxFilingId(taxFilingId);
-      
+
       if (!record) {
         throw new Error('Withholding tax record not found');
       }
 
       const formKey = `form${formType}`;
       const forms = record.forms?.[formKey];
-      
+
       if (!forms || formIndex >= forms.length) {
         throw new Error('Form entry not found');
       }
@@ -275,14 +278,14 @@ class WithholdingTaxService {
         throw new Error('Valid form index is required');
       }
 
-      const validFormTypes = ['107A', '107D', '109', '109A', '109B', '109E', '109F', '109G'];
+      const validFormTypes = ['107A', '107D', '109', '109A', '109B', '109E', '109F', '109G', 'precedingYear'];
       if (!validFormTypes.includes(formType)) {
         throw new Error(`Invalid form type. Must be one of: ${validFormTypes.join(', ')}`);
       }
 
       const repository = new WithholdingTaxRepository();
       const formKey = `form${formType}`;
-      
+
       return await repository.deleteFormEntry(taxFilingId, formKey, formIndex);
     } catch (error) {
       console.error('Error in WithholdingTaxService.deleteForm:', error);
@@ -309,7 +312,7 @@ class WithholdingTaxService {
         throw new Error('Valid form index is required');
       }
 
-      const validFormTypes = ['107A', '107D', '109', '109A', '109B', '109E', '109F', '109G'];
+      const validFormTypes = ['107A', '107D', '109', '109A', '109B', '109E', '109F', '109G', 'precedingYear'];
       if (!validFormTypes.includes(formType)) {
         throw new Error(`Invalid form type. Must be one of: ${validFormTypes.join(', ')}`);
       }
@@ -320,14 +323,14 @@ class WithholdingTaxService {
 
       const repository = new WithholdingTaxRepository();
       const record = await repository.getByTaxFilingId(taxFilingId);
-      
+
       if (!record) {
         throw new Error('Withholding tax record not found');
       }
 
       const formKey = `form${formType}`;
       const forms = record.forms?.[formKey];
-      
+
       if (!forms || formIndex >= forms.length) {
         throw new Error('Form entry not found');
       }
@@ -346,7 +349,81 @@ class WithholdingTaxService {
         status: 'uploaded',
       };
 
-      return await repository.addFormReceipt(taxFilingId, formKey, formIndex, receiptData);
+      // Save receipt first
+      const result = await repository.addFormReceipt(taxFilingId, formKey, formIndex, receiptData);
+
+      // Call AI extraction service
+      let extractionSuccess = false;
+      let extractedData = null;
+
+      // Only attempt extraction for PDF files
+      if (fileData.mimeType === 'application/pdf' && fileData.filePath) {
+        try {
+          const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:3001';
+
+          const formDataForAI = new FormData();
+          formDataForAI.append('file', fs.createReadStream(fileData.filePath));
+          formDataForAI.append('documentType', 'wht_forms');
+          formDataForAI.append('extractionType', 'structured');
+
+          const aiResponse = await axios.post(`${AI_SERVICE_URL}/api/ai/extraction`, formDataForAI, {
+            headers: formDataForAI.getHeaders(),
+            timeout: 60000, // 60 second timeout
+          });
+
+          if (aiResponse.data?.success && aiResponse.data?.data?.extractedData) {
+            extractedData = aiResponse.data.data.extractedData;
+            extractionSuccess = true;
+            console.log('WHT extraction successful:', JSON.stringify(extractedData, null, 2));
+          }
+        } catch (aiError) {
+          console.error('WHT extraction failed:', aiError.message);
+          // Don't throw - extraction failure shouldn't fail the upload
+        }
+      }
+
+      // Update form entry with extracted data if successful
+      if (extractionSuccess && extractedData) {
+        try {
+          const updateData = {
+            status: 'data_entered',
+          };
+
+          // Map extracted fields
+          if (extractedData.recipientName || extractedData.payerName) {
+            updateData.payeeParticulars = {
+              fullName: extractedData.recipientName || extractedData.payerName || '',
+              tin: extractedData.tin || '',
+            };
+          }
+
+          if (extractedData.paymentAmount || extractedData.taxWithheldAmount) {
+            const grossAmount = parseFloat(extractedData.paymentAmount) || 0;
+            const deductionAmount = parseFloat(extractedData.taxWithheldAmount) || 0;
+            updateData.deductionDetails = {
+              grossAmount,
+              deductionAmount,
+              netAmount: grossAmount - deductionAmount,
+            };
+          }
+
+          if (extractedData.paymentType) {
+            updateData.typeOfIncome = extractedData.paymentType;
+          }
+
+          await repository.updateFormEntry(taxFilingId, formKey, formIndex, updateData);
+          console.log('WHT form entry updated with extracted data');
+        } catch (updateError) {
+          console.error('Failed to update form with extracted data:', updateError.message);
+          // Don't throw - update failure shouldn't fail the upload
+        }
+      }
+
+      return {
+        ...result,
+        extractionSuccess,
+        extractedData,
+      };
     } catch (error) {
       console.error('Error in WithholdingTaxService.uploadReceipt:', error);
       throw error;
