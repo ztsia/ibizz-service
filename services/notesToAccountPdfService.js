@@ -371,20 +371,27 @@ function buildHtml(data) {
 async function generateNotesToAccountPdf(taxFilingId) {
   try {
     // Get tax filing information
-    const taxFiling = await TaxFiling.findById(taxFilingId)
-      .populate('clientId', 'name basicParticulars')
-      .lean();
+    const taxFiling = await TaxFiling.findById(taxFilingId).lean();
 
     if (!taxFiling) {
       throw new Error('Tax filing not found');
     }
 
-    const client = taxFiling.clientId;
-    const companyName = client?.name || client?.basicParticulars?.companyName || '';
+    // Fetch client separately to ensure all fields are available (including step1)
+    const Client = require('../models/Client');
+    const client = await Client.findById(taxFiling.clientId).lean();
+
+    if (!client) {
+      throw new Error('Client not found');
+    }
+
+    const step1 = client.step1 || {};
+    const companyName = client.companyName || client.name || step1.companyName || '';
 
     // Get tax file number
     const taxFileNo = taxFiling.taxFileNumber ||
-      client?.basicParticulars?.taxIdentificationNumber ||
+      client.taxReferenceNo ||
+      step1.taxReferenceNo ||
       '';
 
     // Format basis period
@@ -417,11 +424,12 @@ async function generateNotesToAccountPdf(taxFilingId) {
     }
 
     const yearOfAssessment = taxFiling.taxYear || taxFiling.yearOfAssessment || new Date().getFullYear();
-    const refNo = taxFiling.refNumber || taxFiling.refNo || '';
-    const coNo = client?.basicParticulars?.registrationNumber ||
-      client?.companyRegistrationNumber ||
-      '';
-    const bCode = taxFiling.branchCode || taxFiling.bCode || '';
+    // Ref No = TIN No (Tax Identification Number)
+    const refNo = client.taxReferenceNo || step1.taxReferenceNo || '';
+    // Co No = Business Registration No. (BRN)
+    const coNo = client.companyRegistrationNumber || step1.companyRegistrationNumber || '';
+    // BCode = Business Code (MSIC Code)
+    const bCode = client.businessCode || step1.businessCode || '';
 
     // Get all Notes to Account
     const notesToAccount = await NotesToAccount.find({ taxFilingId })
@@ -479,6 +487,7 @@ async function generateNotesToAccountPdf(taxFilingId) {
       });
 
       // Wait for fonts to load
+      // eslint-disable-next-line no-undef
       await page.evaluateHandle(() => document.fonts.ready);
       await new Promise((resolve) => setTimeout(resolve, 500));
 
