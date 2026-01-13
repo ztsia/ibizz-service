@@ -136,7 +136,7 @@ class ClientService {
     const [total, rawClients] = await Promise.all([
       Client.countDocuments(query),
       Client.find(query)
-        .sort({ createdAt: -1 })
+        .sort({ updatedAt: -1 })
         .skip(startIndex)
         .limit(limit)
         .lean()
