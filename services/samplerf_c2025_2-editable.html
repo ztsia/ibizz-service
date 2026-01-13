@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+  <title>SAMPLE COMPANY RETURN FORM FOR YEAR OF ASSESSMENT 2025 - EDITABLE</title>
+  <style type="text/css">
+    @page {
+      size: A4;
+      margin: 0;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      text-indent: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: Arial, sans-serif;
+      font-size: 9pt;
+      color: #000;
+      background: white;
+      margin: 0;
+      padding: 20px;
+    }
+    
+    .form-container {
+      max-width: 210mm;
+      margin: 0 auto;
+      background: white;
+    }
+    
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 18mm 15mm;
+      page-break-after: always;
+      position: relative;
+      background: white;
+      margin: 0 auto 20px;
+      border: 1px solid #ddd;
+    }
+    
+    .page:last-child {
+      page-break-after: avoid;
+    }
+    
+    /* Watermark - hidden on first page */
+    .watermark {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-45deg);
+      font-size: 80pt;
+      font-weight: bold;
+      color: rgba(180, 180, 180, 0.2);
+      letter-spacing: 8px;
+      z-index: 0;
+      white-space: nowrap;
+      pointer-events: none;
+      font-family: Arial, sans-serif;
+    }
+    
+    .page.cover-page .watermark {
+      display: none;
+    }
+    
+    /* Form Input Styles */
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-size: 7.5pt;
+      font-family: Arial, sans-serif;
+      padding: 1mm;
+      outline: none;
+    }
+    
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    input[type="date"]:focus,
+    select:focus,
+    textarea:focus {
+      background-color: #ffffcc;
+      border: 1px solid #0066cc;
+    }
+    
+    input[type="number"] {
+      text-align: right;
+    }
+    
+    input[type="date"] {
+      text-align: left;
+    }
+    
+    select {
+      cursor: pointer;
+    }
+    
+    /* Radio buttons for Yes/No */
+    .radio-group {
+      display: flex;
+      gap: 5mm;
+      align-items: center;
+    }
+    
+    .radio-group input[type="radio"] {
+      width: auto;
+      margin-right: 1mm;
+    }
+    
+    .radio-group label {
+      font-size: 7pt;
+      margin-right: 3mm;
+    }
+    
+    /* LHDN Logo */
+    .lhdn-logo {
+      text-align: center;
+      margin: 0 auto 15mm;
+      z-index: 1;
+      position: relative;
+    }
+    
+    .lhdn-logo img {
+      height: 25mm;
+      width: auto;
+      display: block;
+      margin: 0 auto;
+      object-fit: contain;
+    }
+    
+    /* Logo on page 2 (absolute positioned) */
+    .page:not(.cover-page) .lhdn-logo {
+      position: absolute;
+      top: 18mm;
+      right: 15mm;
+      width: 50mm;
+      margin: 0;
+    }
+    
+    .page:not(.cover-page) .lhdn-logo img {
+      width: 100%;
+      height: auto;
+    }
+    
+    .lhdn-logo-text,
+    .lhdn-logo-text-small {
+      display: none;
+    }
+    
+    /* Cover Page Styles */
+    .cover-header {
+      text-align: center;
+      margin-top: 20mm;
+      position: relative;
+      z-index: 1;
+    }
+    
+    .cover-sample {
+      font-size: 48pt;
+      font-weight: bold;
+      letter-spacing: 12px;
+      margin-bottom: 8mm;
+      color: #000;
+      line-height: 1.2;
+    }
+    
+    .cover-title {
+      font-size: 20pt;
+      font-weight: bold;
+      line-height: 1.6;
+      letter-spacing: 1px;
+      color: #000;
+      margin-bottom: 15mm;
+    }
+    
+    .reminder-box {
+      border: 2px solid #000;
+      padding: 8mm;
+      margin-top: 12mm;
+      font-size: 8.5pt;
+      line-height: 1.5;
+      position: relative;
+      z-index: 1;
+      background: white;
+    }
+    
+    .reminder-title {
+      font-size: 11pt;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 6mm;
+    }
+    
+    .reminder-item {
+      margin-bottom: 4mm;
+    }
+    
+    .reminder-sub {
+      margin-left: 8mm;
+      margin-top: 2mm;
+    }
+    
+    .reminder-bullet {
+      margin-left: 12mm;
+      text-indent: -4mm;
+      padding-left: 4mm;
+    }
+    
+    /* Form Header */
+    .form-header {
+      position: relative;
+      margin-bottom: 0;
+      border-top: 4.5mm solid #4a4a4a;
+      border-bottom: 3mm solid #e0e0e0;
+      padding: 4mm 0 0 0;
+      background: white;
+    }
+    
+    .form-header-content {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      position: relative;
+      padding: 3mm 0;
+      gap: 4mm;
+    }
+    
+    .form-header-left {
+      flex: 0 0 auto;
+      width: 45mm;
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+    
+    .form-header-left img {
+      width: 100%;
+      height: auto;
+      max-width: 45mm;
+      display: block;
+    }
+    
+    .form-header-center {
+      flex: 1;
+      text-align: center;
+      padding: 0 4mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    
+    .form-header-right {
+      flex: 0 0 auto;
+      width: 60mm;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: flex-start;
+    }
+    
+    .form-right-container {
+      display: flex;
+      flex-direction: row;
+      align-items: flex-start;
+      justify-content: flex-end;
+      gap: 8mm;
+      width: 100%;
+    }
+    
+    .form-right-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+    
+    .form-right-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+    
+    .form-org-line1 {
+      font-size: 8.5pt;
+      font-weight: normal;
+      margin-bottom: 0.5mm;
+      text-transform: uppercase;
+      color: #000;
+      letter-spacing: 0.3px;
+      line-height: 1.3;
+      font-family: Arial, sans-serif;
+    }
+    
+    .form-org-line2 {
+      font-size: 9.5pt;
+      font-weight: bold;
+      margin-bottom: 2mm;
+      text-transform: uppercase;
+      color: #000;
+      letter-spacing: 0.3px;
+      line-height: 1.3;
+      font-family: Arial, sans-serif;
+    }
+    
+    .form-title {
+      font-size: 12pt;
+      font-weight: bold;
+      margin-bottom: 2mm;
+      text-transform: uppercase;
+      color: #000;
+      letter-spacing: 0.5px;
+      line-height: 1.3;
+      font-family: Arial, sans-serif;
+    }
+    
+    .form-section-line1 {
+      font-size: 8pt;
+      font-weight: normal;
+      margin-bottom: 0.5mm;
+      text-transform: uppercase;
+      color: #000;
+      letter-spacing: 0.3px;
+      line-height: 1.3;
+      font-family: Arial, sans-serif;
+    }
+    
+    .form-section-line2 {
+      font-size: 8pt;
+      font-weight: normal;
+      margin-bottom: 2.5mm;
+      text-transform: uppercase;
+      color: #000;
+      letter-spacing: 0.3px;
+      line-height: 1.3;
+      font-family: Arial, sans-serif;
+    }
+    
+    .form-prescribed {
+      font-size: 7.5pt;
+      font-style: normal;
+      margin-top: 0;
+      font-weight: normal;
+      color: #000;
+      text-transform: none;
+      text-align: center;
+      font-family: Arial, sans-serif;
+      padding: 0 2mm;
+    }
+    
+    .form-box-label {
+      font-size: 9pt;
+      font-weight: normal;
+      margin-bottom: 1.5mm;
+      color: #000;
+      text-align: right;
+      font-family: Arial, sans-serif;
+    }
+    
+    .form-box-code {
+      font-size: 42pt;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+      margin: 0;
+      line-height: 1;
+      color: #000;
+      text-align: right;
+      font-family: Arial, sans-serif;
+    }
+    
+    .form-box-year-label {
+      font-size: 9pt;
+      font-weight: bold;
+      margin-top: 0;
+      margin-bottom: 1.5mm;
+      text-transform: uppercase;
+      color: #000;
+      text-align: right;
+      letter-spacing: 0.3px;
+      font-family: Arial, sans-serif;
+    }
+    
+    .form-box-year {
+      font-size: 38pt;
+      font-weight: bold;
+      margin: 0;
+      line-height: 1;
+      color: #000;
+      text-align: right;
+      font-family: Arial, sans-serif;
+    }
+    
+    .form-box-pin {
+      font-size: 6.5pt;
+      margin-top: 2mm;
+      font-weight: normal;
+      color: #000;
+      text-align: right;
+      font-family: Arial, sans-serif;
+      width: 100%;
+    }
+    
+    /* Section Headers */
+    .section-header {
+      background-color: #4a4a4a;
+      color: #fff;
+      font-weight: bold;
+      font-size: 8.5pt;
+      padding: 3mm 3mm;
+      margin: 0 0 3mm 0;
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    /* Tables */
+    .form-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 7.5pt;
+      margin-bottom: 3mm;
+    }
+    
+    .form-table td {
+      border: 0.5pt solid #000;
+      padding: 1mm;
+      vertical-align: middle;
+    }
+    
+    .form-table th {
+      border: 0.5pt solid #000;
+      padding: 2mm;
+      background-color: #e8e8e8;
+      font-weight: bold;
+      text-align: center;
+    }
+    
+    /* Basic Particulars Columns */
+    .col-num {
+      width: 5%;
+      text-align: center;
+      font-weight: bold;
+      background-color: #f5f5f5;
+    }
+    
+    .col-desc {
+      width: 58%;
+    }
+    
+    .col-value {
+      width: 22%;
+      background-color: #fff;
+    }
+    
+    .col-note {
+      width: 15%;
+      font-size: 6.5pt;
+      color: #444;
+    }
+    
+    /* Part A Columns */
+    .col-item {
+      width: 58%;
+    }
+    
+    .col-code {
+      width: 6%;
+      text-align: center;
+      font-weight: bold;
+      background-color: #f0f0f0;
+    }
+    
+    .col-ref {
+      width: 14%;
+      text-align: center;
+      font-size: 6.5pt;
+      background-color: #f8f8f8;
+    }
+    
+    .col-amount {
+      width: 22%;
+      text-align: right;
+      padding-right: 3mm;
+    }
+    
+    .col-amount-rm {
+      width: 10%;
+      text-align: left;
+      padding-left: 2mm;
+      font-weight: bold;
+    }
+    
+    .col-amount-sen {
+      width: 12%;
+      text-align: right;
+      padding-right: 3mm;
+    }
+    
+    .row-total {
+      font-weight: bold;
+      background-color: #e8e8e8;
+    }
+    
+    .row-total input {
+      background-color: #e8e8e8;
+      font-weight: bold;
+    }
+    
+    /* Part B Table */
+    .b2-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 2mm 0;
+      font-size: 7pt;
+    }
+    
+    .b2-table td {
+      border: 0.5pt solid #666;
+      padding: 1mm;
+      text-align: center;
+    }
+    
+    .b2-table th {
+      background-color: #e8e8e8;
+      font-weight: bold;
+      border: 0.5pt solid #666;
+      padding: 2mm;
+    }
+    
+    .b2-amount {
+      text-align: right;
+      padding-right: 3mm;
+    }
+    
+    /* Page Number */
+    .page-number {
+      position: absolute;
+      bottom: 10mm;
+      right: 15mm;
+      font-size: 8pt;
+      font-weight: bold;
+    }
+    
+    /* Action Buttons */
+    .action-buttons {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 1000;
+      background: white;
+      padding: 10px;
+      border: 2px solid #000;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+    }
+    
+    .action-buttons button {
+      display: block;
+      width: 100%;
+      padding: 8px 15px;
+      margin: 5px 0;
+      background: #0066cc;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-size: 12pt;
+      font-weight: bold;
+    }
+    
+    .action-buttons button:hover {
+      background: #0052a3;
+    }
+    
+    /* Print Styles */
+    @media print {
+      .page {
+        margin: 0;
+        page-break-after: always;
+        border: none;
+      }
+      
+      .action-buttons {
+        display: none;
+      }
+      
+      input, select, textarea {
+        border: none !important;
+        background: transparent !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="action-buttons">
+  <button type="button" onclick="calculateForm()">Calculate</button>
+  <button type="button" onclick="window.print()">Print</button>
+  <button type="button" onclick="saveForm()">Save</button>
+  <button type="button" onclick="loadForm()">Load</button>
+  <button type="button" onclick="resetForm()">Reset</button>
+</div>
+
+<form id="formC" class="form-container">
+
+<!-- PAGE 1: Cover Page with Important Reminder -->
+<div class="page cover-page">
+  <div class="lhdn-logo">
+    <img src="data:image/jpg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCABOAGQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9Uu1LSY4oxQAUUUUAFeTftC/GPS/hT4J1m/v9UOl2thZ/bNRvIWUz28BJWNIVPBnncGKLOBne/Pl7W9C8UeIU8N6X54iF1eTOILS037DcTMCVTODgAAszYO1FZjwpr8cP2mPixq37Z/x/0L4S+CtQF74eTVCZ9ThTbFqV7txcX7Ln/UwxKUiBJIij6kvQB9NfsHf8FEdW+LvxBv8AwX8TXjtb3XJ2ufDN+YlijcD5TZkgBWb5CVbHzNvXrtWv0MFfkT+3N+0Rofwi8G6f+z78PbGFf7Fgsxd6xvYTafJC6TRLCyEfvyUV3kOfvkY3Elfs39gD9sK3/ah+Gn2LWZ4o/iDoMaRarAMKbtOiXaKOzYwwHCv2AZaAPqmijvRQACiiigAooooAO1FA6UUAFRXVzDZW0txcSpBBEhkklkYKqKBkkk9ABzmpa+X/ANs/9p7Sfgh4B1C/mZLpraX7Paae5wNV1HAeOA4IYwQgrLMRgH93HuJZ0oA+aP8AgpL+19N4d06fwV4fuZbfxHrtmYrgfck0rSpMHay9VuLoAMwbBSEIu1WdifJv2JdL0/8AZ4/Z68f/ALQmu28cl+8L6X4fhmB/ekMF4weRJPsQnGVWFz0Jr5I1aHW/H/jFtc8W3N3qviTxJdCeO1VgLy+lmb5GOQREjZG3I5BXau05H6ifF79ka6+I/hn4bfDKO4bw78L/AAjZi+1OaxUPcajdBWRYoE5IfHnMztkE3C8OQcAH5KarqFx4o1bUda1nVRNqV7O91cyyhnlnkkYs78DbkkknJH9K9F+C/jLxL8CfEem/FLwPrFteXGi3CLf2I3pIsMjFfLuIyAGhkwV3IzBSUyUYpn768T+EPhTo/wCx78R9Zf4Jp4GttHhutO0pvEunRvq00zIkUF0zMpeNmmlAHztgJkNggV+ePhW2bw/8FvGutz/ImuzWvh2zRuDNslS8uHX18v7PbK3p9pT1oA/f34D/ABt8O/tC/DDR/G3hmffZXqbZrZ2Bls51x5kEg7Mp/AghhkMCfQDX4NfsE/tf3f7LfxPWHVJ5JfAGuOkOsWoBb7OeiXcajncmfmA+8mRgkKR+7um6laaxp1rf2FzFeWN1Es8FzbuHjljYAq6sOCCCCCOoNAFgUUUUAHBoozjtRQADpRQBVDXdatvD2lTX91uMce1VjjGXldiFSNB3ZmKqo7lgKAOW+LPxEtPh/wCGrq5n1CDS2W2lupr+45jsbWMAzXLDB3bAQFXB3yPGvAYkfh/+0L8e2+NHi6fx1dWhTw/YyPpXhDQrxhKsaqQ8l1cqc+Y5MgkctkSSygEukbKfX/8AgpF+1VP4z8R3/wANdGuo3hguEfxNeWkhaO4uoifKsY26tBbEtk8B5mkfavFfJ97bQeNfBPhxdOvbaPVNCs5bK5026nWF5ka6lmWaEuQsmftGwxgl/wB3uAKklQD1f9hHRNK8aftOadrvjHWrW3tNEjn1+4udWuQvnzR42Eu55YSOsmT12H1r0LxPrPxF/wCCjH7RiW/hZ7/TPAmi3Pl2d1gpFpltuANw+CAbiXbuCgluAoO1CR4F8LPhdNpvxB8OXXxC8H6ufBbXAa/WUiwEsOSp2zTPEg+buZFHBGRX0V8Wf2p9JtfCsvgjQbyw+HvgGHdEfCPw+lW51K/U4DLd6mB9njVxnLQGcncQ4k60Ae4/GL48+CPGWvwfBSLTY/Gnww0HT1j8Y+Lb/UJANMMZVY5kuhnfKjLz94zSOI1yc7vjX9r7wDJ4Kk8Ef8I3NDqPwnk0lP8AhGNTs2ZkuWOGupJyQMXLSklxgYURpwIwq+V+N/ile+K9Lg0HT7K28NeEbSXz7bQdNLeV5uNvnTOxLzzEZHmSEkAlVCLhR6H8G/i/oD/CHxt8LPiFcyr4avLaTVdAu0gM0mnavGP3ewDkJKMq3bk9NzGgDwev0z/4JXftoLpdxbfBXxpf7bW4kP8AwjN9cNxHITk2TMezHJjz/ESn8SAfmZUltcS2dxFPBK8M8TCSOWNirIwOQQRyCD3oA/qBor5I/wCCef7ZEX7THw6/sTxBdRL8RPD8KpfoSFa/g4VLtV9ScK4HAYg8B1FfW/pQAUUYooABwK+B/wDgoN+2LH8MPCMdp4dvseJ9Wikj0ERN81tbsGjm1UnrlhvityMA5klBYFcfQv7Unx20H4RfD7W7/WLll0ywiU38cLBZLp3B8nT4mIP72fHzEAmOEO52bkavwb+LPxT1740fEHWPGHiSdZtU1KXeyRjbFBGBiOGNf4URQFUeg5ycmgD0D9jH4V6D8dP2mPCHgrxWlzPourm7+0/ZpzFLmO0mmUh+f4o1z+Ncf8f/AAppfgL44+P/AAxokElvpGia7eaZaxyymR/LhmaNSzHqSEyfc16R/wAE/PF2ieA/2ufAev8AiTVrLQ9EsjfNc3+oTrDDEGsbhFyzEDlnUD3Nev8Axj/Za+HXxM+LfjXxfa/tLfDayttf1q81SK2mvNzxLNO8gViGwSA2Dj0oA4v9j79m7wt8cPgn8dPEGq6XqOq+I/COmJdaLb6fO4M0zw3LBGjUEv8ANCmAOTkisP8AZM/ZT1j4j/H/AMK+GvH/AIG8UWXhPUGuEvLp7G4tBFtt5XQ+ayYX50Uc9c4r6B/ZW8ZeGv2UPCP7TGi6R8VPDV54g/sqyfwzrEN3brHqF4tlcS/uEkZlfZJMifNwSMEA5UYf7JX/AAUQ+KviP9oHwrY/E34nWsPgV2uG1N9RtLG0h2i3lMeZFiVgfM8vAByTx0zQBj/sx/ss/Db4sfta/GP4fa/p2or4Z8LLqD6eLS+ZZ1FtepbjcxHzblYk57gYqLwX4S/Yy+N/i3S/BXh+P4neCdd1mYWen6nqrWklqLhyFiRwskh+ZiFHC8nlh1Hb/sffE3wX4O/bf+PniPX/ABjoOj+HdXTVo7HVbrUoRBc/aNRSWIxtu+fMaluM4xg4PFch8I/2a/g58HfiL4f8d+K/2kvBmq6V4bvodW/s7QQ9xc3UkLiRIwqktgsoztVjjIwM5ABX/Zr/AGMvCkn7SfxV+GXxiM32PwbpEuqPqdjdtbKIo3iIm6H5HhmD4PIwPeuC+JX7F+q/BX9pHwL4T1/drPgLxVrlnb6Zr1i+Ir6zluI1YBxkJKEcZHPUEZBBr1z4cftLeHPih+0F+018QdV1Kw8Mad4m8EX+kaPBqt3Fbyzv5cMVtGFZuZGSDLYyATjPIzmfsO/tmaNpkGifCX4zRQat4Fg1CC90LWdQkAbQbqF/MiJckERBgMEH5MleUYgAHmHxplb9iT9tnWB8MJp7GHwrdWptI7yUzecklrE8sUp43I/mOpHHB4IIBr9of2efjz4d/aO+FuleNfDkoENyvlXdkzhpLG5UDzIJPdcgg4G5SrDhhX4i/t8+LdF8dftbeP8AXvDurWet6LeyWjW9/YTLNDKBZwKdrKSDhlYH3BrR/YZ/a5v/ANlb4opPdvLdeCNZZLfW7FcsUUHC3MY/56R5Jx/EpZepBAB++dFU9H1ix8Q6RZappl1Ff6dewpc211AweOaJ1DK6sOCCCCD70UAfO1z478OWP7U958J7/SNTtLbUNO/t2PXBr975U19K0zm2Me7ah8q3uHU7sBYSqqAoFL+zb418N/tEweNLy10XVtJ03RNabTrGd9dvWOoWpijmhutpZdgkjlRwvPDA55rU+Ln7KNt8Z9e8c3Gr6zJptrr1rosNncadlbyxeykumkdX6Ayx3kkXHRWbrnFdx8JvhEvwu8RePLq1ktk0vX9QtbqxsbWIoLKGGwt7RYsdMYtwRjoDjtQB5b8X/HXh34V/Efw94f8A7B1XUtGkFvL4i1o+IbuJNDhurlbWzkcFyHEk3mA/Mu1Y2bkCvR/iX4Z0H4ffDjxV4pW01K+bQ9Ju9TFqdcvIxMYYWk2bvMO3O3GcHGehrjtY/ZA0L4hXvxD1Px1eX2oat4ruXQPpWrXtlBBYpEsVrA0KSrHIYwGcl1YF5HOMHA7q6+HXiLxB+zvfeA/EGt29/wCJb7w3NolzrSRsI5pnt2h+0FCc5OQ7DPUnFADPAHhDQfG3gTw54ie21KzfV9Ntr82663eOIjLEr7N3mDON2M4GcdBXP/Gm10n4XeD4b7S9I1HxD4h1C/ttL0jRm8Q3dv8AbbmaQKF8ze20KgkkY7ThY2OOKj+GXgv42+CdP8LaFqHiHwFe+G9JhtbGUWuj3sV5LbRKqHa7XTIHKr1KYz2Hbe+JnwRi+LXxA8Oahr97cf8ACMaFaXL21hp1/dWNydQlKILgzQSIwCQiaMAHnz3z2oAq/C3TPC3xX+Gmg+LdNh1S3XVbNZjaz6xeBreblZIH/eZ3RyK6Nx1U15X4b+KGl+JPEGm+B4/CmpRfFJdVmstb8OnxJemHSrOIqz6g0+ctA8ckJiOxfMeUIMbXK+wfBD4MyfBK48X6Vp2oG48H6jqf9qaTY3E009xYvJGv2pHllZmkV5laUEnOZHyTWnpHw2n0344eJPHbXFvJbatodhpK24QiWJraa5kLbuhVvtIGO3ljrngA4D4/aj4d+CvhrSL0QM91q+pppNtca34pu9P062kaKSTzLm4LP5aYiYDCkszIvG7IZ8E7Kf4gxX763YaPLYwJG1vrfg/x1d6pZ3bsX3RgHy2jZAqk5yDvXBPIHpHxZ8JeJ/F+i2tv4Y17TNHuIZjLPb61pI1Gz1CMoy+RNH5iMEywbKsDlF6jIPFfAz4AXnw18Y694t1ZvCtnqeq2MGnnTfBehHSrBUjkkk811MkjSysZMbiRgLgA5JoA0NG0PRNV+KPijwi1lqMcejabp2oLdjXbwmb7U90pQp5ny7fsuc5Od/QY58//AGlPEfhf4S2+m6a/hjVvFdvfQT32uQR6/dR/2fosTRx3d4R5hL7PPjwnG4bzuG2vadC8D3el/FnxZ4tluYXtNY0zTbCG3QHzIzbPdMzMenzG6wAOmz344fxD+zDo3xH+IXizxN45ub3VE1K2h0rT7HTdVvLCO305EJeGUQSxiYySyTO2/IwyqOhJAPZrIwGzgNqyvbFFMbI25SuOCD3GO9FcZ8EfAmq/DD4X6F4S1bVhrkujRGyt77btd7VGIt1fjl1i8tCf4imeM4ooA//Z" alt="LHDN Malaysia" style="height: 25mm; width: auto; display: block; margin: 0 auto;"/>
+  </div>
+  
+  <div class="cover-header">
+    <div class="cover-sample">SAMPLE</div>
+    <div class="cover-title">
+      COMPANY RETURN FORM FOR<br/>
+      YEAR OF ASSESSMENT 2025
+    </div>
+  </div>
+  
+  <div class="reminder-box">
+    <div class="reminder-title">IMPORTANT REMINDER</div>
+    
+    <div class="reminder-item">
+      <strong>1)</strong> Due date to furnish return form and pay the tax or balance of tax payable: <strong>7 months from the close of the accounting period.</strong>
+    </div>
+    
+    <div class="reminder-item">
+      <strong>2)</strong> This sample form is provided for reference and learning purposes.
+    </div>
+    
+    <div class="reminder-item">
+      <strong>3)</strong> This sample form <strong>CANNOT</strong> be used for the purpose of submission to Inland Revenue Board of Malaysia (IRBM).
+    </div>
+    
+    <div class="reminder-item">
+      <strong>4)</strong> In accordance with the provision of the Income Tax Act 1967 (ITA 1967), a company shall:
+      <div class="reminder-sub">
+        <strong>a)</strong> <strong>furnish a return on an electronic medium or by way of electronic transmission</strong> [subsection 77A(1A)] with effect from the Year of Assessment 2014;
+      </div>
+      <div class="reminder-sub">
+        <strong>b)</strong> declare its income in the return form based on <strong>financial statements</strong> made in accordance with any written law [subsection 77A(4)]; and
+      </div>
+      <div class="reminder-sub">
+        <strong>c)</strong> furnish <strong>correct particulars</strong> in the return form [paragraph 77A(3)(b) and paragraph 120(1)(h)].
+      </div>
+    </div>
+    
+    <div class="reminder-item">
+      <strong>5)</strong> Submission through e-Filing (e-C) shall be made via https://mytax.hasil.gov.my.
+    </div>
+    
+    <div class="reminder-item">
+      <strong>6)</strong> A company may be liable to an action under section 112 ITA 1967 for failure to furnish a return on or before the due date for submission.
+    </div>
+    
+    <div class="reminder-item">
+      <strong>7)</strong> An increase in tax of <strong>10%</strong> under subsection 103(3) ITA 1967 shall be imposed for failure to pay the tax or balance of tax payable on or before the due date for submission.
+    </div>
+    
+    <div class="reminder-item">
+      <strong>8)</strong> Method of payment for tax or balance of tax payable:
+      <div class="reminder-sub">
+        <strong>a)</strong> <strong>Payment</strong> using <strong>Bill Number</strong> can be made as follows:
+        <div class="reminder-bullet">• ByrHASiL service at https://byrhasil.hasil.gov.my</div>
+        <div class="reminder-bullet">• Appointed commercial banks by IRBM – information is available at https://www.hasil.gov.my</div>
+        <div class="reminder-bullet">• Using the Virtual Account (VA) number generated by e-TT at https://ett.hasil.gov.my</div>
+        <div class="reminder-bullet">• Using a credit card/debit card at the Revenue Management Centre Kuala Lumpur</div>
+        <div class="reminder-bullet">• Pos Malaysia Berhad counter</div>
+      </div>
+      <div class="reminder-sub">
+        <strong>b)</strong> For payment purposes, please make sure <strong>the correct bill number is used</strong>. Taxpayers may print the payment slips and scan the QR code on the payment slips as a reference when payment is made.
+      </div>
+    </div>
+    
+    <div class="reminder-item">
+      <strong>9)</strong> Pursuant to section 89 ITA 1967, a change of address must be notified to IRBM within 3 months of the change. Notification can be made online by using e-Kemaskini for Company through MyTax. Please access via https://mytax.hasil.gov.my.
+    </div>
+    
+    <div class="reminder-item">
+      <strong>10)</strong> For further information, please contact HASiL Contact Centre: <strong>03-89111000 (Local)/603-89111000 (Overseas)</strong>
+    </div>
+  </div>
+  
+  <div class="page-number">1</div>
+</div>
+
+<!-- PAGE 2: Form C with Basic Particulars, Part A, and Part B -->
+<div class="page">
+  <div class="watermark">FOR REFERENCE ONLY</div>
+<div class="form-header">
+    <div class="form-header-content">
+      <div class="form-header-left">
+        <div >
+          <img src="data:image/jpg;base64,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" alt="LHDN Malaysia"/>
+        </div>
+      </div>
+      
+      <div class="form-header-center">
+        <div class="form-org-line1">INLAND REVENUE BOARD OF</div>
+        <div class="form-org-line2">MALAYSIA</div>
+        <div class="form-title">COMPANY RETURN FORM</div>
+        <div class="form-section-line1">UNDER SECTION 77A OF THE INCOME TAX</div>
+        <div class="form-section-line2">ACT 1967</div>
+        <div class="form-prescribed">This form is prescribed under section 152 of the Income Tax Act 1967</div>
+      </div>
+      
+      <div class="form-header-right">
+        <div class="form-right-container">
+          <div class="form-right-left">
+            <div class="form-box-label">Form</div>
+            <div class="form-box-code">C</div>
+          </div>
+          <div class="form-right-right">
+            <div class="form-box-year-label">YEAR OF ASSESSMENT</div>
+            <div class="form-box-year">2025</div>
+          </div>
+        </div>
+        <div class="form-box-pin">CP5 - Pin. 2025</div>
+      </div>
+    </div>
+  </div>
+  
+  <div class="section-header">BASIC PARTICULARS</div>
+  
+  <table class="form-table">
+    <tr>
+      <td class="col-num">1</td>
+      <td class="col-desc">Name of company</td>
+      <td class="col-value" colspan="2"><input type="text" name="companyName" id="companyName" placeholder="Enter company name"/></td>
+    </tr>
+    <tr>
+      <td class="col-num">2</td>
+      <td class="col-desc">Reference no. (registration no.)</td>
+      <td class="col-value"><input type="text" name="registrationNo" id="registrationNo" placeholder="Enter registration no."/></td>
+      <td class="col-num">3</td>
+    </tr>
+    <tr>
+      <td class="col-num"></td>
+      <td class="col-desc">Tax Identification No. (TIN)</td>
+      <td class="col-value"><input type="text" name="tin" id="tin" placeholder="Enter TIN"/></td>
+      <td class="col-num"><strong>C</strong></td>
+    </tr>
+    <tr>
+      <td class="col-num">4</td>
+      <td class="col-desc">Incorporated in Malaysia</td>
+      <td class="col-value">
+        <select name="incorporatedInMalaysia" id="incorporatedInMalaysia">
+          <option value="">Select</option>
+          <option value="1">1 = Yes</option>
+          <option value="2">2 = No</option>
+        </select>
+      </td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">5</td>
+      <td class="col-desc">Labuan entity's TIN</td>
+      <td class="col-value"><input type="text" name="labuanTIN" id="labuanTIN" placeholder="Enter Labuan TIN"/></td>
+      <td class="col-num"><strong>LE</strong></td>
+    </tr>
+    <tr>
+      <td class="col-num">6</td>
+      <td class="col-desc">Country of residence</td>
+      <td class="col-value"><input type="text" name="countryOfResidence" id="countryOfResidence" placeholder="Use country code (e.g., MYS)"/></td>
+      <td class="col-note">(Use country code)</td>
+    </tr>
+    <tr>
+      <td class="col-num">7</td>
+      <td class="col-desc">Employer's TIN</td>
+      <td class="col-value"><input type="text" name="employerTIN" id="employerTIN" placeholder="Enter Employer TIN"/></td>
+      <td class="col-num"><strong>E</strong></td>
+    </tr>
+    <tr>
+      <td class="col-num">8</td>
+      <td class="col-desc">Status of business</td>
+      <td class="col-value">
+        <select name="statusOfBusiness" id="statusOfBusiness">
+          <option value="">Select</option>
+          <option value="1">1 = In operation</option>
+          <option value="2">2 = Dormant</option>
+          <option value="3">3 = In the process of winding up</option>
+        </select>
+      </td>
+      <td class="col-note">1 = In operation<br/>2 = Dormant<br/>3 = In the process of winding up</td>
+    </tr>
+    <tr>
+      <td class="col-num">9</td>
+      <td class="col-desc">Commencement date of operations (dd/mm/yyyy)</td>
+      <td class="col-value" colspan="2"><input type="date" name="commencementDate" id="commencementDate"/></td>
+    </tr>
+    <tr>
+      <td class="col-num">10</td>
+      <td class="col-desc">Accounting period</td>
+      <td class="col-value">from <input type="date" name="accountingPeriodFrom" id="accountingPeriodFrom" style="width: 45%; display: inline-block;"/></td>
+      <td class="col-note">to <input type="date" name="accountingPeriodTo" id="accountingPeriodTo" style="width: 45%; display: inline-block;"/></td>
+    </tr>
+    <tr>
+      <td class="col-num">11</td>
+      <td class="col-desc">Basis period</td>
+      <td class="col-value">from <input type="date" name="basisPeriodFrom" id="basisPeriodFrom" style="width: 45%; display: inline-block;"/></td>
+      <td class="col-note">to <input type="date" name="basisPeriodTo" id="basisPeriodTo" style="width: 45%; display: inline-block;"/></td>
+    </tr>
+    <tr>
+      <td class="col-num">12</td>
+      <td class="col-desc">Company with paid-up ordinary share capital not exceeding RM2.5 million at the beginning of the basis period, gross income from all business sources not exceeding RM50 million and fulfills the requirements under paragraph 2B and 2C, Part 1, Schedule 1</td>
+      <td class="col-value">
+        <select name="smeStatus" id="smeStatus">
+          <option value="">Select</option>
+          <option value="1">1 = Yes</option>
+          <option value="2">2 = No</option>
+        </select>
+      </td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">13</td>
+      <td class="col-desc">Company established for the issuance of asset-backed securities</td>
+      <td class="col-value">
+        <select name="assetBackedSecurities" id="assetBackedSecurities">
+          <option value="">Select</option>
+          <option value="1">1 = Yes</option>
+          <option value="2">2 = No</option>
+        </select>
+      </td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">14</td>
+      <td class="col-desc">Company limited by guarantee</td>
+      <td class="col-value">
+        <select name="limitedByGuarantee" id="limitedByGuarantee">
+          <option value="">Select</option>
+          <option value="1">1 = Yes</option>
+          <option value="2">2 = No</option>
+        </select>
+      </td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">15</td>
+      <td class="col-desc">Controlled company</td>
+      <td class="col-value">
+        <select name="controlledCompany" id="controlledCompany">
+          <option value="">Select</option>
+          <option value="1">1 = Yes</option>
+          <option value="2">2 = No</option>
+        </select>
+      </td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">16</td>
+      <td class="col-desc">Foreign company without share capital</td>
+      <td class="col-value">
+        <select name="foreignCompanyNoShareCapital" id="foreignCompanyNoShareCapital">
+          <option value="">Select</option>
+          <option value="1">1 = Yes</option>
+          <option value="2">2 = No</option>
+        </select>
+      </td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">17</td>
+      <td class="col-desc">Federal/State Statutory Body</td>
+      <td class="col-value">
+        <select name="statutoryBody" id="statutoryBody">
+          <option value="">Select</option>
+          <option value="1">1 = Yes</option>
+          <option value="2">2 = No</option>
+        </select>
+      </td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">18</td>
+      <td class="col-desc">Permanent Establishment in Malaysia</td>
+      <td class="col-value">
+        <select name="permanentEstablishment" id="permanentEstablishment">
+          <option value="">Select</option>
+          <option value="1">1 = Yes</option>
+          <option value="2">2 = No</option>
+          <option value="3">3 = Not relevant</option>
+        </select>
+      </td>
+      <td class="col-note">1 = Yes 2 = No<br/>3 = Not relevant</td>
+    </tr>
+    <tr>
+      <td class="col-num">19</td>
+      <td class="col-desc">Substantial change in shareholding and subsection 44(5A) applies</td>
+      <td class="col-value">
+        <select name="substantialChangeShareholding" id="substantialChangeShareholding">
+          <option value="">Select</option>
+          <option value="1">1 = Yes</option>
+          <option value="2">2 = No</option>
+          <option value="3">3 = Not relevant</option>
+        </select>
+      </td>
+      <td class="col-note">1 = Yes 2 = No<br/>3 = Not relevant</td>
+    </tr>
+    <tr>
+      <td class="col-num">20</td>
+      <td class="col-desc">Claim/Surrender loss under the Group Relief provision<br/>[If claiming, submit Form C (RK-T); If surrendering, submit Form C (RK-S)]</td>
+      <td class="col-value">
+        <select name="groupRelief" id="groupRelief">
+          <option value="">Select</option>
+          <option value="1">1 = Claim</option>
+          <option value="2">2 = Surrender</option>
+          <option value="3">3 = Not relevant</option>
+        </select>
+      </td>
+      <td class="col-note">1 = Claim<br/>2 = Surrender<br/>3 = Not relevant</td>
+    </tr>
+  </table>
+  
+  <div class="section-header" style="margin-top: 4mm;">PART A: STATUTORY INCOME, TOTAL INCOME AND CHARGEABLE INCOME</div>
+  
+  <table class="form-table">
+    <tr>
+      <td class="col-item">Aggregate statutory income from sources of business(es) and partnership(s) in Malaysia (Fill in the required appendix)</td>
+      <td class="col-code">A1</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a1" id="a1" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">Aggregate statutory income from sources of business(es) and partnership(s) outside Malaysia received in Malaysia (Fill in the required appendix)</td>
+      <td class="col-code">A2</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a2" id="a2" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">AGGREGATE STATUTORY INCOME FROM BUSINESSES AND PARTNERSHIPS (A1 + A2)</td>
+      <td class="col-code">A3</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a3" id="a3" step="0.01" readonly style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">LESS: Business losses brought forward (Restricted to A3)</td>
+      <td class="col-code">A4</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a4" id="a4" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">TOTAL (A3 – A4)</td>
+      <td class="col-code">A5</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a5" id="a5" step="0.01" readonly style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">Aggregate of other statutory income from sources in Malaysia (Fill in the required appendix) – Dividends, interest, discounts, rents, royalties, premiums and other income and additions pursuant to paragraph 43(1)(c)</td>
+      <td class="col-code">A6</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a6" id="a6" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">Aggregate of other statutory income from sources outside Malaysia received in Malaysia [If 6 = MYS] (Fill in the required appendix) – Dividends, interest, discounts, rents, royalties, premiums, capital gains and other income</td>
+      <td class="col-code">A7</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a7" id="a7" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">AGGREGATE STATUTORY INCOME FROM OTHER SOURCES (A6 + A7)</td>
+      <td class="col-code">A8</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a8" id="a8" step="0.01" readonly style="text-align: right;"/></td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">AGGREGATE INCOME (A5 + A8)</td>
+      <td class="col-code">A9</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a9" id="a9" step="0.01" readonly style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">LESS: Current year business losses (Restricted to A9)</td>
+      <td class="col-code">A10</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a10" id="a10" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">Prospecting expenditure under schedule 4/pre-operational business expenditure under schedule 4B/permitted expenses under section 60F or 60H (Fill in the required appendix)</td>
+      <td class="col-code">A11</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a11" id="a11" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">Approved donations/gifts/contributions (Fill in the required appendix)</td>
+      <td class="col-code">A12</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a12" id="a12" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">Zakat perniagaan (Restricted to 2.5% of A9)</td>
+      <td class="col-code">A13</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a13" id="a13" step="0.01" min="0" max="" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">DEFINED AGGREGATE INCOME [A9 – (A10 to A13)]</td>
+      <td class="col-code">A14</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a14" id="a14" step="0.01" readonly style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">LESS: Claim for loss under Group Relief provision</td>
+      <td class="col-code">A15</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a15" id="a15" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">TOTAL INCOME (A14 – A15) (Enter '0' if value is negative)</td>
+      <td class="col-code">A16</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a16" id="a16" step="0.01" readonly style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">TAXABLE PIONEER INCOME</td>
+      <td class="col-code">A17</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a17" id="a17" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">CHARGEABLE INCOME (A16 + A17)</td>
+      <td class="col-code">A18</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a18" id="a18" step="0.01" readonly style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">CHARGEABLE INCOME OF FOREIGN FUND MANAGEMENT (section 60G)</td>
+      <td class="col-code">A19</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a19" id="a19" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">CHARGEABLE INCOME OF APPROVED INCENTIVE SCHEME (section 65B)</td>
+      <td class="col-code">A20</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="a20" id="a20" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+  </table>
+  
+  <div class="section-header" style="margin-top: 4mm;">PART B: TAX PAYABLE/REPAYABLE AND STATUS OF TAX</div>
+  
+  <table class="form-table">
+    <tr class="row-total">
+      <td class="col-item">TOTAL CHARGEABLE INCOME [From (A18 to A20)]</td>
+      <td class="col-code">B1</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="b1" id="b1" step="0.01" readonly style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item" colspan="5">
+        <strong>Apportionment of Chargeable Income</strong>
+        <table class="b2-table">
+          <tr>
+            <th style="width: 50%;">Amount</th>
+            <th style="width: 20%;">Rate (%)</th>
+            <th style="width: 30%;">Income Tax</th>
+          </tr>
+          <tr>
+            <td class="b2-amount"><input type="number" name="b2a_amount" id="b2a_amount" step="0.01" min="0" onchange="calculateB2('a')" style="text-align: right;"/></td>
+            <td>15</td>
+            <td class="b2-amount"><input type="number" name="b2a_tax" id="b2a_tax" step="0.01" readonly style="text-align: right;"/></td>
+          </tr>
+          <tr>
+            <td class="b2-amount"><input type="number" name="b2b_amount" id="b2b_amount" step="0.01" min="0" onchange="calculateB2('b')" style="text-align: right;"/></td>
+            <td>17</td>
+            <td class="b2-amount"><input type="number" name="b2b_tax" id="b2b_tax" step="0.01" readonly style="text-align: right;"/></td>
+          </tr>
+          <tr>
+            <td class="b2-amount"><input type="number" name="b2c_amount" id="b2c_amount" step="0.01" min="0" onchange="calculateB2('c')" style="text-align: right;"/></td>
+            <td>24</td>
+            <td class="b2-amount"><input type="number" name="b2c_tax" id="b2c_tax" step="0.01" readonly style="text-align: right;"/></td>
+          </tr>
+          <tr>
+            <td class="b2-amount"><input type="number" name="b2d_amount" id="b2d_amount" step="0.01" min="0" onchange="calculateB2('d')" style="text-align: right;"/></td>
+            <td><input type="number" name="b2d_rate" id="b2d_rate" step="0.01" min="0" max="100" placeholder="&lt;A20&gt;" onchange="calculateB2('d')" style="width: 100%; text-align: center;"/></td>
+            <td class="b2-amount"><input type="number" name="b2d_tax" id="b2d_tax" step="0.01" readonly style="text-align: right;"/></td>
+          </tr>
+          <tr>
+            <td class="b2-amount"><input type="number" name="b2e_amount" id="b2e_amount" step="0.01" min="0" onchange="calculateB2('e')" style="text-align: right;"/></td>
+            <td><input type="number" name="b2e_rate" id="b2e_rate" step="0.01" min="0" max="100" onchange="calculateB2('e')" style="width: 100%; text-align: center;"/></td>
+            <td class="b2-amount"><input type="number" name="b2e_tax" id="b2e_tax" step="0.01" readonly style="text-align: right;"/></td>
+          </tr>
+          <tr>
+            <td class="b2-amount"><input type="number" name="b2f_amount" id="b2f_amount" step="0.01" min="0" onchange="calculateB2('f')" style="text-align: right;"/></td>
+            <td><input type="number" name="b2f_rate" id="b2f_rate" step="0.01" min="0" max="100" onchange="calculateB2('f')" style="width: 100%; text-align: center;"/></td>
+            <td class="b2-amount"><input type="number" name="b2f_tax" id="b2f_tax" step="0.01" readonly style="text-align: right;"/></td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">TOTAL INCOME TAX CHARGED (B2a to B2f)</td>
+      <td class="col-code">B3</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="b3" id="b3" step="0.01" readonly style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">LESS: Tax reduction on income derived from exploration and exploitation of petroleum in a Joint Development Area</td>
+      <td class="col-code">B4</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="b4" id="b4" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">Section 6D rebate (Up to RM20,000, restricted to B3)</td>
+      <td class="col-code">B5</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="b5" id="b5" step="0.01" min="0" max="20000" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">TOTAL (B3 – B4 – B5) (Enter '0' if value is negative)</td>
+      <td class="col-code">B6</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="b6" id="b6" step="0.01" readonly style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">LESS: Section 110B tax deduction</td>
+      <td class="col-code">B7</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="b7" id="b7" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">Section 110 tax deduction (others) (Fill in the required appendix)</td>
+      <td class="col-code">B8</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="b8" id="b8" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">Section 132 tax relief and Section 133 tax relief (Restricted to B3)</td>
+      <td class="col-code">B9</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="b9" id="b9" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">TAX PAYABLE [B6 – (B7 + B8 + B9)]</td>
+      <td class="col-code">B10</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="b10" id="b10" step="0.01" readonly style="text-align: right;"/></td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">OR: TAX REPAYABLE [(B7 + B8 + B9) – B6]</td>
+      <td class="col-code">B11</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="b11" id="b11" step="0.01" readonly style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">LESS: Instalments paid pursuant to section 107C provision</td>
+      <td class="col-code">B12a</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="b12a" id="b12a" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr>
+      <td class="col-item">Instalments paid pursuant to paragraph 107A(1)(a) provision</td>
+      <td class="col-code">B12b</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="b12b" id="b12b" step="0.01" min="0" onchange="calculateForm()" style="text-align: right;"/></td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">Balance of tax payable [B10 – (B12a + B12b)]/Tax paid in excess [(B12a + B12b) – B10]</td>
+      <td class="col-code">B13</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen"><input type="number" name="b13" id="b13" step="0.01" readonly style="text-align: right;"/></td>
+    </tr>
+  </table>
+  
+  <div style="position: absolute; bottom: 8mm; right: 15mm; font-size: 7pt;">
+    <span style="font-size: 8pt;">▲</span> (Enter 'X' if tax paid in excess)
+  </div>
+  
+  <div class="page-number">2</div>
+</div>
+
+</form>
+
+<script>
+// Format number with 2 decimal places
+function formatCurrency(value) {
+  if (value === '' || value === null || value === undefined) return '';
+  const num = parseFloat(value);
+  if (isNaN(num)) return '';
+  return num.toFixed(2);
+}
+
+// Get numeric value from input
+function getValue(id) {
+  const el = document.getElementById(id);
+  if (!el) return 0;
+  const val = parseFloat(el.value);
+  return isNaN(val) ? 0 : val;
+}
+
+// Set value to input
+function setValue(id, value) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.value = formatCurrency(value);
+  }
+}
+
+// Calculate Part A values
+function calculatePartA() {
+  // A3 = A1 + A2
+  const a1 = getValue('a1');
+  const a2 = getValue('a2');
+  const a3 = a1 + a2;
+  setValue('a3', a3);
+  
+  // A4 is input by user (restricted to A3)
+  const a4 = Math.min(getValue('a4'), a3);
+  setValue('a4', a4);
+  
+  // A5 = A3 - A4
+  const a5 = Math.max(0, a3 - a4);
+  setValue('a5', a5);
+  
+  // A6 and A7 are input by user
+  const a6 = getValue('a6');
+  const a7 = getValue('a7');
+  
+  // A8 = A6 + A7
+  const a8 = a6 + a7;
+  setValue('a8', a8);
+  
+  // A9 = A5 + A8
+  const a9 = a5 + a8;
+  setValue('a9', a9);
+  
+  // A10, A11, A12 are input by user
+  const a10 = Math.min(getValue('a10'), a9);
+  setValue('a10', a10);
+  const a11 = getValue('a11');
+  const a12 = getValue('a12');
+  
+  // A13 = Zakat (restricted to 2.5% of A9)
+  const a13Max = a9 * 0.025;
+  const a13 = Math.min(getValue('a13'), a13Max);
+  setValue('a13', a13);
+  
+  // Update A13 max attribute
+  const a13El = document.getElementById('a13');
+  if (a13El) {
+    a13El.max = a13Max;
+  }
+  
+  // A14 = A9 - (A10 + A11 + A12 + A13)
+  const a14 = Math.max(0, a9 - (a10 + a11 + a12 + a13));
+  setValue('a14', a14);
+  
+  // A15 is input by user
+  const a15 = getValue('a15');
+  
+  // A16 = A14 - A15 (minimum 0)
+  const a16 = Math.max(0, a14 - a15);
+  setValue('a16', a16);
+  
+  // A17 is input by user
+  const a17 = getValue('a17');
+  
+  // A18 = A16 + A17
+  const a18 = a16 + a17;
+  setValue('a18', a18);
+  
+  // A19 and A20 are input by user
+  const a19 = getValue('a19');
+  const a20 = getValue('a20');
+  
+  return { a18, a19, a20 };
+}
+
+// Calculate B2 tax for a specific row
+function calculateB2(row) {
+  const amount = getValue(`b2${row}_amount`);
+  let rate = 0;
+  
+  if (row === 'a') rate = 15;
+  else if (row === 'b') rate = 17;
+  else if (row === 'c') rate = 24;
+  else {
+    rate = getValue(`b2${row}_rate`);
+  }
+  
+  const tax = (amount * rate) / 100;
+  setValue(`b2${row}_tax`, tax);
+  
+  // Recalculate B3
+  calculateB3();
+}
+
+// Calculate B3 (Total Income Tax Charged)
+function calculateB3() {
+  const b2a = getValue('b2a_tax');
+  const b2b = getValue('b2b_tax');
+  const b2c = getValue('b2c_tax');
+  const b2d = getValue('b2d_tax');
+  const b2e = getValue('b2e_tax');
+  const b2f = getValue('b2f_tax');
+  
+  const b3 = b2a + b2b + b2c + b2d + b2e + b2f;
+  setValue('b3', b3);
+}
+
+// Calculate Part B values
+function calculatePartB() {
+  // B1 = A18 + A19 + A20
+  const a18 = getValue('a18');
+  const a19 = getValue('a19');
+  const a20 = getValue('a20');
+  const b1 = a18 + a19 + a20;
+  setValue('b1', b1);
+  
+  // B3 is calculated from B2 rows
+  calculateB3();
+  const b3 = getValue('b3');
+  
+  // B4 and B5 are input by user
+  const b4 = getValue('b4');
+  const b5 = Math.min(getValue('b5'), Math.min(20000, b3));
+  setValue('b5', b5);
+  
+  // B6 = B3 - B4 - B5 (minimum 0)
+  const b6 = Math.max(0, b3 - b4 - b5);
+  setValue('b6', b6);
+  
+  // B7, B8, B9 are input by user
+  const b7 = getValue('b7');
+  const b8 = getValue('b8');
+  const b9 = Math.min(getValue('b9'), b3);
+  setValue('b9', b9);
+  
+  // B10 = B6 - (B7 + B8 + B9) (minimum 0)
+  const b10 = Math.max(0, b6 - (b7 + b8 + b9));
+  setValue('b10', b10);
+  
+  // B11 = (B7 + B8 + B9) - B6 (if positive, otherwise 0)
+  const b11 = Math.max(0, (b7 + b8 + b9) - b6);
+  setValue('b11', b11);
+  
+  // B12a and B12b are input by user
+  const b12a = getValue('b12a');
+  const b12b = getValue('b12b');
+  
+  // B13 = B10 - (B12a + B12b) or (B12a + B12b) - B10
+  const b13 = b10 - (b12a + b12b);
+  setValue('b13', b13);
+}
+
+// Main calculation function
+function calculateForm() {
+  calculatePartA();
+  calculatePartB();
+}
+
+// Save form data to localStorage
+function saveForm() {
+  const formData = {};
+  const inputs = document.querySelectorAll('#formC input, #formC select, #formC textarea');
+  inputs.forEach(input => {
+    if (input.name) {
+      formData[input.name] = input.value;
+    }
+  });
+  localStorage.setItem('formC_data', JSON.stringify(formData));
+  alert('Form data saved successfully!');
+}
+
+// Load form data from localStorage
+function loadForm() {
+  const savedData = localStorage.getItem('formC_data');
+  if (!savedData) {
+    alert('No saved data found!');
+    return;
+  }
+  
+  const formData = JSON.parse(savedData);
+  Object.keys(formData).forEach(name => {
+    const input = document.querySelector(`[name="${name}"]`);
+    if (input) {
+      input.value = formData[name];
+    }
+  });
+  
+  // Recalculate after loading
+  calculateForm();
+  alert('Form data loaded successfully!');
+}
+
+// Reset form
+function resetForm() {
+  if (confirm('Are you sure you want to reset all form data?')) {
+    document.getElementById('formC').reset();
+    calculateForm();
+    alert('Form reset successfully!');
+  }
+}
+
+// Initialize calculations on page load
+document.addEventListener('DOMContentLoaded', function() {
+  calculateForm();
+  
+  // Auto-calculate on input changes
+  const autoCalcInputs = document.querySelectorAll('input[type="number"]:not([readonly])');
+  autoCalcInputs.forEach(input => {
+    if (!input.onchange) {
+      input.addEventListener('change', calculateForm);
+    }
+  });
+});
+</script>
+
+</body>
+</html>
+
