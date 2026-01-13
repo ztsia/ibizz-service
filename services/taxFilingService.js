@@ -136,7 +136,7 @@ class TaxFilingService {
     const result = await taxFilingRepo.paginateWithClient(query, {
       page,
       limit,
-      sort: { createdAt: -1 }
+      clientName: filters.clientName
     });
 
     // Transform to list view format - use company as the primary name field
@@ -267,7 +267,7 @@ class TaxFilingService {
     });
 
     // Combine details with their parent's linkedItem info, sequence, and parentId
-    const notesToAccount =notesToAccountParents;
+    const notesToAccount = notesToAccountParents;
 
 
     // Process messages to ensure proper structure and restore workflow messages
@@ -377,10 +377,10 @@ class TaxFilingService {
 
       // Income selections - return directly from TaxFiling model
       incomeSelections: Array.isArray(taxFiling.incomeSelections) ? taxFiling.incomeSelections : [],
-      
+
       // Also include full workflowData for backward compatibility
       workflowData: taxFiling.workflowData || {},
-      
+
       // Tax Analysis Job State
       taxAnalysisJob: workflow?.taxAnalysisJob || {
         jobId: null,
@@ -389,7 +389,7 @@ class TaxFilingService {
         results: null,
         startedAt: null,
       },
-      
+
       // AI Analysis Status (load from top-level TaxFiling model)
       aiAnalysisStatus: taxFiling.aiAnalysisStatus || {
         isAnalyzing: false,
@@ -471,7 +471,7 @@ class TaxFilingService {
     // Handle financials field - split data into multiple collections
     const updateQuery = { ...updateData };
     const financials = updateData.data?.financials || {};
-    
+
     // Handle incomeSelections directly (store directly on TaxFiling model, not in workflowData)
     const incomeSelections = updateData.data?.incomeSelections;
 
@@ -688,27 +688,27 @@ class TaxFilingService {
     // 9. Interest restriction
     if (financials.interestRestrictionEntries !== undefined || financials.interestRestriction !== undefined) {
       const interestRestrictionRepo = new InterestRestrictionRepository();
-      
+
       // Get existing interest restriction to preserve metadata if only entries are being updated
       const existingInterestRestriction = await interestRestrictionRepo.getInterestRestrictionByTaxFilingId(taxFilingId).catch(() => null);
-      
+
       // Use interestRestriction object if provided, otherwise construct from entries and preserve existing metadata
       const interestRestrictionData = financials.interestRestriction || {};
-      const entries = financials.interestRestrictionEntries !== undefined 
-        ? financials.interestRestrictionEntries 
+      const entries = financials.interestRestrictionEntries !== undefined
+        ? financials.interestRestrictionEntries
         : (interestRestrictionData.entries || existingInterestRestriction?.entries || []);
-      
+
       collectionUpdates.push(
         interestRestrictionRepo.upsertInterestRestrictionByTaxFilingId(taxFilingId, {
           entries: entries,
-          computeMonthlyInterestRestriction: interestRestrictionData.computeMonthlyInterestRestriction !== undefined 
-            ? interestRestrictionData.computeMonthlyInterestRestriction 
+          computeMonthlyInterestRestriction: interestRestrictionData.computeMonthlyInterestRestriction !== undefined
+            ? interestRestrictionData.computeMonthlyInterestRestriction
             : (existingInterestRestriction?.computeMonthlyInterestRestriction ?? false),
-          interestLossSetOff: interestRestrictionData.interestLossSetOff !== undefined 
-            ? interestRestrictionData.interestLossSetOff 
+          interestLossSetOff: interestRestrictionData.interestLossSetOff !== undefined
+            ? interestRestrictionData.interestLossSetOff
             : (existingInterestRestriction?.interestLossSetOff ?? false),
-          selectedActivityType: interestRestrictionData.selectedActivityType !== undefined 
-            ? interestRestrictionData.selectedActivityType 
+          selectedActivityType: interestRestrictionData.selectedActivityType !== undefined
+            ? interestRestrictionData.selectedActivityType
             : (existingInterestRestriction?.selectedActivityType || ''),
           totals: interestRestrictionData.totals || existingInterestRestriction?.totals || {
             totalGrossExpenses: 0,
@@ -720,7 +720,7 @@ class TaxFilingService {
       );
     }
 
-  
+
 
     // 11. Manual entry data
     if (financials.manualEntryData !== undefined) {
@@ -905,7 +905,7 @@ class TaxFilingService {
     // Filter by financial period end
     if (filters.financialPeriodEnd) {
       let clients;
-      
+
       if (filters.financialPeriodEnd === 'no_fye_set') {
         // Special case: Find clients without financial period
         clients = await Client.find({
@@ -925,9 +925,9 @@ class TaxFilingService {
           ]
         }).select('_id').lean();
       }
-      
+
       const clientIds = clients.map(c => c._id);
-      
+
       if (clientIds.length > 0) {
         baseQuery.clientId = { $in: clientIds };
       } else {
@@ -954,17 +954,17 @@ class TaxFilingService {
   static async getAvailableFinancialPeriodEnds(userRole, userId) {
     const Client = require('../models/Client');
     const TaxFiling = require('../models/TaxFiling');
-    
+
     // Get all clients with financial periods
     const clientsWithFYE = await Client.find({
       financialPeriod: { $exists: true, $ne: null, $ne: '' }
     }).select('financialPeriod').lean();
-    
+
     // Get all tax filings with basis period end dates
     const taxFilingsWithFYE = await TaxFiling.find({
       'basisPeriod.end': { $exists: true, $ne: null }
     }).select('basisPeriod.end').lean();
-    
+
     // Check if there are clients without financial period
     const clientsWithoutFYE = await Client.countDocuments({
       $or: [
@@ -973,10 +973,10 @@ class TaxFilingService {
         { financialPeriod: '' }
       ]
     });
-    
+
     // Extract end dates from financial period strings
     const endDates = new Set();
-    
+
     clientsWithFYE.forEach(client => {
       if (client.financialPeriod) {
         // financialPeriod format can be: "2023-01-01 - 2023-12-31" OR "2023-01-01 to 2023-12-31"
@@ -987,7 +987,7 @@ class TaxFilingService {
         }
       }
     });
-    
+
     // Extract end dates from tax filing basis periods
     taxFilingsWithFYE.forEach(taxFiling => {
       if (taxFiling.basisPeriod?.end) {
@@ -997,10 +997,10 @@ class TaxFilingService {
         endDates.add(formattedDate);
       }
     });
-    
+
     // Convert to array and sort (most recent first)
     const periodEnds = Array.from(endDates).sort().reverse();
-    
+
     return {
       periodEnds,
       hasClientsWithoutFYE: clientsWithoutFYE > 0
