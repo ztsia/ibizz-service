@@ -46,6 +46,7 @@ This is the most important object, defining a single form input and its behavior
 - **`label` (String, Required):** The human-readable text for the form label.
 - **`inputType` (String, Required):** A key that tells the frontend what component to render. See the **Input Types Guide** below for a full list.
 - **`required` (Boolean, Optional):** If `true`, the field must have a value. **Note:** Required validation is "lazy" and only triggers after the first form submission attempt.
+- **`skipSave` (Boolean, Optional):** If `true`, this field's value will be excluded from the saved submission data. Useful for temporary selectors (like LookupSelect used only to populate other fields).
 - **`isLabelHidden` (Boolean, Optional):** If `true`, the `<label>` element will not be rendered. Useful for layout purposes, like subsequent lines of an address field.
 - **`show_if` (Object | null, Optional):** If `null`, the field is always shown (within its parent section/page). If an object, it defines the condition for this field to appear.
 - **`options` (Object, Optional):** This object is used to configure complex input types such as `select`, `radio`, `checkbox`, and `fixed_table`. Its structure depends on the `inputType`.
@@ -54,16 +55,28 @@ This is the most important object, defining a single form input and its behavior
   - `labelKey` (String): The object property to use for option labels.
   - `valueKey` (String): The object property to use for option values.
   - `flattenArray` (Boolean, Optional): If `true`, flattens the storage object values into a single array (for `Record<string, Array>`).
-- **`lookupSlug` (String, Optional):** Used with `inputType: "lookup"`. Specifies the slug to fetch data from the backend.
+- **`lookupSlug` (String, Optional):** Used with `inputType: "lookup"` or `"lookup_select"`. Specifies the slug to fetch data from the backend.
 - **`addForm` (String, Optional):** Used with `inputType: "lookup"`. Specifies a form template ID to open in a modal when adding a new item.
 - **`readonly` (Boolean, Optional):** If `true`, the field is rendered in a read-only state.
 - **`formula` (String, Optional):** A store path expression that auto-populates the field value. See "Store Mapping" in the Formulas section.
 - **`allowFormulaEdit` (Boolean, Optional):** If `true`, a field with a `formula` can still be edited by the user. Formula fields are read-only by default.
+- **`dependencies` (Array<String>, Optional):** Explicit list of field IDs that this formula depends on. Use when dependencies aren't automatically detected (e.g., accessed via store paths).
 - **`defaultValue` (Any, Optional):** Sets the initial value of the field.
 - **`conditionalSign` (Object, Optional):** Used to automatically toggle the sign of a numeric value based on another field's value. _(Currently supported in `fixed_table` columns)_.
   - `watchField` (String): The ID of the field to watch.
   - `negateWhen` (Array<String>): Values of `watchField` that should cause this field's value to be negative.
   - `positiveWhen` (Array<String>): Values of `watchField` that should cause this field's value to be positive.
+- **`conditionalProperties` (Array<Object>, Optional):** Allows dynamically changing field properties based on conditions.
+  - `condition` (ShowIf): The condition to evaluate.
+  - `value` (Any, Optional): The new value for the property.
+  - Additional properties can be set dynamically (e.g., `readonly: true`).
+- **`labelFormula` (String, Optional):** A formula string to compute dynamic label text, evaluated against formData.
+- **`breakdownOptions` (Object, Optional):** For displaying breakdown of P&L or Balance Sheet items.
+  - `source` (String): Either `"pLItems"` or `"bSItems"`.
+  - `types` (String | Array<String>): The item type(s) to include.
+- **`autofillMapping` (Array<Object>, Optional):** Used with `lookup_select` to auto-populate other form fields when user selects an item. See **Autofill Mapping** section below.
+  - `sourceKey` (String): Column key from the lookup record.
+  - `targetFieldId` (String): Form field ID to populate with the value.
 
 ---
 
@@ -71,12 +84,14 @@ This is the most important object, defining a single form input and its behavior
 
 ### Simple Inputs
 
-These render a standard `shadcn/ui` `<Input>` component.
+These render standard input components.
 
-- `"text"`
-- `"number"`
-- `"email"`
-- `"date"`
+- `"text"` - Standard text input
+- `"number"` - Numeric input
+- `"email"` - Email input with validation
+- `"date"` - Renders Ant Design `DatePicker` component
+  - Display format: `DD/MM/YYYY`
+  - Storage format: `YYYY-MM-DD`
 
 ### Option-Based Inputs
 
@@ -96,11 +111,19 @@ These require an `options` array in the Field Object (or inside `options` proper
   - **`mode`** (String, Optional): Determines the data source for the lookup. One of:
     - `"user_form"`: User-specific lookup table with `companyId` isolation (default).
     - `"public_form"`: Public/Global lookup table (no company filtering).
-    - `"system"`: System reference data from the `LookupTable` collection (e.g., Country Codes, Business Codes).
+    - `"system"`: System reference data from the `LookupTable` collection (e.g., Country Codes, Business Codes). **Use this for country/state selection.**
   - **`displayFormat`** (String, Optional): Custom display format using `{fieldName}` placeholders.
   - **`valueFormat`** (String, Optional): Format for the saved value (e.g., `"{code} - {description}"`). If omitted, uses `valueKey`.
   - **`valueKey`** (String, Optional): Which field to use as the value (defaults to `code` or `id`).
   - **`itemFilter`** (ShowIf, Optional): Conditional filtering of items.
+  - **`skipSave`** (Boolean, Optional): If `true`, the selection itself is not saved, useful when combined with `autofillMapping`.
+  - **`autofillMapping`** (Array, Optional): Maps columns from the selected lookup record to other form fields:
+    ```json
+    "autofillMapping": [
+      { "sourceKey": "name", "targetFieldId": "country_name" },
+      { "sourceKey": "code", "targetFieldId": "country_code" }
+    ]
+    ```
 - **`"lookup"`**: Renders a generic, searchable `FormLookupInput` component for editable lookup tables.
   - **`lookupSlug`**: The slug to fetch data from (e.g., `"labuan-entities"`).
   - **`addForm`**: (Optional) ID of another form template to open in a modal for creating new entries.
@@ -246,7 +269,7 @@ The **`GenericFormModal`** is the universal container for all forms.
 
 <script setup>
 import { ref } from 'vue';
-import { GenericFormModal } from '@/views/system/form_c/components';
+import { GenericFormModal } from '#/views/tax-filing/components/shared/form_components';
 
 const modalRef = ref(null);
 

@@ -1,0 +1,133 @@
+{
+  "_id": {
+    "$oid": "696066fef184020ee9380817"
+  },
+  "id": "statutory_income_a7",
+  "yearOfAssessment": 2026,
+  "formName": "Summary of Other Statutory Income (A7)",
+  "pages": [
+    {
+      "id": "page_main",
+      "title": "Summary of Other Statutory Income (Item A7)",
+      "show_if": null,
+      "sections": [
+        {
+          "part": "Statutory_Income_A7",
+          "title": "Summary of Other Statutory Income from Sources Outside Malaysia Received in Malaysia",
+          "show_if": null,
+          "fields": [
+            {
+              "id": "statutory_income_a7_table",
+              "label": "Summary of Other Statutory Income",
+              "inputType": "fixed_table",
+              "showNo": true,
+              "options": {
+                "showNoColumn": true,
+                "allowAddRow": true,
+                "columns": [
+                  {
+                    "id": "income_type",
+                    "label": "Type of Income",
+                    "inputType": "select",
+                    "allowRepeating": true,
+                    "options": [
+                      {
+                        "label": "Dividends",
+                        "value": "dividends"
+                      },
+                      {
+                        "label": "Interests",
+                        "value": "interests"
+                      },
+                      {
+                        "label": "Discounts",
+                        "value": "discounts"
+                      },
+                      {
+                        "label": "Rents",
+                        "value": "rents"
+                      },
+                      {
+                        "label": "Royalties",
+                        "value": "royalties"
+                      },
+                      {
+                        "label": "Premiums",
+                        "value": "premiums"
+                      },
+                      {
+                        "label": "Capital gains",
+                        "value": "capital_gains"
+                      },
+                      {
+                        "label": "Other income",
+                        "value": "other_income"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "received_from_related",
+                    "label": "Received from Related Entity(ies)",
+                    "inputType": "radio",
+                    "options": [
+                      {
+                        "label": "Yes",
+                        "value": 1
+                      },
+                      {
+                        "label": "No",
+                        "value": 2
+                      }
+                    ]
+                  },
+                  {
+                    "id": "country",
+                    "label": "Country",
+                    "inputType": "lookup_select",
+                    "lookupSlug": "country-code",
+                    "mode": "system",
+                    "displayFormat": "{code} - {country_name}",
+                    "valueFormat": "{code}"
+                  },
+                  {
+                    "id": "gross_income",
+                    "label": "Gross Income (RM)",
+                    "inputType": "currency"
+                  },
+                  {
+                    "id": "tax_charged_origin",
+                    "label": "Amount of Tax Charged in the Country of Origin (RM)",
+                    "inputType": "currency"
+                  },
+                  {
+                    "id": "statutory_income",
+                    "label": "Statutory Income (RM)",
+                    "inputType": "currency"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "total_statutory_income_a7",
+              "label": "AGGREGATE OF OTHER STATUTORY INCOME FROM SOURCES OUTSIDE MALAYSIA RECEIVED IN MALAYSIA (i) to (v)",
+              "inputType": "currency",
+              "readonly": true,
+              "formula": "SUM(statutory_income_a7_table, 'statutory_income')",
+              "dependencies": [
+                "statutory_income_a7_table"
+              ]
+            }
+          ],
+          "columns": 1
+        }
+      ]
+    }
+  ],
+  "createdAt": {
+    "$date": "2026-01-12T07:11:29.128Z"
+  },
+  "updatedAt": {
+    "$date": "2026-01-12T07:11:29.128Z"
+  },
+  "__v": 0
+}

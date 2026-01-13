@@ -1,0 +1,103 @@
+{
+    "_id": {
+        "$oid": "696066fef184020ee9380816"
+    },
+    "id": "other_income_add_form",
+    "yearOfAssessment": 2026,
+    "formName": "Add Other Income Item",
+    "pages": [
+        {
+            "id": "page_add",
+            "title": "Add Other Income",
+            "sections": [
+                {
+                    "part": "info",
+                    "title": "Information",
+                    "fields": [
+                        {
+                            "id": "description",
+                            "label": "Description",
+                            "inputType": "text",
+                            "required": true
+                        },
+                        {
+                            "id": "link_to_notes",
+                            "label": "Link to Notes To Account",
+                            "inputType": "select",
+                            "dynamicOptions": {
+                                "property": "adjustmentNotes",
+                                "flattenArray": true,
+                                "labelKey": "linkedItem.description",
+                                "valueKey": "id"
+                            }
+                        },
+                        {
+                            "id": "gross_other_income_received",
+                            "label": "Gross other income received",
+                            "inputType": "currency",
+                            "required": true
+                        },
+                        {
+                            "id": "addition_43_1_c",
+                            "label": "Addition under 43(1)(c)",
+                            "inputType": "boolean",
+                            "defaultValue": false
+                        }
+                    ],
+                    "columns": 2
+                },
+                {
+                    "part": "expenses",
+                    "title": "Direct Expenses",
+                    "fields": [
+                        {
+                            "id": "direct_expenses_table",
+                            "label": "Direct Expenses",
+                            "inputType": "fixed_table",
+                            "defaultValue": [],
+                            "options": {
+                                "allowAddRow": true,
+                                "columns": [
+                                    {
+                                        "id": "expense_description",
+                                        "label": "Less: Direct expenses",
+                                        "inputType": "text",
+                                        "required": true
+                                    },
+                                    {
+                                        "id": "expense_amount",
+                                        "label": "Amount",
+                                        "inputType": "currency",
+                                        "required": true
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "id": "total_direct_expenses",
+                            "label": "Total Direct Expenses",
+                            "inputType": "currency",
+                            "readonly": true,
+                            "formula": "SUM(direct_expenses_table, 'expense_amount')"
+                        },
+                        {
+                            "id": "amount",
+                            "label": "Adjusted Income",
+                            "inputType": "currency",
+                            "readonly": true,
+                            "formula": "{gross_other_income_received} - {total_direct_expenses}"
+                        }
+                    ],
+                    "columns": 2
+                }
+            ]
+        }
+    ],
+    "createdAt": {
+        "$date": "2025-12-15T06:11:54.351Z"
+    },
+    "updatedAt": {
+        "$date": "2025-12-15T06:11:54.351Z"
+    },
+    "__v": 0
+}

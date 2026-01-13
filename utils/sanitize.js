@@ -11,7 +11,7 @@ function sanitizeString(input) {
   if (typeof input !== 'string') {
     return input;
   }
-  
+
   // Remove HTML tags and encode special characters
   return input
     .replace(/<[^>]*>/g, '') // Remove HTML tags
@@ -23,37 +23,43 @@ function sanitizeString(input) {
  * Sanitize object recursively
  * @param {*} obj - Object to sanitize
  * @param {number} depth - Current depth (prevent infinite recursion)
+ * @param {string[]} skipKeys - Array of keys to skip sanitization (e.g., ['html'] for PDF generation)
  * @returns {*} Sanitized object
  */
-function sanitizeObject(obj, depth = 0) {
+function sanitizeObject(obj, depth = 0, skipKeys = []) {
   if (depth > 10) {
     return obj; // Prevent deep recursion
   }
-  
+
   if (obj === null || obj === undefined) {
     return obj;
   }
-  
+
   if (typeof obj === 'string') {
     return sanitizeString(obj);
   }
-  
+
   if (Array.isArray(obj)) {
-    return obj.map(item => sanitizeObject(item, depth + 1));
+    return obj.map(item => sanitizeObject(item, depth + 1, skipKeys));
   }
-  
+
   if (typeof obj === 'object') {
     const sanitized = {};
     for (const key in obj) {
       if (Object.prototype.hasOwnProperty.call(obj, key)) {
-        // Sanitize key as well
-        const sanitizedKey = sanitizeString(key);
-        sanitized[sanitizedKey] = sanitizeObject(obj[key], depth + 1);
+        // Skip sanitization for specific keys (e.g., 'html' for PDF generation)
+        if (skipKeys.includes(key)) {
+          sanitized[key] = obj[key]; // Keep as-is without sanitization
+        } else {
+          // Sanitize key as well
+          const sanitizedKey = sanitizeString(key);
+          sanitized[sanitizedKey] = sanitizeObject(obj[key], depth + 1, skipKeys);
+        }
       }
     }
     return sanitized;
   }
-  
+
   return obj;
 }
 
@@ -66,18 +72,18 @@ function sanitizeMongoQuery(query) {
   if (!query || typeof query !== 'object') {
     return {};
   }
-  
+
   const sanitized = {};
-  
+
   for (const key in query) {
     if (Object.prototype.hasOwnProperty.call(query, key)) {
       const value = query[key];
-      
+
       // Prevent MongoDB operators in user input
       if (key.startsWith('$')) {
         continue; // Skip MongoDB operators from user input
       }
-      
+
       if (typeof value === 'string') {
         // Prevent NoSQL injection patterns
         if (value.includes('$') || value.includes('{') || value.includes('}')) {
@@ -93,7 +99,7 @@ function sanitizeMongoQuery(query) {
       }
     }
   }
-  
+
   return sanitized;
 }
 
@@ -106,14 +112,14 @@ function sanitizeEmail(email) {
   if (typeof email !== 'string') {
     return null;
   }
-  
+
   const sanitized = email.toLowerCase().trim();
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  
+
   if (!emailRegex.test(sanitized)) {
     return null;
   }
-  
+
   return sanitized;
 }
 
@@ -126,7 +132,7 @@ function sanitizeFilename(filename) {
   if (typeof filename !== 'string') {
     return '';
   }
-  
+
   return filename
     .replace(/[^a-zA-Z0-9._-]/g, '') // Remove special characters
     .replace(/\.\./g, '') // Remove path traversal attempts
