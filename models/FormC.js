@@ -19,8 +19,8 @@ const formCSchema = new mongoose.Schema({
   },
   registrationNumber: {
     type: String,
-    required: true,
-    trim: true
+    trim: true,
+    default: ''
   },
   taxFileNumber: {
     type: String,
@@ -33,10 +33,105 @@ const formCSchema = new mongoose.Schema({
   },
   registeredAddress: {
     type: String,
-    required: true
+    default: ''
   },
   
-  // Section A - Income
+  // Basic Particulars (Items 1-20)
+  basicParticulars: {
+    companyName: { type: String, default: '' },
+    registrationNo: { type: String, default: '' },
+    taxIdentificationNumber: { type: String, default: '' },
+    incorporatedInMalaysia: { type: Boolean, default: true },
+    labuanTIN: { type: String, default: '' },
+    countryOfResidence: { type: String, default: 'Malaysia' },
+    employerTIN: { type: String, default: '' },
+    statusOfBusiness: { type: String, default: '' },
+    dateOfCommencement: { type: String, default: '' },
+    accountingPeriod: { type: String, default: '' },
+    basisPeriod: { type: String, default: '' },
+    smeStatus: { type: Boolean, default: false }
+  },
+
+  // Section A - Statutory Income, Total Income, Chargeable Income (100% matching Excel)
+  sectionA: {
+    // A1 (Attachment) - PART I: Business Income, PART II: Partnership Income
+    a1: {
+      partI: {
+        business1: { type: Number, default: 0 },
+        business2: { type: Number, default: 0 },
+        total: { type: Number, default: 0 }
+      },
+      partII: {
+        partnership1: { type: Number, default: 0 },
+        partnership2: { type: Number, default: 0 },
+        total: { type: Number, default: 0 }
+      },
+      total: { type: Number, default: 0 }
+    },
+    a2: { type: Number, default: 0 },
+    a3: { type: Number, default: 0 },
+    a4: { type: Number, default: 0 },
+    a5: { type: Number, default: 0 },
+    // A6 (Attachment) - Other Statutory Income
+    a6: {
+      i: { type: Number, default: 0 }, // Dividend Income
+      ii: { type: Number, default: 0 }, // Interest Income
+      iii: { type: Number, default: 0 }, // Discounts
+      iv: { type: Number, default: 0 }, // Rental Income
+      v: { type: Number, default: 0 }, // Royalty Income
+      vi: { type: Number, default: 0 }, // Premiums
+      vii: { type: Number, default: 0 }, // Other Income
+      viii: { type: Number, default: 0 }, // Additions pursuant to paragraph 43(1)(c)
+      total: { type: Number, default: 0 }
+    },
+    a7: { type: Number, default: 0 },
+    a8: { type: Number, default: 0 },
+    a9: { type: Number, default: 0 },
+    a10: { type: Number, default: 0 },
+    // A11 (Attachment) - Prospecting / Pre-op / S60F / S60H
+    a11: {
+      i: { type: Number, default: 0 }, // Schedule 4 expenses
+      ii: { type: Number, default: 0 }, // Schedule 4B expenses
+      iii: { type: Number, default: 0 }, // Section 60F / 60H expenses (iii)
+      iv: { type: Number, default: 0 }  // Section 60F / 60H expenses (iv)
+    },
+    a12: { type: Number, default: 0 },
+    a13: { type: Number, default: 0 },
+    a14: { type: Number, default: 0 },
+    a15: { type: Number, default: 0 },
+    a16: { type: Number, default: 0 },
+    a17: { type: Number, default: 0 },
+    a18: { type: Number, default: 0 },
+    a19: { type: Number, default: 0 },
+    a20: { type: Number, default: 0 }
+  },
+  
+  // Section B - Tax Payable / Repayable (100% matching Excel)
+  sectionB: {
+    b1: { type: Number, default: 0 },
+    b2: { type: mongoose.Schema.Types.Mixed, default: {} },
+    b3: { type: Number, default: 0 },
+    b4: { type: Number, default: 0 },
+    b5: { type: Number, default: 0 },
+    b6: { type: Number, default: 0 },
+    b7: { type: Number, default: 0 },
+    b8: { type: Number, default: 0 },
+    b9: { type: Number, default: 0 },
+    b10: { type: Number, default: 0 },
+    b11: { type: Number, default: 0 },
+    b12a: { type: Number, default: 0 },
+    b12b: { type: Number, default: 0 },
+    b13: { type: Number, default: 0 }
+  },
+
+  // Section G17 (Attachment) - Referenced in Excel
+  g17Attachment: {
+    item30: { type: Number, default: 0 }, // Net profit as per accounts
+    item13: { type: Number, default: 0 }, // Non-taxable gain
+    item31: { type: Number, default: 0 }  // Total Disallowable Expenses
+  },
+
+  // Legacy fields - kept for backward compatibility
   a1_businessIncomeMalaysia: {
     type: Number,
     default: 0
@@ -70,7 +165,7 @@ const formCSchema = new mongoose.Schema({
     default: 0
   },
   
-  // Section B - Tax Computation
+  // Section B - Tax Computation (Legacy)
   b1_totalChargeableIncome: {
     type: Number,
     default: 0
@@ -154,8 +249,83 @@ formCSchema.pre(/^find/, function(next) {
   next();
 });
 
-// Pre-save middleware to calculate aggregates
+// Pre-save middleware to calculate aggregates - 100% matching Excel formulas
 formCSchema.pre('save', function(next) {
+  // Calculate Section A totals
+  if (this.sectionA) {
+    const a = this.sectionA;
+    
+    // A1 PART I total
+    if (a.a1 && a.a1.partI) {
+      a.a1.partI.total = (a.a1.partI.business1 || 0) + (a.a1.partI.business2 || 0);
+    }
+    
+    // A1 PART II total
+    if (a.a1 && a.a1.partII) {
+      a.a1.partII.total = (a.a1.partII.partnership1 || 0) + (a.a1.partII.partnership2 || 0);
+    }
+    
+    // A1 total = PART I + PART II
+    if (a.a1) {
+      a.a1.total = (a.a1.partI?.total || 0) + (a.a1.partII?.total || 0);
+    }
+    
+    // A6 total
+    if (a.a6) {
+      a.a6.total = (a.a6.i || 0) + (a.a6.ii || 0) + (a.a6.iii || 0) + (a.a6.iv || 0) +
+                    (a.a6.v || 0) + (a.a6.vi || 0) + (a.a6.vii || 0) + (a.a6.viii || 0);
+    }
+    
+    // A3 = A1 + A2
+    a.a3 = (a.a1?.total || 0) + (a.a2 || 0);
+    
+    // A5 = A3 - A4
+    a.a5 = (a.a3 || 0) - (a.a4 || 0);
+    
+    // A8 = A6 total + A7
+    a.a8 = (a.a6?.total || 0) + (a.a7 || 0);
+    
+    // A9 = A5 + A8
+    a.a9 = (a.a5 || 0) + (a.a8 || 0);
+    
+    // A14 = A9 - (A10 + A11 total + A12 + A13)
+    const a11Total = (a.a11?.i || 0) + (a.a11?.ii || 0) + (a.a11?.iii || 0) + (a.a11?.iv || 0);
+    a.a14 = (a.a9 || 0) - ((a.a10 || 0) + a11Total + (a.a12 || 0) + (a.a13 || 0));
+    
+    // A16 = A14 - A15
+    a.a16 = (a.a14 || 0) - (a.a15 || 0);
+    
+    // A18 = A16 + A17
+    a.a18 = (a.a16 || 0) + (a.a17 || 0);
+  }
+
+  // Calculate Section B totals
+  if (this.sectionB) {
+    const b = this.sectionB;
+    
+    // B1 = A18 + A19 + A20
+    if (this.sectionA) {
+      b.b1 = (this.sectionA.a18 || 0) + (this.sectionA.a19 || 0) + (this.sectionA.a20 || 0);
+    }
+    
+    // B6 = B3 - B4 - B5 (Total Income Tax Charged - Rebates = '0' if value is negative)
+    b.b6 = Math.max(0, (b.b3 || 0) - (b.b4 || 0) - (b.b5 || 0));
+    
+    // B10 / B11 = B6 - B7 - B8 - B9 (Tax Payable / Refundable)
+    const taxPayable = (b.b6 || 0) - (b.b7 || 0) - (b.b8 || 0) - (b.b9 || 0);
+    if (taxPayable >= 0) {
+      b.b10 = taxPayable;
+      b.b11 = 0;
+    } else {
+      b.b10 = 0;
+      b.b11 = Math.abs(taxPayable);
+    }
+    
+    // B13 = B10 - B12a - B12b
+    b.b13 = (b.b10 || 0) - (b.b12a || 0) - (b.b12b || 0);
+  }
+
+  // Legacy field calculations for backward compatibility
   // Calculate aggregate business income (A3)
   this.a3_aggregateBusinessIncome = 
     (this.a1_businessIncomeMalaysia || 0) + (this.a2_businessIncomeOutsideMalaysia || 0);
@@ -170,6 +340,26 @@ formCSchema.pre('save', function(next) {
   // Set total chargeable income (B1) same as A18 if not set
   if (!this.b1_totalChargeableIncome) {
     this.b1_totalChargeableIncome = this.a18_chargeableIncome || 0;
+  }
+
+  // Sync legacy fields with new structure if new structure exists
+  if (this.sectionA && this.sectionA.a1) {
+    this.a1_businessIncomeMalaysia = this.sectionA.a1;
+  }
+  if (this.sectionA && this.sectionA.a2) {
+    this.a2_businessIncomeOutsideMalaysia = this.sectionA.a2;
+  }
+  if (this.sectionA && this.sectionA.a16) {
+    this.a18_chargeableIncome = this.sectionA.a16;
+  }
+  if (this.sectionB && this.sectionB.b1) {
+    this.b1_totalChargeableIncome = this.sectionB.b1;
+  }
+  if (this.sectionB && this.sectionB.b3) {
+    this.b3_totalIncomeTaxCharged = this.sectionB.b3;
+  }
+  if (this.sectionB && this.sectionB.b10) {
+    this.b10_taxPayable = this.sectionB.b10;
   }
   
   next();
@@ -269,8 +459,20 @@ formCSchema.methods.exportFormData = function() {
     registeredAddress: this.registeredAddress,
     assessmentYear: this.assessmentYearDisplay,
     
-    // Section A - Income
-    sectionA: {
+    // Basic Particulars
+    basicParticulars: this.basicParticulars || {},
+    
+    // Section A - Income (full structure)
+    sectionA: this.sectionA || {},
+    
+    // Section B - Tax Computation (full structure)
+    sectionB: this.sectionB || {},
+
+    // Section G17 (Attachment)
+    g17Attachment: this.g17Attachment || {},
+    
+    // Legacy Section A - Income (for backward compatibility)
+    legacySectionA: {
       a1_businessIncomeMalaysia: this.a1_businessIncomeMalaysia,
       a2_businessIncomeOutsideMalaysia: this.a2_businessIncomeOutsideMalaysia,
       a3_aggregateBusinessIncome: this.a3_aggregateBusinessIncome,
@@ -281,8 +483,8 @@ formCSchema.methods.exportFormData = function() {
       a18_chargeableIncome: this.a18_chargeableIncome
     },
     
-    // Section B - Tax Computation
-    sectionB: {
+    // Legacy Section B - Tax Computation (for backward compatibility)
+    legacySectionB: {
       b1_totalChargeableIncome: this.b1_totalChargeableIncome,
       b3_totalIncomeTaxCharged: this.b3_totalIncomeTaxCharged,
       b10_taxPayable: this.b10_taxPayable

@@ -1,7 +1,8 @@
 const express = require('express');
-const { body, param, query, validationResult } = require('express-validator');
+const { body, param, validationResult } = require('express-validator');
 const WorksheetPdfService = require('../services/worksheetPdfService');
 const TaxComputationService = require('../services/taxComputationService');
+const TaxComputationPdfService = require('../services/taxComputationPdfService');
 const { auth } = require('../middleware/auth');
 const ApiResponse = require('../utils/apiResponse');
 
@@ -200,108 +201,15 @@ router.post(
         return ApiResponse.validationError(res, errors.array(), 'Validation failed');
       }
 
-      const { taxFilingId, templateType = 'investment-holding', pdfOptions = {} } = req.body;
+      const { taxFilingId, includeDirectorSignature = true } = req.body;
 
-      logger.info(`📄 Generating tax computation PDF for tax filing: ${taxFilingId} (template: ${templateType})`);
+      logger.info(`📄 Generating tax computation PDF for tax filing: ${taxFilingId}${includeDirectorSignature ? ' (with signature)' : ''}`);
 
-      // Get tax computation data
-      const computationData = await TaxComputationService.getTaxComputationData(taxFilingId);
-
-      // Format numbers for display
-      const formatNumber = (num) => {
-        if (num === null || num === undefined) return '0';
-        const value = Number(num);
-        if (value === 0) return '0';
-        return value.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-      };
-
-      // Format negative numbers with parentheses (for expenses)
-      const formatNegativeNumber = (num) => {
-        if (num === null || num === undefined) return '0';
-        const value = Number(num);
-        if (value === 0) return '0';
-        if (value < 0) {
-          return `(${Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })})`;
-        }
-        return value.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-      };
-
-      // Format nested objects
-      const formattedData = {
-        ...computationData,
-        companyName: computationData.companyName || 'N/A',
-        taxFileNumber: computationData.taxFileNumber || '',
-        registrationNumber: computationData.registrationNumber || '',
-        businessCode: computationData.businessCode || '',
-        yearOfAssessment: computationData.yearOfAssessment || new Date().getFullYear(),
-        basisPeriod: computationData.basisPeriod || '',
-        businessIncome: {
-          aggregateStatutoryIncome: formatNumber(computationData.businessIncome.aggregateStatutoryIncome),
-          unabsorbedLosses: {
-            balanceBroughtForward: formatNumber(computationData.businessIncome.unabsorbedLosses.balanceBroughtForward),
-            amountAbsorbed: formatNumber(computationData.businessIncome.unabsorbedLosses.amountAbsorbed),
-            balanceCarriedForward: formatNumber(computationData.businessIncome.unabsorbedLosses.balanceCarriedForward),
-          },
-        },
-        dividendIncome: {
-          gross: formatNumber(computationData.dividendIncome.gross),
-          directExpenses: formatNumber(computationData.dividendIncome.directExpenses),
-          net: formatNumber(computationData.dividendIncome.net),
-        },
-        interestIncome: {
-          gross: formatNumber(computationData.interestIncome.gross),
-          interestAllowable: formatNumber(computationData.interestIncome.interestAllowable),
-          net: formatNumber(computationData.interestIncome.net),
-          deemedInterest: formatNumber(computationData.interestIncome.deemedInterest),
-        },
-        rentalIncome: {
-          gross: formatNumber(computationData.rentalIncome.gross),
-          expenses: formatNegativeNumber(-computationData.rentalIncome.expenses),
-          incentive: formatNegativeNumber(-computationData.rentalIncome.incentive),
-          net: formatNumber(computationData.rentalIncome.net),
-        },
-        otherIncome: formatNumber(computationData.otherIncome),
-        expenses: {
-          qualifyingAgriculture: formatNumber(computationData.expenses.qualifyingAgriculture),
-          section60F60H: formatNumber(computationData.expenses.section60F60H),
-          total: formatNumber(computationData.expenses.total),
-        },
-        capitalAllowance: {
-          unabsorbedBf: formatNumber(computationData.capitalAllowance.unabsorbedBf),
-          currentYear: formatNumber(computationData.capitalAllowance.currentYear),
-          absorbed: formatNumber(computationData.capitalAllowance.absorbed),
-          unabsorbedCf: formatNumber(computationData.capitalAllowance.unabsorbedCf),
-        },
-        aggregateIncome: formatNumber(computationData.aggregateIncome),
-        totalIncome: formatNumber(computationData.totalIncome),
-        chargeableIncome: formatNumber(computationData.chargeableIncome),
-        taxPayable: formatNumber(computationData.taxPayable),
-      };
-
-      // Determine worksheet code based on template type
-      const worksheetCode = templateType === 'investment-holding' 
-        ? 'tax-computation-investment-holding'
-        : 'tax-computation-abc';
-
-      // Generate PDF using template
-      const pdfBuffer = await WorksheetPdfService.generateWorksheetPdf({
-        worksheetCode,
-        data: formattedData,
-        pdfOptions: {
-          format: 'A4',
-          printBackground: true,
-          margin: {
-            top: '10mm',
-            right: '10mm',
-            bottom: '10mm',
-            left: '10mm',
-          },
-          ...pdfOptions,
-        },
-      });
+      // Generate PDF using the new tax computation PDF service
+      const pdfBuffer = await TaxComputationPdfService.generateTaxComputationPdf(taxFilingId, { includeDirectorSignature });
 
       // Set response headers
-      const filename = `tax-computation-${templateType}_${new Date().toISOString().split('T')[0]}.pdf`;
+      const filename = `tax-computation_${new Date().toISOString().split('T')[0]}.pdf`;
       
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

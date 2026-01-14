@@ -1,0 +1,284 @@
+[
+  {
+    "slug": "income-statement-categories",
+    "title": "Income Statement Categories (Form C G17)",
+    "category_id": "tax_filing",
+    "short_description": "Form C G17 categories for income statement items used in Malaysian tax filing",
+    "columns_schema": [
+      {
+        "key": "key",
+        "type": "string",
+        "label": "Category Key",
+        "required": true
+      },
+      {
+        "key": "label",
+        "type": "string",
+        "label": "Display Label",
+        "required": true
+      },
+      {
+        "key": "g17Code",
+        "type": "string",
+        "label": "G17 Code",
+        "required": true
+      },
+      {
+        "key": "section",
+        "type": "string",
+        "label": "Section",
+        "required": true
+      },
+      {
+        "key": "description",
+        "type": "string",
+        "label": "Description",
+        "required": false
+      },
+      {
+        "key": "displayOrder",
+        "type": "number",
+        "label": "Display Order",
+        "required": false
+      }
+    ],
+    "validation": {},
+    "rows": [
+      {
+        "id": "rev-1",
+        "key": "Sales",
+        "label": "Sales",
+        "g17Code": "G17-1",
+        "section": "revenue",
+        "description": "Sales revenue",
+        "displayOrder": 1
+      },
+      {
+        "id": "rev-2",
+        "key": "Service Income",
+        "label": "Service Income",
+        "g17Code": "G17-2",
+        "section": "revenue",
+        "description": "Service income",
+        "displayOrder": 2
+      },
+      {
+        "id": "rev-3",
+        "key": "Other Revenue",
+        "label": "Other Revenue",
+        "g17Code": "G17-3",
+        "section": "revenue",
+        "description": "Other revenue items",
+        "displayOrder": 3
+      },
+      {
+        "id": "cos-1",
+        "key": "Opening stocks (G17-4)",
+        "label": "Opening stocks (G17-4)",
+        "g17Code": "G17-4",
+        "section": "costOfSales",
+        "description": "Opening stock items",
+        "displayOrder": 1
+      },
+      {
+        "id": "cos-2",
+        "key": "Cost of production (G17-5)",
+        "label": "Cost of production (G17-5)",
+        "g17Code": "G17-5",
+        "section": "costOfSales",
+        "description": "Manufacturing cost and return inwards",
+        "displayOrder": 2
+      },
+      {
+        "id": "cos-3",
+        "key": "Purchases (G17-6)",
+        "label": "Purchases (G17-6)",
+        "g17Code": "G17-6",
+        "section": "costOfSales",
+        "description": "Purchase items",
+        "displayOrder": 3
+      },
+      {
+        "id": "cos-4",
+        "key": "Closing stocks (G17-7)",
+        "label": "Closing stocks (G17-7)",
+        "g17Code": "G17-7",
+        "section": "costOfSales",
+        "description": "Closing stock items",
+        "displayOrder": 4
+      },
+      {
+        "id": "oi-1",
+        "key": "Foreign Currency Exchange Gain (G17-10)",
+        "label": "Foreign Currency Exchange Gain (G17-10)",
+        "g17Code": "G17-10",
+        "section": "otherIncome",
+        "description": "Unrealised gain/loss on foreign exchange",
+        "displayOrder": 1
+      },
+      {
+        "id": "oi-2",
+        "key": "Other Business income (G17-11)",
+        "label": "Other Business income (G17-11)",
+        "g17Code": "G17-11",
+        "section": "otherIncome",
+        "description": "Sale of scrap and other business income",
+        "displayOrder": 2
+      },
+      {
+        "id": "oi-3",
+        "key": "Other Income (G17-12)",
+        "label": "Other Income (G17-12)",
+        "g17Code": "G17-12",
+        "section": "otherIncome",
+        "description": "Dividend received, fixed deposit interest, insurance claim, rental income",
+        "displayOrder": 3
+      },
+      {
+        "id": "oi-4",
+        "key": "Non-taxable Profits (G17-13)",
+        "label": "Non-taxable Profits (G17-13)",
+        "g17Code": "G17-13",
+        "section": "otherIncome",
+        "description": "Gain on disposal of fixed assets",
+        "displayOrder": 4
+      },
+      {
+        "id": "oe-1",
+        "key": "Interest (G17-14)",
+        "label": "Interest (G17-14)",
+        "g17Code": "G17-14",
+        "section": "operatingExpenses",
+        "description": "Bank acceptance interest, bank overdraft interest, interest on term loan",
+        "displayOrder": 1
+      },
+      {
+        "id": "oe-2",
+        "key": "Professional, technical, management and legal fees (G17-15)",
+        "label": "Professional, technical, management and legal fees (G17-15)",
+        "g17Code": "G17-15",
+        "section": "operatingExpenses",
+        "description": "Legal fee, professional fee, management fee",
+        "displayOrder": 2
+      },
+      {
+        "id": "oe-3",
+        "key": "Technical fee payments to non-resident recipients (G17-16)",
+        "label": "Technical fee payments to non-resident recipients (G17-16)",
+        "g17Code": "G17-16",
+        "section": "operatingExpenses",
+        "description": "Technical fee payments to non-resident recipients",
+        "displayOrder": 3
+      },
+      {
+        "id": "oe-4",
+        "key": "Contract payments (G17-17)",
+        "label": "Contract payments (G17-17)",
+        "g17Code": "G17-17",
+        "section": "operatingExpenses",
+        "description": "Contract payments",
+        "displayOrder": 4
+      },
+      {
+        "id": "oe-5",
+        "key": "Director's fee (G17-18)",
+        "label": "Director's fee (G17-18)",
+        "g17Code": "G17-18",
+        "section": "operatingExpenses",
+        "description": "Director remuneration and fees",
+        "displayOrder": 5
+      },
+      {
+        "id": "oe-6",
+        "key": "Salaries and wages (G17-19)",
+        "label": "Salaries and wages (G17-19)",
+        "g17Code": "G17-19",
+        "section": "operatingExpenses",
+        "description": "Bonus, salary, wages",
+        "displayOrder": 6
+      },
+      {
+        "id": "oe-7",
+        "key": "Cost of employee share option (G17-20)",
+        "label": "Cost of employee share option (G17-20)",
+        "g17Code": "G17-20",
+        "section": "operatingExpenses",
+        "description": "Cost of employee share option",
+        "displayOrder": 7
+      },
+      {
+        "id": "oe-8",
+        "key": "Royalties (G17-21)",
+        "label": "Royalties (G17-21)",
+        "g17Code": "G17-21",
+        "section": "operatingExpenses",
+        "description": "Royalties",
+        "displayOrder": 8
+      },
+      {
+        "id": "oe-9",
+        "key": "Rental / Lease (G17-22)",
+        "label": "Rental / Lease (G17-22)",
+        "g17Code": "G17-22",
+        "section": "operatingExpenses",
+        "description": "Rental of house, rent, lease",
+        "displayOrder": 9
+      },
+      {
+        "id": "oe-10",
+        "key": "Maintenance and repairs (G17-23)",
+        "label": "Maintenance and repairs (G17-23)",
+        "g17Code": "G17-23",
+        "section": "operatingExpenses",
+        "description": "Office equipment maintenance, upkeep of motor vehicle, maintenance, repairs",
+        "displayOrder": 10
+      },
+      {
+        "id": "oe-11",
+        "key": "Research and development (G17-24)",
+        "label": "Research and development (G17-24)",
+        "g17Code": "G17-24",
+        "section": "operatingExpenses",
+        "description": "Research and development expenses",
+        "displayOrder": 11
+      },
+      {
+        "id": "oe-12",
+        "key": "Promotion and advertisement (G17-25)",
+        "label": "Promotion and advertisement (G17-25)",
+        "g17Code": "G17-25",
+        "section": "operatingExpenses",
+        "description": "Promotion and advertisement expenses",
+        "displayOrder": 12
+      },
+      {
+        "id": "oe-13",
+        "key": "Travelling and accommodation (G17-26)",
+        "label": "Travelling and accommodation (G17-26)",
+        "g17Code": "G17-26",
+        "section": "operatingExpenses",
+        "description": "Travelling expenses and accommodation",
+        "displayOrder": 13
+      },
+      {
+        "id": "oe-14",
+        "key": "Foreign currency exchange loss (G17-27)",
+        "label": "Foreign currency exchange loss (G17-27)",
+        "g17Code": "G17-27",
+        "section": "operatingExpenses",
+        "description": "Foreign currency exchange loss",
+        "displayOrder": 14
+      },
+      {
+        "id": "oe-15",
+        "key": "Other expenses (G17-28)",
+        "label": "Other expenses (G17-28)",
+        "g17Code": "G17-28",
+        "section": "operatingExpenses",
+        "description": "All other operating expenses",
+        "displayOrder": 15
+      }
+    ]
+  }
+]
+

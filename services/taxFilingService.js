@@ -19,6 +19,7 @@ const {
 const IncomeStatement = require('../models/IncomeStatement');
 const BalanceSheet = require('../models/BalanceSheet');
 const ManufacturingAccount = require('../models/ManufacturingAccount');
+const { calculateAllDueDates } = require('../utils/dueDateCalculator');
 
 /**
  * Tax Filing Service
@@ -91,6 +92,46 @@ class TaxFilingService {
         console.warn('Failed to save accounting period to workflow:', error);
         // Don't fail the creation if workflow save fails
       }
+    }
+
+    // Auto-calculate due dates after creation
+    try {
+      let financialPeriod = null;
+
+      // Get financial period from selectedAccountingPeriod (if provided during creation)
+      if (taxFilingData.selectedAccountingPeriod?.accountingPeriod) {
+        const { startDate, endDate } = taxFilingData.selectedAccountingPeriod.accountingPeriod;
+        if (startDate && endDate) {
+          financialPeriod = `${startDate} - ${endDate}`;
+        }
+      }
+
+      // Fallback: Try to get from client record
+      if (!financialPeriod && client.financialPeriod) {
+        financialPeriod = client.financialPeriod;
+      }
+
+      // Calculate due dates if we have financial period
+      if (financialPeriod) {
+        const calculatedDueDates = calculateAllDueDates(financialPeriod, normalizedTaxYear);
+
+        if (calculatedDueDates) {
+          const dueDates = {
+            formC: calculatedDueDates.formC,
+            cp204Original: calculatedDueDates.cp204Original,
+            cp204Revision6: calculatedDueDates.cp204Revision6,
+            cp204Revision9: calculatedDueDates.cp204Revision9,
+            cp204Revision11: calculatedDueDates.cp204Revision11
+          };
+
+          // Update the tax filing with due dates and basis period
+          await taxFilingRepo.updateDueDates(taxFiling._id || taxFiling.id, dueDates, calculatedDueDates.basisPeriod);
+        }
+      }
+    } catch (dueDateError) {
+      // Log but don't fail creation if due date calculation fails
+      // eslint-disable-next-line no-console
+      console.warn('Failed to calculate due dates on creation:', dueDateError.message);
     }
 
     return taxFiling;
@@ -266,8 +307,72 @@ class TaxFilingService {
       parentsMap.set(parent._id.toString(), parent);
     });
 
+    // Recalculate summaries for all parents to ensure they're up to date
+    const mongoose = require('mongoose');
+    const updateParentSummary = async (taxFilingId, linkedItemId) => {
+      const parent = await NotesToAccount.findOne({
+        taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+        'linkedItem.id': linkedItemId,
+      }).lean();
+      
+      if (!parent) return;
+      
+      const details = await NotesToAccountDetail.find({
+        parentId: parent._id,
+      }).lean();
+
+      const summary = {
+        totalS390: 0,
+        totalS60F: 0,
+        totalAmount: 0,
+        notesCount: details.length,
+      };
+
+      details.forEach((detail) => {
+        const amount = Number(detail.amount) || 0;
+        const absorb = Number(detail.absorb) || 0;
+        
+        summary.totalAmount += amount;
+        
+        if (detail.s390) {
+          summary.totalS390 += amount * (absorb / 100);
+        }
+        
+        if (detail.s60f) {
+          summary.totalS60F += amount * (absorb / 100);
+        }
+      });
+
+      await NotesToAccount.findByIdAndUpdate(
+        parent._id,
+        {
+          $set: {
+            totalS390: summary.totalS390,
+            totalS60F: summary.totalS60F,
+            totalAmount: summary.totalAmount,
+            notesCount: summary.notesCount,
+            updatedAt: new Date(),
+          },
+        },
+        { new: true }
+      );
+    };
+
+    // Recalculate all parent summaries
+    for (const parent of (notesToAccountParents || [])) {
+      if (parent.linkedItem?.id) {
+        await updateParentSummary(taxFilingId, parent.linkedItem.id);
+      }
+    }
+
+    // Fetch updated parents after recalculation
+    const updatedParents = await NotesToAccount.find({ taxFilingId })
+      .sort({ sequence: 1, createdAt: 1 })
+      .lean()
+      .catch(() => []);
+
     // Combine details with their parent's linkedItem info, sequence, and parentId
-    const notesToAccount = notesToAccountParents;
+    const notesToAccount = updatedParents;
 
 
     // Process messages to ensure proper structure and restore workflow messages
@@ -468,6 +573,53 @@ class TaxFilingService {
       throw new Error('TAX_FILING_NOT_FOUND');
     }
 
+    // Prevent updating clientId and year (taxYear) - these are immutable
+    const existingClientId = taxFiling.clientId?._id?.toString();
+    const existingYear = taxFiling.year || taxFiling.taxYear;
+    
+    // Check if updateData contains clientId or year
+    if (updateData.clientId !== undefined) {
+      const updateClientId = typeof updateData.clientId === 'string' 
+        ? updateData.clientId 
+        : (updateData.clientId?.toString() || updateData.clientId?._id?.toString());
+      
+      if (updateClientId && updateClientId !== existingClientId) {
+        throw new Error('CLIENT_ID_CANNOT_BE_UPDATED');
+      }
+    }
+
+    // Check nested clientId in data object
+    if (updateData.data?.clientId !== undefined || updateData.data?.selectedClient?.id !== undefined) {
+      const nestedClientId = updateData.data.clientId?.toString() || updateData.data.selectedClient?.id?.toString();
+      if (nestedClientId && nestedClientId !== existingClientId) {
+        throw new Error('CLIENT_ID_CANNOT_BE_UPDATED');
+      }
+    }
+
+    // Check if updateData contains year or taxYear
+    if (updateData.year !== undefined || updateData.taxYear !== undefined) {
+      const updateYear = updateData.year || updateData.taxYear;
+      if (updateYear !== undefined && updateYear !== existingYear) {
+        throw new Error('TAX_YEAR_CANNOT_BE_UPDATED');
+      }
+    }
+
+    // Check nested year in data object
+    if (updateData.data?.year !== undefined || updateData.data?.taxYear !== undefined) {
+      const nestedYear = updateData.data.year || updateData.data.taxYear;
+      if (nestedYear !== undefined && nestedYear !== existingYear) {
+        throw new Error('TAX_YEAR_CANNOT_BE_UPDATED');
+      }
+    }
+
+    // Verify that financials.selectedClient matches existing clientId if provided
+    if (updateData.data?.financials?.selectedClient?.id !== undefined) {
+      const financialsClientId = updateData.data.financials.selectedClient.id?.toString();
+      if (financialsClientId && financialsClientId !== existingClientId) {
+        throw new Error('CLIENT_ID_MISMATCH');
+      }
+    }
+
     // Handle financials field - split data into multiple collections
     const updateQuery = { ...updateData };
     const financials = updateData.data?.financials || {};
@@ -477,6 +629,16 @@ class TaxFilingService {
 
     // Handle aiAnalysisStatus directly (store directly on TaxFiling model)
     const aiAnalysisStatus = updateData.data?.aiAnalysisStatus || updateData.aiAnalysisStatus;
+
+    // Remove immutable fields (clientId, year, taxYear) from update query
+    delete updateQuery.clientId;
+    delete updateQuery.year;
+    delete updateQuery.taxYear;
+    if (updateQuery.data) {
+      delete updateQuery.data.clientId;
+      delete updateQuery.data.year;
+      delete updateQuery.data.taxYear;
+    }
 
     // Remove financials, incomeSelections, and aiAnalysisStatus from main update query (will be handled separately)
     delete updateQuery.financials;

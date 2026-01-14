@@ -522,10 +522,115 @@ router.post('/classification/batch', upload.any(), async (req, res) => {
     return handleProxyError(error, res);
   }
 });
-
 // ============================================================================
 // EXTRACTION ROUTES
 // ============================================================================
+
+/**
+ * @route POST /api/ai/extraction-stream
+ * @desc Extract data from a document with SSE streaming
+ * @body {File} document - Document file
+ * @body {string} taxFilingId - Tax filing ID (optional)
+ * @body {string} documentType - Primary document type from classification
+ * @body {string} fileType - File format (pdf, excel, etc.)
+ * @body {Array} documentTypes - List of all document types found
+ * @body {Array} pageByPageTypes - Detailed page-by-page type identification
+ */
+router.post('/extraction-stream', upload.any(), async (req, res) => {
+  try {
+    const aiRequest = createAIRequest(req);
+    
+    // Set SSE headers
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no'); // Disable nginx buffering
+    
+    try {
+      let response;
+      
+      if (req.files && req.files.length > 0) {
+        // File upload - create FormData
+        const FormData = require('form-data');
+        const formData = new FormData();
+        
+        // Add file(s) to form data
+        req.files.forEach(file => {
+          formData.append('file', file.buffer, {
+            filename: file.originalname,
+            contentType: file.mimetype
+          });
+        });
+        
+        // Add other fields from body
+        Object.keys(req.body).forEach(key => {
+          if (req.body[key] !== undefined) {
+            if (typeof req.body[key] === 'object') {
+              formData.append(key, JSON.stringify(req.body[key]));
+            } else {
+              formData.append(key, req.body[key]);
+            }
+          }
+        });
+        
+        // Update headers for form data
+        const headers = {
+          ...aiRequest.defaults.headers,
+          ...formData.getHeaders(),
+          'Accept': 'text/event-stream'
+        };
+        delete headers['Content-Type'];
+        
+        response = await axios.post(`${AI_SERVICE_URL}/api/ai/extraction-stream`, formData, {
+          headers,
+          timeout: AI_SERVICE_TIMEOUT,
+          maxContentLength: Infinity,
+          maxBodyLength: Infinity,
+          responseType: 'stream'
+        });
+      } else {
+        // No file - forward as regular request (unlikely for extraction-stream)
+        response = await aiRequest.post('/api/ai/extraction-stream', req.body, {
+          responseType: 'stream',
+          headers: {
+            ...aiRequest.defaults.headers,
+            'Accept': 'text/event-stream'
+          }
+        });
+      }
+      
+      // Pipe the stream directly to client
+      response.data.pipe(res);
+      
+      // Handle stream errors
+      response.data.on('error', (error) => {
+        if (!res.headersSent) {
+          res.write(`event: error\ndata: ${JSON.stringify({ error: error.message, isComplete: true })}\n\n`);
+        }
+        if (!res.writableEnded) {
+          res.end();
+        }
+      });
+      
+      // Handle client disconnect
+      req.on('close', () => {
+        if (response.data && !response.data.destroyed) {
+          response.data.destroy();
+        }
+      });
+    } catch (streamError) {
+      // Stream setup error
+      if (!res.headersSent) {
+        res.write(`event: error\ndata: ${JSON.stringify({ error: streamError.message, isComplete: true })}\n\n`);
+      }
+      if (!res.writableEnded) {
+        res.end();
+      }
+    }
+  } catch (error) {
+    return handleProxyError(error, res);
+  }
+});
 
 /**
  * @route POST /api/ai/extraction
@@ -917,6 +1022,25 @@ router.post('/model-identification/excel', async (req, res) => {
 });
 
 // ============================================================================
+// FIELD MAPPING ROUTES
+// ============================================================================
+
+/**
+ * @route POST /api/ai/field-mapping/map
+ * @desc Intelligently map Excel columns to model fields using AI
+ */
+router.post('/field-mapping/map', async (req, res) => {
+  try {
+    const aiRequest = createAIRequest(req);
+    const response = await aiRequest.post('/api/ai/field-mapping/map', req.body);
+    
+    return sendSuccessResponse(res, response);
+  } catch (error) {
+    return handleProxyError(error, res);
+  }
+});
+
+// ============================================================================
 // DATA INSERTION ROUTES
 // ============================================================================
 
@@ -1021,7 +1145,7 @@ router.post('/data-insertion/insert', async (req, res) => {
         
         // Convert mapped data to assets format
         const assets = (mappedData.capitalAllowances || []).map(item => ({
-          id: item.id || new mongoose.Types.ObjectId().toString(),
+          id: item.id ,
           description: item.description || '',
           assetType: item.assetType || 'plant-machinery',
           yearAcquired: item.yearAcquired || new Date().getFullYear(),

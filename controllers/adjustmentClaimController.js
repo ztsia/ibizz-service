@@ -76,12 +76,14 @@ const saveAdjustmentClaim = async (req, res) => {
     try {
         const { taxFilingId } = req.params;
         const data = req.body;
+        const userId = req.user?.id || null;
+        const changeDescription = req.body.changeDescription || '';
 
         if (!taxFilingId) {
             return ApiResponse.badRequest(res, 'Tax filing ID is required');
         }
 
-        const saved = await AdjustmentClaimService.saveAdjustmentClaim(taxFilingId, data);
+        const saved = await AdjustmentClaimService.saveAdjustmentClaim(taxFilingId, data, userId, changeDescription);
 
         return ApiResponse.success(res, saved, 'Adjustment claim saved successfully');
     } catch (error) {
@@ -111,8 +113,115 @@ const deleteAdjustmentClaim = async (req, res) => {
     }
 };
 
+/**
+ * Get adjustment claim history for a tax filing
+ * @route GET /api/adjustment-claims/:taxFilingId/history
+ */
+const getHistory = async (req, res) => {
+    try {
+        const { taxFilingId } = req.params;
+        const {
+            page = 1,
+            limit = 20,
+            startDate,
+            endDate,
+            createdBy
+        } = req.query;
+
+        if (!taxFilingId) {
+            return ApiResponse.badRequest(res, 'Tax filing ID is required');
+        }
+
+        const options = {
+            page,
+            limit,
+            startDate,
+            endDate,
+            createdBy
+        };
+
+        const result = await AdjustmentClaimService.getHistory(taxFilingId, options);
+
+        return ApiResponse.paginated(res, result, 'Adjustment claim history retrieved successfully');
+    } catch (error) {
+        console.error('[adjustmentClaimController] getHistory error:', error);
+        return ApiResponse.error(res, error.message || 'Failed to get adjustment claim history');
+    }
+};
+
+/**
+ * Get a specific version of an adjustment claim
+ * @route GET /api/adjustment-claims/:taxFilingId/history/:version
+ */
+const getVersion = async (req, res) => {
+    try {
+        const { taxFilingId, version } = req.params;
+
+        if (!taxFilingId) {
+            return ApiResponse.badRequest(res, 'Tax filing ID is required');
+        }
+
+        if (!version) {
+            return ApiResponse.badRequest(res, 'Version number is required');
+        }
+
+        const versionData = await AdjustmentClaimService.getVersion(taxFilingId, parseInt(version));
+
+        if (!versionData) {
+            return ApiResponse.notFound(res, 'Version not found');
+        }
+
+        return ApiResponse.success(res, versionData, 'Version retrieved successfully');
+    } catch (error) {
+        console.error('[adjustmentClaimController] getVersion error:', error);
+        return ApiResponse.error(res, error.message || 'Failed to get version');
+    }
+};
+
+/**
+ * Restore adjustment claim from a specific version
+ * @route POST /api/adjustment-claims/:taxFilingId/history/:version/restore
+ */
+const restoreVersion = async (req, res) => {
+    try {
+        const { taxFilingId, version } = req.params;
+        const userId = req.user?.id || null;
+        const changeDescription = req.body.changeDescription || '';
+
+        if (!taxFilingId) {
+            return ApiResponse.badRequest(res, 'Tax filing ID is required');
+        }
+
+        if (!version) {
+            return ApiResponse.badRequest(res, 'Version number is required');
+        }
+
+        if (!userId) {
+            return ApiResponse.badRequest(res, 'User ID is required');
+        }
+
+        const restored = await AdjustmentClaimService.restoreFromVersion(
+            taxFilingId,
+            parseInt(version),
+            userId,
+            changeDescription
+        );
+
+        return ApiResponse.success(res, restored, 'Adjustment claim restored successfully');
+    } catch (error) {
+        console.error('[adjustmentClaimController] restoreVersion error:', error);
+        if (error.message === 'VERSION_NOT_FOUND') {
+            return ApiResponse.notFound(res, 'Version not found');
+        }
+        return ApiResponse.error(res, error.message || 'Failed to restore version');
+    }
+};
+
 module.exports = {
     getAdjustmentClaim,
     saveAdjustmentClaim,
     deleteAdjustmentClaim,
+    getHistory,
+    getVersion,
+    restoreVersion,
 };

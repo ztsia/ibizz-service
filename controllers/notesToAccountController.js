@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const NotesToAccount = require('../models/NotesToAccount');
 const NotesToAccountDetail = require('../models/NotesToAccountDetail');
 const ApiResponse = require('../utils/apiResponse');
+const NotesToAccountPdfService = require('../services/notesToAccountPdfService');
 
 // Helper function to calculate and update parent summary
 const updateParentSummary = async (taxFilingId, linkedItemId) => {
@@ -286,6 +287,49 @@ const listByItem = async (req, res) => {
     return ApiResponse.success(res, notes, 'Notes to account details retrieved');
   } catch (error) {
     console.error('List NotesToAccountDetail by item error:', error);
+    return ApiResponse.internalError(res, 'Internal server error');
+  }
+};
+
+// Get all parent records only (without details)
+const listParents = async (req, res) => {
+  try {
+    const { taxFilingId } = req.query;
+
+    if (!taxFilingId) {
+      return ApiResponse.validationError(res, [{ msg: 'taxFilingId is required' }]);
+    }
+
+    // Get all parents for this tax filing, sorted by sequence
+    const parents = await NotesToAccount.find({
+      taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+    })
+      .sort({ sequence: 1, createdAt: 1 })
+      .lean();
+
+    // Recalculate summaries for all parents to ensure they're up to date
+    for (const parent of parents) {
+      if (parent.linkedItem?.id) {
+        await updateParentSummary(taxFilingId, parent.linkedItem.id);
+      }
+    }
+
+    // Fetch updated parents after recalculation
+    const updatedParents = await NotesToAccount.find({
+      taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+    })
+      .sort({ sequence: 1, createdAt: 1 })
+      .lean();
+
+    // Transform to include id field from _id
+    const parentsWithId = updatedParents.map(parent => ({
+      ...parent,
+      id: parent._id.toString(),
+    }));
+
+    return ApiResponse.success(res, parentsWithId, 'Notes to account parents retrieved');
+  } catch (error) {
+    console.error('List NotesToAccount parents error:', error);
     return ApiResponse.internalError(res, 'Internal server error');
   }
 };
@@ -585,15 +629,51 @@ const reorderParents = async (req, res) => {
   }
 };
 
+// Export Notes to Account as PDF
+const exportPdf = async (req, res) => {
+  try {
+    const { taxFilingId } = req.query;
+
+    if (!taxFilingId) {
+      return ApiResponse.validationError(res, [{ msg: 'taxFilingId is required' }]);
+    }
+
+    // Generate PDF
+    const pdfBuffer = await NotesToAccountPdfService.generateNotesToAccountPdf(taxFilingId);
+
+    if (!pdfBuffer || pdfBuffer.length === 0) {
+      return ApiResponse.error(res, 'Failed to generate PDF', 500);
+    }
+
+    // Ensure pdfBuffer is a Buffer
+    const buffer = Buffer.isBuffer(pdfBuffer) ? pdfBuffer : Buffer.from(pdfBuffer);
+
+    // Set response headers for PDF download
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="Notes_to_Account_${taxFilingId}.pdf"`
+    );
+    res.setHeader('Content-Length', buffer.length);
+
+    return res.send(buffer);
+  } catch (error) {
+    console.error('Export Notes to Account PDF error:', error);
+    return ApiResponse.internalError(res, error.message || 'Internal server error');
+  }
+};
+
 module.exports = {
   create,
   list,
   listByItem,
   listGrouped,
+  listParents,
   update,
   remove,
   reorder,
   bulkDelete,
   reorderParents,
+  exportPdf,
 };
 

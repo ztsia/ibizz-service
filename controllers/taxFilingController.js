@@ -103,6 +103,15 @@ const updateTaxFiling = ApiResponse.asyncHandler(async (req, res, next) => {
     if (error.message === 'TAX_FILING_ALREADY_SUBMITTED') {
       return ApiResponse.error(res, ERROR_CODES.INVALID_OPERATION, 'Cannot update submitted tax filing');
     }
+    if (error.message === 'CLIENT_ID_CANNOT_BE_UPDATED') {
+      return ApiResponse.error(res, ERROR_CODES.INVALID_OPERATION, 'Client ID cannot be updated');
+    }
+    if (error.message === 'TAX_YEAR_CANNOT_BE_UPDATED') {
+      return ApiResponse.error(res, ERROR_CODES.INVALID_OPERATION, 'Tax year cannot be updated');
+    }
+    if (error.message === 'CLIENT_ID_MISMATCH') {
+      return ApiResponse.error(res, ERROR_CODES.VALIDATION_ERROR, 'Client ID in update data does not match the tax filing\'s client ID');
+    }
     throw error;
   }
 });

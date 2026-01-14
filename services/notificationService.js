@@ -60,12 +60,12 @@ class NotificationService {
 
     const { page = 1, limit = 20, isRead, notificationType, category, priority } = options;
     const query = { userId, isActive: true };
-    
+
     // Handle read status with new channel-based structure
     if (isRead !== undefined) {
       query['channels.inApp.read'] = isRead;
     }
-    
+
     // Additional filters for enhanced notification system
     if (notificationType) query.notificationType = notificationType;
     if (category) query.category = category;
@@ -114,17 +114,17 @@ class NotificationService {
    */
   static async markAsRead(notificationId, userId) {
     const notification = await Notification.findOneAndUpdate(
-      { 
-        _id: notificationId, 
-        userId, 
+      {
+        _id: notificationId,
+        userId,
         'channels.inApp.read': false,
-        isActive: true 
+        isActive: true
       },
-      { 
-        $set: { 
-          'channels.inApp.read': true, 
-          'channels.inApp.readAt': new Date() 
-        } 
+      {
+        $set: {
+          'channels.inApp.read': true,
+          'channels.inApp.readAt': new Date()
+        }
       },
       { new: true }
     );
@@ -146,16 +146,16 @@ class NotificationService {
     }
 
     return await Notification.updateMany(
-      { 
-        userId, 
+      {
+        userId,
         'channels.inApp.read': false,
-        isActive: true 
+        isActive: true
       },
-      { 
-        $set: { 
-          'channels.inApp.read': true, 
-          'channels.inApp.readAt': new Date() 
-        } 
+      {
+        $set: {
+          'channels.inApp.read': true,
+          'channels.inApp.readAt': new Date()
+        }
       }
     );
   }
@@ -169,10 +169,10 @@ class NotificationService {
       throw new Error('USER_NOT_FOUND');
     }
 
-    return await Notification.countDocuments({ 
-      userId, 
+    return await Notification.countDocuments({
+      userId,
       'channels.inApp.read': false,
-      isActive: true 
+      isActive: true
     });
   }
 
@@ -227,7 +227,7 @@ class NotificationService {
    */
   static async createBulkNotifications(userIds, notificationData) {
     const notifications = [];
-    
+
     for (const userId of userIds) {
       const user = await User.findById(userId);
       if (user) {
@@ -277,18 +277,18 @@ class NotificationService {
     let userId = notificationData.userId;
     if (userId && typeof userId === 'object') {
       // If it's an ObjectId, use toString(); if it's a populated object, use _id or id
-      userId = userId.toString ? userId.toString() : 
-               (userId._id ? String(userId._id) : 
-                (userId.id ? String(userId.id) : String(userId)));
+      userId = userId.toString ? userId.toString() :
+        (userId._id ? String(userId._id) :
+          (userId.id ? String(userId.id) : String(userId)));
     } else if (userId) {
       userId = String(userId);
     }
-    
+
     // Validate userId is not the string "[object Object]"
     if (!userId || userId === '[object Object]' || userId === '"[object Object]"') {
       throw new Error(`Invalid userId format: ${userId}`);
     }
-    
+
     const userExists = await User.findById(userId);
     if (!userExists) {
       throw new Error('USER_NOT_FOUND');
@@ -343,7 +343,7 @@ class NotificationService {
     };
 
     const notification = await Notification.create(enhancedNotificationData);
-    
+
     // Mark in-app as delivered immediately
     notification.channels.inApp.delivered = true;
     notification.channels.inApp.deliveredAt = new Date();
@@ -354,3 +354,122 @@ class NotificationService {
 }
 
 module.exports = NotificationService;
+
+/**
+ * Additional notification helper methods
+ * These are added to NotificationService class via prototype
+ */
+
+/**
+ * Create submission approval request notification (to admin/supervisor)
+ */
+NotificationService.createSubmissionApprovalNotification = async function (adminUserIds, formData, submitterName) {
+  const notifications = [];
+
+  for (const adminUserId of adminUserIds) {
+    try {
+      const notification = await this.createBackgroundTaskNotification({
+        userId: adminUserId.toString(),
+        title: 'Form Submission Pending Approval',
+        message: `${submitterName} has submitted ${formData.type || 'Form C'} for ${formData.clientName} (Tax Year ${formData.taxYear}). Please review and approve or reject the submission.`,
+        notificationType: 'workflow',
+        category: 'approval',
+        priority: 'high',
+        relatedEntity: {
+          entityType: 'TaxFiling',
+          entityId: formData.id,
+          entityName: `${formData.type || 'Form C'} - ${formData.clientName}`,
+          entityDescription: `Tax Year ${formData.taxYear}`
+        },
+        sourceId: `submission_${formData.id}`,
+        customData: {
+          formId: formData.id,
+          formType: formData.type,
+          clientName: formData.clientName,
+          taxYear: formData.taxYear,
+          submitterName
+        }
+      });
+      notifications.push(notification);
+    } catch (error) {
+      console.error(`Failed to create submission notification for admin ${adminUserId}:`, error);
+    }
+  }
+
+  return notifications;
+};
+
+/**
+ * Create rejection notification (to user who submitted)
+ */
+NotificationService.createRejectionNotification = async function (userId, formData, rejectionReason, rejectorName) {
+  return await this.createBackgroundTaskNotification({
+    userId: userId.toString(),
+    title: 'Form Submission Rejected',
+    message: `Your ${formData.type || 'Form C'} submission for ${formData.clientName} (Tax Year ${formData.taxYear}) has been rejected by ${rejectorName}. Reason: ${rejectionReason}`,
+    notificationType: 'workflow',
+    category: 'error',
+    priority: 'high',
+    relatedEntity: {
+      entityType: 'TaxFiling',
+      entityId: formData.id,
+      entityName: `${formData.type || 'Form C'} - ${formData.clientName}`,
+      entityDescription: `Rejected by ${rejectorName}`
+    },
+    sourceId: `rejection_${formData.id}_${Date.now()}`,
+    customData: {
+      formId: formData.id,
+      formType: formData.type,
+      clientName: formData.clientName,
+      taxYear: formData.taxYear,
+      rejectionReason,
+      rejectorName
+    }
+  });
+};
+
+/**
+ * Create status flow update notification
+ */
+NotificationService.createStatusUpdateNotification = async function (userId, formData, oldStatus, newStatus, updaterName) {
+  const statusMessages = {
+    'approved': `Your ${formData.type || 'Form C'} submission for ${formData.clientName} (Tax Year ${formData.taxYear}) has been approved by ${updaterName}.`,
+    'submitted': `${formData.type || 'Form C'} for ${formData.clientName} (Tax Year ${formData.taxYear}) has been submitted for approval.`,
+    'draft': `${formData.type || 'Form C'} for ${formData.clientName} (Tax Year ${formData.taxYear}) has been moved back to draft.`
+  };
+
+  const message = statusMessages[newStatus] ||
+    `${formData.type || 'Form C'} for ${formData.clientName} status changed from ${oldStatus} to ${newStatus}.`;
+
+  const priorityMap = {
+    'approved': 'medium',
+    'rejected': 'high',
+    'submitted': 'medium',
+    'draft': 'low'
+  };
+
+  return await this.createBackgroundTaskNotification({
+    userId: userId.toString(),
+    title: `Form Status Update: ${newStatus.charAt(0).toUpperCase() + newStatus.slice(1)}`,
+    message,
+    notificationType: 'workflow',
+    category: 'success',
+    priority: priorityMap[newStatus] || 'medium',
+    relatedEntity: {
+      entityType: 'TaxFiling',
+      entityId: formData.id,
+      entityName: `${formData.type || 'Form C'} - ${formData.clientName}`,
+      entityDescription: `Status: ${newStatus}`
+    },
+    sourceId: `status_${formData.id}_${newStatus}_${Date.now()}`,
+    customData: {
+      formId: formData.id,
+      formType: formData.type,
+      clientName: formData.clientName,
+      taxYear: formData.taxYear,
+      oldStatus,
+      newStatus,
+      updaterName
+    }
+  });
+};
