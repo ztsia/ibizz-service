@@ -19,6 +19,13 @@ const getAdjustmentClaim = async (req, res) => {
         // First, try to get data for current tax filing
         const data = await AdjustmentClaimService.getAdjustmentClaim(taxFilingId);
 
+        console.log('[adjustmentClaimController] GET adjustment claim:', JSON.stringify({
+            taxFilingId,
+            found: !!data,
+            itemsCount: data?.items?.length || 0,
+            items: data?.items
+        }, null, 2));
+
         if (data) {
             return ApiResponse.success(res, data, 'Adjustment claim retrieved successfully');
         }
@@ -78,6 +85,12 @@ const saveAdjustmentClaim = async (req, res) => {
         const data = req.body;
         const userId = req.user?.id || null;
         const changeDescription = req.body.changeDescription || '';
+
+        console.log('[adjustmentClaimController] Received save request:', JSON.stringify({
+            taxFilingId,
+            itemsCount: data.items?.length || 0,
+            items: data.items
+        }, null, 2));
 
         if (!taxFilingId) {
             return ApiResponse.badRequest(res, 'Tax filing ID is required');

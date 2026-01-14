@@ -52,8 +52,23 @@ class AdjustmentClaimService {
             totals: { totalAdjustments, totalClaims },
         };
 
+<<<<<<< Updated upstream
+        return AdjustmentClaimRepository.upsert(taxFilingId, saveData);
+=======
+        console.log('[AdjustmentClaimService] Saving data:', JSON.stringify({
+            taxFilingId,
+            itemsCount: items.length,
+            items: items,
+            saveData: saveData
+        }, null, 2));
+
         // Save the current adjustment claim
         const savedClaim = await AdjustmentClaimRepository.upsert(taxFilingId, saveData);
+
+        console.log('[AdjustmentClaimService] Saved claim:', JSON.stringify({
+            itemsCount: savedClaim.items?.length || 0,
+            items: savedClaim.items
+        }, null, 2));
 
         // Create history entry if userId is provided
         if (userId) {
@@ -173,6 +188,7 @@ class AdjustmentClaimService {
         );
 
         return restoredData;
+>>>>>>> Stashed changes
     }
 
     /**
