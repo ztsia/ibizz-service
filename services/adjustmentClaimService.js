@@ -1,4 +1,5 @@
 const AdjustmentClaimRepository = require('../repositories/AdjustmentClaimRepository');
+const AdjustmentClaimHistory = require('../models/AdjustmentClaimHistory');
 
 class AdjustmentClaimService {
     /**
@@ -20,12 +21,16 @@ class AdjustmentClaimService {
     }
 
     /**
-     * Save adjustment claim data for a tax filing
+     * Save adjustment claim data for a tax filing and create history entry
      * @param {string} taxFilingId - The tax filing ID
      * @param {Object} data - The adjustment claim data
+     * @param {string} userId - The user ID creating this version
+     * @param {string} changeDescription - Optional description of changes
+     * @param {boolean} isRestored - Whether this is a restore operation
+     * @param {number} restoredFromVersion - Version number restored from (if applicable)
      * @returns {Promise<Object>} The saved adjustment claim data
      */
-    async saveAdjustmentClaim(taxFilingId, data) {
+    async saveAdjustmentClaim(taxFilingId, data, userId = null, changeDescription = '', isRestored = false, restoredFromVersion = null) {
         // Calculate totals
         const items = data.items || [];
         const adjustmentTypes = ['disallowable_loss', 'chargeable_gain_not_in_pnl', 'disallowable_expenses'];

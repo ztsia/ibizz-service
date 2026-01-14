@@ -49,7 +49,9 @@ const incomeStatementSchema = new mongoose.Schema({
     revenueItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
+      originalAmount: { type: Number },
       isReviewed: { type: Boolean, default: false },
+      category: { type: String },
       // Tax analysis result
       analysisResult: {
         isDeductible: { type: Boolean },
@@ -70,7 +72,9 @@ const incomeStatementSchema = new mongoose.Schema({
     costOfSalesItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
+      originalAmount: { type: Number },
       isReviewed: { type: Boolean, default: false },
+      category: { type: String },
       // Tax analysis result
       analysisResult: {
         isDeductible: { type: Boolean },
@@ -95,7 +99,9 @@ const incomeStatementSchema = new mongoose.Schema({
     otherIncomeItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
+      originalAmount: { type: Number },
       isReviewed: { type: Boolean, default: false },
+      category: { type: String },
       // Tax analysis result
       analysisResult: {
         isDeductible: { type: Boolean },
@@ -116,7 +122,9 @@ const incomeStatementSchema = new mongoose.Schema({
     operatingExpenseItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
+      originalAmount: { type: Number },
       isReviewed: { type: Boolean, default: false },
+      category: { type: String },
       // Tax analysis result
       analysisResult: {
         isDeductible: { type: Boolean },

@@ -12,8 +12,8 @@ const AdjustmentClaimItemSchema = new mongoose.Schema({
     claimCode: { type: String },       // For claim_on_deduction
     description: { type: String },
     amount: { type: Number, default: 0 },
-    noteNo: { type: String },
     seq: { type: Number },
+    notesToAccountId: { type: String }, // Link to NotesToAccount
 }, { _id: false });
 
 const AdjustmentClaimSchema = new mongoose.Schema({

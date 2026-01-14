@@ -177,7 +177,7 @@ class TaxFilingService {
     const result = await taxFilingRepo.paginateWithClient(query, {
       page,
       limit,
-      sort: { createdAt: -1 }
+      clientName: filters.clientName
     });
 
     // Transform to list view format - use company as the primary name field
@@ -307,8 +307,72 @@ class TaxFilingService {
       parentsMap.set(parent._id.toString(), parent);
     });
 
+    // Recalculate summaries for all parents to ensure they're up to date
+    const mongoose = require('mongoose');
+    const updateParentSummary = async (taxFilingId, linkedItemId) => {
+      const parent = await NotesToAccount.findOne({
+        taxFilingId: new mongoose.Types.ObjectId(taxFilingId),
+        'linkedItem.id': linkedItemId,
+      }).lean();
+      
+      if (!parent) return;
+      
+      const details = await NotesToAccountDetail.find({
+        parentId: parent._id,
+      }).lean();
+
+      const summary = {
+        totalS390: 0,
+        totalS60F: 0,
+        totalAmount: 0,
+        notesCount: details.length,
+      };
+
+      details.forEach((detail) => {
+        const amount = Number(detail.amount) || 0;
+        const absorb = Number(detail.absorb) || 0;
+        
+        summary.totalAmount += amount;
+        
+        if (detail.s390) {
+          summary.totalS390 += amount * (absorb / 100);
+        }
+        
+        if (detail.s60f) {
+          summary.totalS60F += amount * (absorb / 100);
+        }
+      });
+
+      await NotesToAccount.findByIdAndUpdate(
+        parent._id,
+        {
+          $set: {
+            totalS390: summary.totalS390,
+            totalS60F: summary.totalS60F,
+            totalAmount: summary.totalAmount,
+            notesCount: summary.notesCount,
+            updatedAt: new Date(),
+          },
+        },
+        { new: true }
+      );
+    };
+
+    // Recalculate all parent summaries
+    for (const parent of (notesToAccountParents || [])) {
+      if (parent.linkedItem?.id) {
+        await updateParentSummary(taxFilingId, parent.linkedItem.id);
+      }
+    }
+
+    // Fetch updated parents after recalculation
+    const updatedParents = await NotesToAccount.find({ taxFilingId })
+      .sort({ sequence: 1, createdAt: 1 })
+      .lean()
+      .catch(() => []);
+
     // Combine details with their parent's linkedItem info, sequence, and parentId
-    const notesToAccount = notesToAccountParents;
+    const notesToAccount = updatedParents;
 
 
     // Process messages to ensure proper structure and restore workflow messages
@@ -421,7 +485,7 @@ class TaxFilingService {
 
       // Also include full workflowData for backward compatibility
       workflowData: taxFiling.workflowData || {},
-      
+
       // Tax Analysis Job State
       taxAnalysisJob: workflow?.taxAnalysisJob || {
         jobId: null,
@@ -430,7 +494,7 @@ class TaxFilingService {
         results: null,
         startedAt: null,
       },
-      
+
       // AI Analysis Status (load from top-level TaxFiling model)
       aiAnalysisStatus: taxFiling.aiAnalysisStatus || {
         isAnalyzing: false,
@@ -509,6 +573,53 @@ class TaxFilingService {
       throw new Error('TAX_FILING_NOT_FOUND');
     }
 
+    // Prevent updating clientId and year (taxYear) - these are immutable
+    const existingClientId = taxFiling.clientId?._id?.toString();
+    const existingYear = taxFiling.year || taxFiling.taxYear;
+    
+    // Check if updateData contains clientId or year
+    if (updateData.clientId !== undefined) {
+      const updateClientId = typeof updateData.clientId === 'string' 
+        ? updateData.clientId 
+        : (updateData.clientId?.toString() || updateData.clientId?._id?.toString());
+      
+      if (updateClientId && updateClientId !== existingClientId) {
+        throw new Error('CLIENT_ID_CANNOT_BE_UPDATED');
+      }
+    }
+
+    // Check nested clientId in data object
+    if (updateData.data?.clientId !== undefined || updateData.data?.selectedClient?.id !== undefined) {
+      const nestedClientId = updateData.data.clientId?.toString() || updateData.data.selectedClient?.id?.toString();
+      if (nestedClientId && nestedClientId !== existingClientId) {
+        throw new Error('CLIENT_ID_CANNOT_BE_UPDATED');
+      }
+    }
+
+    // Check if updateData contains year or taxYear
+    if (updateData.year !== undefined || updateData.taxYear !== undefined) {
+      const updateYear = updateData.year || updateData.taxYear;
+      if (updateYear !== undefined && updateYear !== existingYear) {
+        throw new Error('TAX_YEAR_CANNOT_BE_UPDATED');
+      }
+    }
+
+    // Check nested year in data object
+    if (updateData.data?.year !== undefined || updateData.data?.taxYear !== undefined) {
+      const nestedYear = updateData.data.year || updateData.data.taxYear;
+      if (nestedYear !== undefined && nestedYear !== existingYear) {
+        throw new Error('TAX_YEAR_CANNOT_BE_UPDATED');
+      }
+    }
+
+    // Verify that financials.selectedClient matches existing clientId if provided
+    if (updateData.data?.financials?.selectedClient?.id !== undefined) {
+      const financialsClientId = updateData.data.financials.selectedClient.id?.toString();
+      if (financialsClientId && financialsClientId !== existingClientId) {
+        throw new Error('CLIENT_ID_MISMATCH');
+      }
+    }
+
     // Handle financials field - split data into multiple collections
     const updateQuery = { ...updateData };
     const financials = updateData.data?.financials || {};
@@ -518,6 +629,16 @@ class TaxFilingService {
 
     // Handle aiAnalysisStatus directly (store directly on TaxFiling model)
     const aiAnalysisStatus = updateData.data?.aiAnalysisStatus || updateData.aiAnalysisStatus;
+
+    // Remove immutable fields (clientId, year, taxYear) from update query
+    delete updateQuery.clientId;
+    delete updateQuery.year;
+    delete updateQuery.taxYear;
+    if (updateQuery.data) {
+      delete updateQuery.data.clientId;
+      delete updateQuery.data.year;
+      delete updateQuery.data.taxYear;
+    }
 
     // Remove financials, incomeSelections, and aiAnalysisStatus from main update query (will be handled separately)
     delete updateQuery.financials;

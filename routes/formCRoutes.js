@@ -13,8 +13,10 @@ const {
   submitFormC,
   getFormCStatistics,
   saveFormCMappingData,
-  getFormCByTaxFilingId
+  getFormCByTaxFilingId,
+  generateFormCPdf
 } = require('../controllers/formCController');
+const { body, validationResult } = require('express-validator');
 
 // Apply authentication to all routes
 router.use(protect);
@@ -86,6 +88,18 @@ router.post('/mapping/save', authorize('admin', 'tax_preparer'), saveFormCMappin
 
 // Get Form C by tax filing ID
 router.get('/tax-filing/:taxFilingId', getFormCByTaxFilingId);
+
+// Generate Form C PDF
+router.post(
+  '/pdf/generate',
+  authorize('admin', 'tax_preparer'),
+  [
+    body('taxFilingId')
+      .notEmpty()
+      .withMessage('Tax filing ID is required'),
+  ],
+  generateFormCPdf
+);
 
 /**
  * @swagger

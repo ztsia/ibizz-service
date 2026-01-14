@@ -50,6 +50,7 @@ const manufacturingAccountSchema = new mongoose.Schema({
       openingStockItems: [{
         description: { type: String },
         amount: { type: Number, default: 0 },
+        originalAmount: { type: Number },
         isReviewed: { type: Boolean, default: false }
       }],
       purchases: {
@@ -60,6 +61,7 @@ const manufacturingAccountSchema = new mongoose.Schema({
       purchaseItems: [{
         description: { type: String },
         amount: { type: Number, default: 0 },
+        originalAmount: { type: Number },
         isReviewed: { type: Boolean, default: false }
       }],
       closingStock: {
@@ -70,6 +72,7 @@ const manufacturingAccountSchema = new mongoose.Schema({
       closingStockItems: [{
         description: { type: String },
         amount: { type: Number, default: 0 },
+        originalAmount: { type: Number },
         isReviewed: { type: Boolean, default: false }
       }]
     },
@@ -81,6 +84,7 @@ const manufacturingAccountSchema = new mongoose.Schema({
     directLabourItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
+      originalAmount: { type: Number },
       isReviewed: { type: Boolean, default: false }
     }],
     factoryOverheads: {
@@ -91,6 +95,7 @@ const manufacturingAccountSchema = new mongoose.Schema({
     factoryOverheadItems: [{
       description: { type: String },
       amount: { type: Number, default: 0 },
+      originalAmount: { type: Number },
       isReviewed: { type: Boolean, default: false }
     }],
     totalManufacturingCost: {

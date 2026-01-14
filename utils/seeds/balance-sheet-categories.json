@@ -1,0 +1,482 @@
+[
+  {
+    "slug": "balance-sheet-categories",
+    "title": "Balance Sheet Categories (Form C Financial Particulars)",
+    "category_id": "tax_filing",
+    "short_description": "Form C Financial Particulars categories for balance sheet items used in Malaysian tax filing",
+    "columns_schema": [
+      {
+        "key": "key",
+        "type": "string",
+        "label": "Category Key",
+        "required": true
+      },
+      {
+        "key": "label",
+        "type": "string",
+        "label": "Display Label",
+        "required": true
+      },
+      {
+        "key": "section",
+        "type": "string",
+        "label": "Section",
+        "required": true
+      },
+      {
+        "key": "parentCategory",
+        "type": "string",
+        "label": "Parent Category",
+        "required": false
+      },
+      {
+        "key": "description",
+        "type": "string",
+        "label": "Description",
+        "required": false
+      },
+      {
+        "key": "displayOrder",
+        "type": "number",
+        "label": "Display Order",
+        "required": false
+      }
+    ],
+    "validation": {},
+    "rows": [
+      {
+        "id": "fa-1",
+        "key": "Land & Building",
+        "label": "Land & Building",
+        "section": "fixedAssets",
+        "parentCategory": null,
+        "description": "Freehold Land & Building, Leasehold Land",
+        "displayOrder": 1
+      },
+      {
+        "id": "fa-1-1",
+        "key": "Freehold Land & Building",
+        "label": "Freehold Land & Building",
+        "section": "fixedAssets",
+        "parentCategory": "Land & Building",
+        "description": "Freehold land and building assets",
+        "displayOrder": 1
+      },
+      {
+        "id": "fa-1-2",
+        "key": "Leasehold Land",
+        "label": "Leasehold Land",
+        "section": "fixedAssets",
+        "parentCategory": "Land & Building",
+        "description": "Leasehold land assets",
+        "displayOrder": 2
+      },
+      {
+        "id": "fa-2",
+        "key": "Plant & Machinery",
+        "label": "Plant & Machinery",
+        "section": "fixedAssets",
+        "parentCategory": null,
+        "description": "Plant and machinery assets",
+        "displayOrder": 2
+      },
+      {
+        "id": "fa-3",
+        "key": "Motor Vehicles",
+        "label": "Motor Vehicles",
+        "section": "fixedAssets",
+        "parentCategory": null,
+        "description": "Motor vehicle assets",
+        "displayOrder": 3
+      },
+      {
+        "id": "fa-4",
+        "key": "Other fixed assets",
+        "label": "Other fixed assets",
+        "section": "fixedAssets",
+        "parentCategory": null,
+        "description": "Die & Mould, Office/House Renovation, Office Equipment, Furniture & Fitting, Plant, Machinery, Factory Renovation, Factory Equipment, etc",
+        "displayOrder": 4
+      },
+      {
+        "id": "fa-4-1",
+        "key": "Die & Mould",
+        "label": "Die & Mould",
+        "section": "fixedAssets",
+        "parentCategory": "Other fixed assets",
+        "description": "Die and mould assets",
+        "displayOrder": 1
+      },
+      {
+        "id": "fa-4-2",
+        "key": "Office/House Renovation, Office Equipment, Furniture & Fitting",
+        "label": "Office/House Renovation, Office Equipment, Furniture & Fitting",
+        "section": "fixedAssets",
+        "parentCategory": "Other fixed assets",
+        "description": "Office and house renovation, office equipment, furniture and fitting",
+        "displayOrder": 2
+      },
+      {
+        "id": "fa-4-3",
+        "key": "Plant, Machinery, Factory Renovation, Factory Equipment",
+        "label": "Plant, Machinery, Factory Renovation, Factory Equipment",
+        "section": "fixedAssets",
+        "parentCategory": "Other fixed assets",
+        "description": "Plant, machinery, factory renovation, factory equipment",
+        "displayOrder": 3
+      },
+      {
+        "id": "inv-1",
+        "key": "Investment",
+        "label": "Investment",
+        "section": "investment",
+        "parentCategory": null,
+        "description": "Investment assets",
+        "displayOrder": 1
+      },
+      {
+        "id": "ca-1",
+        "key": "Inventories",
+        "label": "Inventories",
+        "section": "currentAssets",
+        "parentCategory": null,
+        "description": "Inventory items",
+        "displayOrder": 1
+      },
+      {
+        "id": "ca-2",
+        "key": "Trade receivables",
+        "label": "Trade receivables",
+        "section": "currentAssets",
+        "parentCategory": null,
+        "description": "Trade receivables - Trade Debtors",
+        "displayOrder": 2
+      },
+      {
+        "id": "ca-2-1",
+        "key": "Trade Debtors",
+        "label": "Trade Debtors",
+        "section": "currentAssets",
+        "parentCategory": "Trade receivables",
+        "description": "Trade debtors",
+        "displayOrder": 1
+      },
+      {
+        "id": "ca-3",
+        "key": "Other receivables",
+        "label": "Other receivables",
+        "section": "currentAssets",
+        "parentCategory": null,
+        "description": "Other receivables - Other Debtors, Sundry Debtors",
+        "displayOrder": 3
+      },
+      {
+        "id": "ca-3-1",
+        "key": "Other Debtors",
+        "label": "Other Debtors",
+        "section": "currentAssets",
+        "parentCategory": "Other receivables",
+        "description": "Other debtors",
+        "displayOrder": 1
+      },
+      {
+        "id": "ca-3-2",
+        "key": "Sundry Debtors",
+        "label": "Sundry Debtors",
+        "section": "currentAssets",
+        "parentCategory": "Other receivables",
+        "description": "Sundry debtors",
+        "displayOrder": 2
+      },
+      {
+        "id": "ca-4",
+        "key": "Loan to directors",
+        "label": "Loan to directors",
+        "section": "currentAssets",
+        "parentCategory": null,
+        "description": "Loans to directors",
+        "displayOrder": 4
+      },
+      {
+        "id": "ca-5",
+        "key": "Cash in hand & Cash at bank",
+        "label": "Cash in hand & Cash at bank",
+        "section": "currentAssets",
+        "parentCategory": null,
+        "description": "Cash and Bank Balance",
+        "displayOrder": 5
+      },
+      {
+        "id": "ca-5-1",
+        "key": "Cash and Bank Balance",
+        "label": "Cash and Bank Balance",
+        "section": "currentAssets",
+        "parentCategory": "Cash in hand & Cash at bank",
+        "description": "Cash and bank balance",
+        "displayOrder": 1
+      },
+      {
+        "id": "ca-6",
+        "key": "Other current assets",
+        "label": "Other current assets",
+        "section": "currentAssets",
+        "parentCategory": null,
+        "description": "Amount owing by Subsidiary Company, Deposit & Prepayment & Prepaid Insurance Prepaid Levy",
+        "displayOrder": 6
+      },
+      {
+        "id": "ca-6-1",
+        "key": "Amount owing by Subsidiary Company",
+        "label": "Amount owing by Subsidiary Company",
+        "section": "currentAssets",
+        "parentCategory": "Other current assets",
+        "description": "Amount owing by subsidiary company",
+        "displayOrder": 1
+      },
+      {
+        "id": "ca-6-2",
+        "key": "Deposit & Prepayment & Prepaid Insurance Prepaid Levy",
+        "label": "Deposit & Prepayment & Prepaid Insurance Prepaid Levy",
+        "section": "currentAssets",
+        "parentCategory": "Other current assets",
+        "description": "Deposit, prepayment, prepaid insurance, prepaid levy",
+        "displayOrder": 2
+      },
+      {
+        "id": "cl-1",
+        "key": "Loan & overdrafts",
+        "label": "Loan & overdrafts",
+        "section": "currentLiabilities",
+        "parentCategory": null,
+        "description": "Bank overdraft, Term Loan",
+        "displayOrder": 1
+      },
+      {
+        "id": "cl-1-1",
+        "key": "Bank overdraft",
+        "label": "Bank overdraft",
+        "section": "currentLiabilities",
+        "parentCategory": "Loan & overdrafts",
+        "description": "Bank overdraft",
+        "displayOrder": 1
+      },
+      {
+        "id": "cl-1-2",
+        "key": "Term Loan",
+        "label": "Term Loan",
+        "section": "currentLiabilities",
+        "parentCategory": "Loan & overdrafts",
+        "description": "Term loan",
+        "displayOrder": 2
+      },
+      {
+        "id": "cl-2",
+        "key": "Trade payables",
+        "label": "Trade payables",
+        "section": "currentLiabilities",
+        "parentCategory": null,
+        "description": "Trade Creditors",
+        "displayOrder": 2
+      },
+      {
+        "id": "cl-2-1",
+        "key": "Trade Creditors",
+        "label": "Trade Creditors",
+        "section": "currentLiabilities",
+        "parentCategory": "Trade payables",
+        "description": "Trade creditors",
+        "displayOrder": 1
+      },
+      {
+        "id": "cl-3",
+        "key": "Other payables",
+        "label": "Other payables",
+        "section": "currentLiabilities",
+        "parentCategory": null,
+        "description": "Sundry Payables",
+        "displayOrder": 3
+      },
+      {
+        "id": "cl-3-1",
+        "key": "Sundry Payables",
+        "label": "Sundry Payables",
+        "section": "currentLiabilities",
+        "parentCategory": "Other payables",
+        "description": "Sundry payables",
+        "displayOrder": 1
+      },
+      {
+        "id": "cl-4",
+        "key": "Loan from directors",
+        "label": "Loan from directors",
+        "section": "currentLiabilities",
+        "parentCategory": null,
+        "description": "Amount Owing to Directors",
+        "displayOrder": 4
+      },
+      {
+        "id": "cl-4-1",
+        "key": "Amount Owing to Directors",
+        "label": "Amount Owing to Directors",
+        "section": "currentLiabilities",
+        "parentCategory": "Loan from directors",
+        "description": "Amount owing to directors",
+        "displayOrder": 1
+      },
+      {
+        "id": "cl-5",
+        "key": "Other current liabilities",
+        "label": "Other current liabilities",
+        "section": "currentLiabilities",
+        "parentCategory": null,
+        "description": "Accruals, Bill Payable, Hire Purchase Creditors, Levy Suspense, Provision for Taxation, Sales Tax Payable",
+        "displayOrder": 5
+      },
+      {
+        "id": "cl-5-1",
+        "key": "Accruals",
+        "label": "Accruals",
+        "section": "currentLiabilities",
+        "parentCategory": "Other current liabilities",
+        "description": "Accruals",
+        "displayOrder": 1
+      },
+      {
+        "id": "cl-5-2",
+        "key": "Bill Payable",
+        "label": "Bill Payable",
+        "section": "currentLiabilities",
+        "parentCategory": "Other current liabilities",
+        "description": "Bill payable",
+        "displayOrder": 2
+      },
+      {
+        "id": "cl-5-3",
+        "key": "Hire Purchase Creditors",
+        "label": "Hire Purchase Creditors",
+        "section": "currentLiabilities",
+        "parentCategory": "Other current liabilities",
+        "description": "Hire purchase creditors",
+        "displayOrder": 3
+      },
+      {
+        "id": "cl-5-4",
+        "key": "Levy Suspense",
+        "label": "Levy Suspense",
+        "section": "currentLiabilities",
+        "parentCategory": "Other current liabilities",
+        "description": "Levy suspense",
+        "displayOrder": 4
+      },
+      {
+        "id": "cl-5-5",
+        "key": "Provision for Taxation",
+        "label": "Provision for Taxation",
+        "section": "currentLiabilities",
+        "parentCategory": "Other current liabilities",
+        "description": "Provision for taxation",
+        "displayOrder": 5
+      },
+      {
+        "id": "cl-5-6",
+        "key": "Sales Tax Payable",
+        "label": "Sales Tax Payable",
+        "section": "currentLiabilities",
+        "parentCategory": "Other current liabilities",
+        "description": "Sales tax payable",
+        "displayOrder": 6
+      },
+      {
+        "id": "cap-1",
+        "key": "Capital",
+        "label": "Capital",
+        "section": "capital",
+        "parentCategory": null,
+        "description": "Dividend Paid, Share Capital",
+        "displayOrder": 1
+      },
+      {
+        "id": "cap-1-1",
+        "key": "Dividend Paid",
+        "label": "Dividend Paid",
+        "section": "capital",
+        "parentCategory": "Capital",
+        "description": "Dividend paid",
+        "displayOrder": 1
+      },
+      {
+        "id": "cap-1-2",
+        "key": "Share Capital",
+        "label": "Share Capital",
+        "section": "capital",
+        "parentCategory": "Capital",
+        "description": "Share capital",
+        "displayOrder": 2
+      },
+      {
+        "id": "cap-2",
+        "key": "Profit/Loss appropriation account",
+        "label": "Profit/Loss appropriation account",
+        "section": "capital",
+        "parentCategory": null,
+        "description": "Net profit, Retained Earning",
+        "displayOrder": 2
+      },
+      {
+        "id": "cap-2-1",
+        "key": "Net profit",
+        "label": "Net profit",
+        "section": "capital",
+        "parentCategory": "Profit/Loss appropriation account",
+        "description": "Net profit",
+        "displayOrder": 1
+      },
+      {
+        "id": "cap-2-2",
+        "key": "Retained Earning",
+        "label": "Retained Earning",
+        "section": "capital",
+        "parentCategory": "Profit/Loss appropriation account",
+        "description": "Retained earning",
+        "displayOrder": 2
+      },
+      {
+        "id": "cap-3",
+        "key": "Reserve account",
+        "label": "Reserve account",
+        "section": "capital",
+        "parentCategory": null,
+        "description": "Revaluation Capital Reserve",
+        "displayOrder": 3
+      },
+      {
+        "id": "cap-3-1",
+        "key": "Revaluation Capital Reserve",
+        "label": "Revaluation Capital Reserve",
+        "section": "capital",
+        "parentCategory": "Reserve account",
+        "description": "Revaluation capital reserve",
+        "displayOrder": 1
+      },
+      {
+        "id": "ltl-1",
+        "key": "Long term liabilities",
+        "label": "Long term liabilities",
+        "section": "longTermLiabilities",
+        "parentCategory": null,
+        "description": "Deferred Taxation",
+        "displayOrder": 1
+      },
+      {
+        "id": "ltl-1-1",
+        "key": "Deferred Taxation",
+        "label": "Deferred Taxation",
+        "section": "longTermLiabilities",
+        "parentCategory": "Long term liabilities",
+        "description": "Deferred taxation",
+        "displayOrder": 1
+      }
+    ]
+  }
+]
+

@@ -19,8 +19,8 @@ const formCSchema = new mongoose.Schema({
   },
   registrationNumber: {
     type: String,
-    required: true,
-    trim: true
+    trim: true,
+    default: ''
   },
   taxFileNumber: {
     type: String,
@@ -33,7 +33,7 @@ const formCSchema = new mongoose.Schema({
   },
   registeredAddress: {
     type: String,
-    required: true
+    default: ''
   },
   
   // Basic Particulars (Items 1-20)

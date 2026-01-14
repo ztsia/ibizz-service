@@ -1,7 +1,19 @@
-const { body, param, query, validationResult } = require('express-validator');
+const { body, param, validationResult } = require('express-validator');
 const FormCService = require('../services/formCService');
-const { ApiResponse } = require('../utils/apiResponse');
+const FormCPdfService = require('../services/formCPdfService');
+const ApiResponse = require('../utils/apiResponse');
 const { ERROR_CODES } = require('../utils/errorCodes');
+const TaxFiling = require('../models/TaxFiling');
+const Client = require('../models/Client');
+
+// Try to use logger if available, otherwise use console
+let logger;
+try {
+  const loggerModule = require('../logger.js');
+  logger = loggerModule.logger || loggerModule.default?.logger || console;
+} catch (e) {
+  logger = console;
+}
 
 // Get all Form C records
 const getFormCs = async (req, res) => {
@@ -336,6 +348,148 @@ const getFormCByTaxFilingId = async (req, res) => {
   }
 };
 
+// Generate Form C PDF
+const generateFormCPdf = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.validationError(res, errors.array(), 'Validation failed');
+    }
+
+    const { taxFilingId } = req.body;
+
+    if (!taxFilingId) {
+      return ApiResponse.error(res, ERROR_CODES.BAD_REQUEST, 'taxFilingId is required');
+    }
+
+    // Get Form C by tax filing ID
+    let formC = await FormCService.getFormCByTaxFilingId(taxFilingId);
+    
+    // If Form C doesn't exist, create one automatically
+    if (!formC) {
+      logger.info(`📝 Form C not found for taxFilingId ${taxFilingId}, creating new Form C...`);
+      
+      // Get TaxFiling to extract clientId and taxYear
+      const taxFiling = await TaxFiling.findById(taxFilingId).lean();
+      if (!taxFiling) {
+        return ApiResponse.notFound(res, 'Tax Filing');
+      }
+
+      if (!taxFiling.clientId) {
+        return ApiResponse.error(res, ERROR_CODES.BAD_REQUEST, 'Tax Filing does not have an associated client');
+      }
+
+      // Extract clientId - handle both ObjectId and populated object cases
+      let clientId = taxFiling.clientId;
+      if (typeof clientId === 'object' && clientId !== null) {
+        clientId = clientId._id || clientId.toString();
+      }
+      clientId = clientId.toString();
+      
+      const taxYear = taxFiling.taxYear;
+
+      if (!taxYear) {
+        return ApiResponse.error(res, ERROR_CODES.BAD_REQUEST, 'Tax Filing does not have a tax year');
+      }
+
+      // Fetch client separately to ensure all fields are available (similar to notesToAccountPdfService)
+      const client = await Client.findById(clientId).lean();
+      if (!client) {
+        return ApiResponse.notFound(res, 'Client');
+      }
+
+      // Extract client information for Form C creation (similar to notesToAccountPdfService)
+      const step1 = client.step1 || {};
+      const companyName = client.companyName || client.name || step1.companyName || '';
+      const registrationNumber = client.companyRegistrationNumber || step1.companyRegistrationNumber || '';
+      const taxFileNumber = client.taxReferenceNo || step1.taxReferenceNo || '';
+      
+      // Get address - try multiple fields (createFormC will use businessAddress?.fullAddress || client.address)
+      let businessAddress = null;
+      if (client.address) {
+        const addressStr = typeof client.address === 'string' ? client.address : client.address.fullAddress || '';
+        if (addressStr) businessAddress = { fullAddress: addressStr };
+      } else if (step1.address) {
+        const addressStr = typeof step1.address === 'string' ? step1.address : step1.address.fullAddress || '';
+        if (addressStr) businessAddress = { fullAddress: addressStr };
+      } else if (client.registeredAddress) {
+        const addressStr = typeof client.registeredAddress === 'string' ? client.registeredAddress : client.registeredAddress.fullAddress || '';
+        if (addressStr) businessAddress = { fullAddress: addressStr };
+      }
+
+      // Create a new Form C with client information
+      try {
+        formC = await FormCService.createFormC({
+          taxFilingId,
+          clientId,
+          taxYear,
+          companyName,
+          registrationNumber,
+          businessAddress,
+          basicParticulars: {
+            companyName: companyName,
+            registrationNo: registrationNumber,
+            taxIdentificationNumber: taxFileNumber,
+          },
+        }, req.user.id);
+        
+        logger.info(`✅ Created new Form C with ID: ${formC._id}`);
+      } catch (createError) {
+        // If Form C already exists (by clientId and taxYear), try to find it by taxFilingId again
+        if (createError.message === 'FORM_C_ALREADY_EXISTS') {
+          formC = await FormCService.getFormCByTaxFilingId(taxFilingId);
+          if (!formC) {
+            // Try to find by clientId and taxYear instead
+            formC = await FormCService.getFormCByClientAndYear(
+              clientId,
+              taxYear,
+              req.user.role,
+              req.user.id
+            );
+            if (formC) {
+              // Update the taxFilingId if it's missing
+              const { FormCRepository } = require('../repositories');
+              const formCRepo = new FormCRepository();
+              await formCRepo.update(formC._id, { taxFilingId });
+              formC = await FormCService.getFormCByTaxFilingId(taxFilingId);
+            }
+          }
+        }
+        
+        if (!formC) {
+          throw createError;
+        }
+      }
+    }
+
+    if (!formC) {
+      return ApiResponse.notFound(res, 'Form C', 'Failed to create or retrieve Form C');
+    }
+
+    logger.info(`📄 Generating Form C PDF for Form C ID: ${formC._id}`);
+
+    // Generate PDF using the Form C PDF service
+    const pdfBuffer = await FormCPdfService.generateFormCPdf(formC._id.toString());
+
+    // Set response headers
+    const filename = `form-c_${new Date().toISOString().split('T')[0]}.pdf`;
+    
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Length', pdfBuffer.length);
+
+    // Send PDF buffer
+    res.send(pdfBuffer);
+  } catch (error) {
+    logger.error('❌ Error generating Form C PDF:', error);
+    return ApiResponse.internalError(
+      res,
+      error.message || 'Failed to generate Form C PDF',
+      process.env.NODE_ENV === 'production' ? null : error.stack
+    );
+  }
+};
+
 // Validation middleware
 const validateFormCCreation = [
   body('clientId').isMongoId().withMessage('Invalid client ID'),
@@ -380,6 +534,7 @@ module.exports = {
   getFormCStatistics,
   saveFormCMappingData,
   getFormCByTaxFilingId,
+  generateFormCPdf,
   validateFormCCreation,
   validateFormCUpdate,
   validateFormCId,

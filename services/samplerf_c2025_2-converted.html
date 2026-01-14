@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+  <title>SAMPLE COMPANY RETURN FORM FOR YEAR OF ASSESSMENT 2025</title>
+  <style type="text/css">
+    @page {
+      size: A4;
+      margin: 0;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      text-indent: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: Arial, sans-serif;
+      font-size: 9pt;
+      color: #000;
+      background: white;
+      margin: 0;
+      padding: 0;
+    }
+    
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 18mm 15mm;
+      page-break-after: always;
+      position: relative;
+      background: white;
+      margin: 0 auto;
+    }
+    
+    .page:last-child {
+      page-break-after: avoid;
+    }
+    
+    /* Watermark */
+    .watermark {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-45deg);
+      font-size: 80pt;
+      font-weight: bold;
+      color: rgba(180, 180, 180, 0.2);
+      letter-spacing: 8px;
+      z-index: 0;
+      white-space: nowrap;
+      pointer-events: none;
+      font-family: Arial, sans-serif;
+    }
+    
+    /* LHDN Logo */
+    .lhdn-logo {
+      position: absolute;
+      top: 18mm;
+      right: 15mm;
+      width: 50mm;
+      height: auto;
+      text-align: center;
+      z-index: 1;
+    }
+    
+    .lhdn-logo img {
+      width: 100%;
+      height: auto;
+      display: block;
+      max-width: 50mm;
+    }
+    
+    /* Cover Page Styles */
+    .cover-header {
+      text-align: center;
+      margin-top: 25mm;
+      position: relative;
+      z-index: 1;
+    }
+    
+    .cover-sample {
+      font-size: 42pt;
+      font-weight: bold;
+      letter-spacing: 10px;
+      margin-bottom: 12mm;
+      color: #000;
+    }
+    
+    .cover-title {
+      font-size: 18pt;
+      font-weight: bold;
+      line-height: 1.5;
+      letter-spacing: 0.5px;
+      color: #000;
+    }
+    
+    .reminder-box {
+      border: 2px solid #000;
+      padding: 8mm;
+      margin-top: 12mm;
+      font-size: 8.5pt;
+      line-height: 1.5;
+      position: relative;
+      z-index: 1;
+      background: white;
+    }
+    
+    .reminder-title {
+      font-size: 11pt;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 6mm;
+    }
+    
+    .reminder-item {
+      margin-bottom: 4mm;
+    }
+    
+    .reminder-sub {
+      margin-left: 8mm;
+      margin-top: 2mm;
+    }
+    
+    .reminder-bullet {
+      margin-left: 12mm;
+      text-indent: -4mm;
+      padding-left: 4mm;
+    }
+    
+    /* Form Header */
+    .form-header {
+      text-align: center;
+      border-bottom: 2px solid #000;
+      padding-bottom: 5mm;
+      margin-bottom: 6mm;
+      position: relative;
+    }
+    
+    .form-org {
+      font-size: 9pt;
+      font-weight: bold;
+      margin-bottom: 1mm;
+    }
+    
+    .form-title {
+      font-size: 10pt;
+      font-weight: bold;
+      margin-bottom: 1mm;
+    }
+    
+    .form-section {
+      font-size: 8pt;
+      margin-bottom: 1mm;
+    }
+    
+    .form-prescribed {
+      font-size: 7pt;
+      font-style: italic;
+      margin-top: 2mm;
+    }
+    
+    .form-box {
+      position: absolute;
+      top: 0;
+      right: 0;
+      border: 2px solid #000;
+      padding: 3mm 8mm;
+      text-align: center;
+    }
+    
+    .form-box-label {
+      font-size: 8pt;
+    }
+    
+    .form-box-code {
+      font-size: 20pt;
+      font-weight: bold;
+      letter-spacing: 2px;
+      margin: 2mm 0;
+    }
+    
+    .form-box-year-label {
+      font-size: 7pt;
+      margin-top: 2mm;
+    }
+    
+    .form-box-year {
+      font-size: 14pt;
+      font-weight: bold;
+    }
+    
+    /* Section Headers */
+    .section-header {
+      background-color: #000;
+      color: #fff;
+      font-weight: bold;
+      font-size: 8.5pt;
+      padding: 2mm 3mm;
+      margin: 4mm 0 3mm 0;
+      text-align: center;
+    }
+    
+    /* Page Header */
+    .page-header {
+      font-size: 8pt;
+      margin-bottom: 4mm;
+      padding-bottom: 2mm;
+      border-bottom: 1px solid #000;
+    }
+    
+    /* Tables */
+    .form-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 7.5pt;
+      margin-bottom: 3mm;
+    }
+    
+    .form-table td {
+      border: 0.5pt solid #000;
+      padding: 2mm;
+      vertical-align: top;
+    }
+    
+    .form-table th {
+      border: 0.5pt solid #000;
+      padding: 2mm;
+      background-color: #e8e8e8;
+      font-weight: bold;
+      text-align: center;
+    }
+    
+    /* Basic Particulars Columns */
+    .col-num {
+      width: 5%;
+      text-align: center;
+      font-weight: bold;
+      background-color: #f5f5f5;
+    }
+    
+    .col-desc {
+      width: 58%;
+    }
+    
+    .col-value {
+      width: 22%;
+      background-color: #fff;
+    }
+    
+    .col-note {
+      width: 15%;
+      font-size: 6.5pt;
+      color: #444;
+    }
+    
+    /* Part A Columns */
+    .col-item {
+      width: 58%;
+    }
+    
+    .col-code {
+      width: 6%;
+      text-align: center;
+      font-weight: bold;
+      background-color: #f0f0f0;
+    }
+    
+    .col-ref {
+      width: 14%;
+      text-align: center;
+      font-size: 6.5pt;
+      background-color: #f8f8f8;
+    }
+    
+    .col-amount {
+      width: 22%;
+      text-align: right;
+      padding-right: 3mm;
+    }
+    
+    .col-amount-rm {
+      width: 10%;
+      text-align: left;
+      padding-left: 2mm;
+      font-weight: bold;
+    }
+    
+    .col-amount-sen {
+      width: 12%;
+      text-align: right;
+      padding-right: 3mm;
+    }
+    
+    .row-total {
+      font-weight: bold;
+      background-color: #e8e8e8;
+    }
+    
+    /* Part B Table */
+    .b2-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 2mm 0;
+      font-size: 7pt;
+    }
+    
+    .b2-table td {
+      border: 0.5pt solid #666;
+      padding: 2mm;
+      text-align: center;
+    }
+    
+    .b2-table th {
+      background-color: #e8e8e8;
+      font-weight: bold;
+      border: 0.5pt solid #666;
+      padding: 2mm;
+    }
+    
+    .b2-amount {
+      text-align: right;
+      padding-right: 3mm;
+    }
+    
+    /* Page Number */
+    .page-number {
+      position: absolute;
+      bottom: 10mm;
+      right: 15mm;
+      font-size: 8pt;
+      font-weight: bold;
+    }
+    
+    /* Helper Classes */
+    .bold {
+      font-weight: bold;
+    }
+    
+    .center {
+      text-align: center;
+    }
+    
+    .right {
+      text-align: right;
+    }
+    
+    /* Print Styles */
+    @media print {
+      .page {
+        margin: 0;
+        page-break-after: always;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<!-- PAGE 1: Cover Page with Important Reminder -->
+<div class="page">
+  <div class="watermark">FOR REFERENCE ONLY</div>
+  
+  <div class="lhdn-logo">
+    <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAu4AAADqCAYAAAD9E8D1AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAgAElEQVR4nOzdeWBkVZkw/OfcfauqVKWqUkllrVQ6Se8gqICKIoovrjPuOuI2KrIpAiJuqCCyiMjouM2Mo+goOu64vwoizAhC72m66U4qW2Wtfb91t/P+0XX7qy+mu5Ne7G76+f3Xueeec+5JpfvJ0889h1BK4WhQSoEQclT3Hqqv1fZ5vOcAAMv2d7TzO96ax19uToebX/PzrfQ5juV5l957pLmtdpyjeZ6V9Ll0zu4Yy/35SP2sZg0OxzCM0J49e+7XNG1LLBb7sDuHQ33vDzXOcvNf6efocD8DK1mXI92/krEPZ6Xfm5Xcf6Tv39F8LlbymVjpcx6vvyuP588NwMp+LprbreZ7tty9h1uHo/3ZW/r9WDq/I/1suI7m77ojzXEln8sjfY9Xu25HM8+VOJGfx9WOc6L+XT+e/36upO1KPz/Hc56rGX+l/RzL/Fb7eT/Sfasdf6X9H+76SsZjjmk2CKETqlAoPHfLli1bAMDOZDKvopRyJ3tOCCGEEDo5MHBH6BREKYWZmZkrRkZGfhmNRn8OAM/xer2PMwxjney5IYQQQujkwOwdQqcgx3HEycnJT4iiOJ9Op6/gOI7U6/X2oy1tQwghhNDpDzPuCJ2CWJatDw8PvzUUCt1PCPmfarUK9Xq9C0tlEEIIo [... truncated for brevity]" alt="LHDN Malaysia"/>
+  </div>
+  
+  <div class="cover-header">
+    <div class="cover-sample">SAMPLE</div>
+    <div class="cover-title">
+      COMPANY RETURN FORM FOR<br/>
+      YEAR OF ASSESSMENT 2025
+    </div>
+  </div>
+  
+  <div class="reminder-box">
+    <div class="reminder-title">IMPORTANT REMINDER</div>
+    
+    <div class="reminder-item">
+      <strong>1)</strong> Due date to furnish return form and pay the tax or balance of tax payable: <strong>7 months from the close of the accounting period.</strong>
+    </div>
+    
+    <div class="reminder-item">
+      <strong>2)</strong> This sample form is provided for reference and learning purposes.
+    </div>
+    
+    <div class="reminder-item">
+      <strong>3)</strong> This sample form <strong>CANNOT</strong> be used for the purpose of submission to Inland Revenue Board of Malaysia (IRBM).
+    </div>
+    
+    <div class="reminder-item">
+      <strong>4)</strong> In accordance with the provision of the Income Tax Act 1967 (ITA 1967), a company shall:
+      <div class="reminder-sub">
+        <strong>a)</strong> <strong>furnish a return on an electronic medium or by way of electronic transmission</strong> [subsection 77A(1A)] with effect from the Year of Assessment 2014;
+      </div>
+      <div class="reminder-sub">
+        <strong>b)</strong> declare its income in the return form based on <strong>financial statements</strong> made in accordance with any written law [subsection 77A(4)]; and
+      </div>
+      <div class="reminder-sub">
+        <strong>c)</strong> furnish <strong>correct particulars</strong> in the return form [paragraph 77A(3)(b) and paragraph 120(1)(h)].
+      </div>
+    </div>
+    
+    <div class="reminder-item">
+      <strong>5)</strong> Submission through e-Filing (e-C) shall be made via https://mytax.hasil.gov.my.
+    </div>
+    
+    <div class="reminder-item">
+      <strong>6)</strong> A company may be liable to an action under section 112 ITA 1967 for failure to furnish a return on or before the due date for submission.
+    </div>
+    
+    <div class="reminder-item">
+      <strong>7)</strong> An increase in tax of <strong>10%</strong> under subsection 103(3) ITA 1967 shall be imposed for failure to pay the tax or balance of tax payable on or before the due date for submission.
+    </div>
+    
+    <div class="reminder-item">
+      <strong>8)</strong> Method of payment for tax or balance of tax payable:
+      <div class="reminder-sub">
+        <strong>a)</strong> <strong>Payment</strong> using <strong>Bill Number</strong> can be made as follows:
+        <div class="reminder-bullet">• ByrHASiL service at https://byrhasil.hasil.gov.my</div>
+        <div class="reminder-bullet">• Appointed commercial banks by IRBM – information is available at https://www.hasil.gov.my</div>
+        <div class="reminder-bullet">• Using the Virtual Account (VA) number generated by e-TT at https://ett.hasil.gov.my</div>
+        <div class="reminder-bullet">• Using a credit card/debit card at the Revenue Management Centre Kuala Lumpur</div>
+        <div class="reminder-bullet">• Pos Malaysia Berhad counter</div>
+      </div>
+      <div class="reminder-sub">
+        <strong>b)</strong> For payment purposes, please make sure <strong>the correct bill number is used</strong>. Taxpayers may print the payment slips and scan the QR code on the payment slips as a reference when payment is made.
+      </div>
+    </div>
+    
+    <div class="reminder-item">
+      <strong>9)</strong> Pursuant to section 89 ITA 1967, a change of address must be notified to IRBM within 3 months of the change. Notification can be made online by using e-Kemaskini for Company through MyTax. Please access via https://mytax.hasil.gov.my.
+    </div>
+    
+    <div class="reminder-item">
+      <strong>10)</strong> For further information, please contact HASiL Contact Centre: <strong>03-89111000 (Local)/603-89111000 (Overseas)</strong>
+    </div>
+  </div>
+  
+  <div class="page-number">1</div>
+</div>
+
+<!-- PAGE 2: Form C with Basic Particulars, Part A, and Part B -->
+<div class="page">
+  <div class="watermark">FOR REFERENCE ONLY</div>
+  
+  <div class="lhdn-logo">
+    <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAu4AAADqCAYAAAD9E8D1AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAgAElEQVR4nOzdeWBkVZkw/OfcfauqVKWqUkllrVQ6Se8gqICKIoovrjPuOuI2KrIpAiJuqCCyiMjouM2Mo+goOu64vwoizAhC72m66U4qW2Wtfb91t/P+0XX7qy+mu5Ne7G76+f3Xueeec+5JpfvJ0889h1BK4WhQSoEQclT3Hqqv1fZ5vOcAAMv2d7TzO96ax19uToebX/PzrfQ5juV5l957pLmtdpyjeZ6V9Ll0zu4Yy/35SP2sZg0OxzCM0J49e+7XNG1LLBb7sDuHQ33vDzXOcvNf6efocD8DK1mXI92/krEPZ6Xfm5Xcf6Tv39F8LlbymVjpcx6vvyuP588NwMp+LprbreZ7tty9h1uHo/3ZW/r9WDq/I/1suI7m77ojzXEln8sjfY9Xu25HM8+VOJGfx9WOc6L+XT+e/36upO1KPz/Hc56rGX+l/RzL/Fb7eT/Sfasdf6X9H+76SsZjjmk2CKETqlAoPHfLli1bAMDOZDKvopRyJ3tOCCGEEDo5MHBH6BREKYWZmZkrRkZGfhmNRn8OAM/xer2PMwxjney5IYQQQujkwOwdQqcgx3HEycnJT4iiOJ9Op6/gOI7U6/X2oy1tQwghhNDpDzPuCJ2CWJatDw8PvzUUCt1PCPmfarUK9Xq9C0tlEEIIo [... truncated for brevity]" alt="LHDN Malaysia"/>
+  </div>
+  
+  <div class="form-header">
+    <div class="form-org">INLAND REVENUE BOARD OF MALAYSIA</div>
+    <div class="form-title">COMPANY RETURN FORM</div>
+    <div class="form-section">UNDER SECTION 77A OF THE INCOME TAX ACT 1967</div>
+    <div class="form-prescribed">This form is prescribed under section 152 of the Income Tax Act 1967</div>
+    
+    <div class="form-box">
+      <div class="form-box-label">Form</div>
+      <div class="form-box-code">C</div>
+      <div class="form-box-year-label">YEAR OF ASSESSMENT</div>
+      <div class="form-box-year">2025</div>
+      <div class="form-box-year-label" style="font-size: 6pt; margin-top: 1mm;">CPS-Pin. 2025</div>
+    </div>
+  </div>
+  
+  <div class="section-header">BASIC PARTICULARS</div>
+  
+  <table class="form-table">
+    <tr>
+      <td class="col-num">1</td>
+      <td class="col-desc">Name of company</td>
+      <td class="col-value" colspan="2"></td>
+    </tr>
+    <tr>
+      <td class="col-num">2</td>
+      <td class="col-desc">Reference no. (registration no.)</td>
+      <td class="col-value"></td>
+      <td class="col-num">3</td>
+    </tr>
+    <tr>
+      <td class="col-num"></td>
+      <td class="col-desc">Tax Identification No. (TIN)</td>
+      <td class="col-value"></td>
+      <td class="col-num"><strong>C</strong></td>
+    </tr>
+    <tr>
+      <td class="col-num">4</td>
+      <td class="col-desc">Incorporated in Malaysia</td>
+      <td class="col-value"></td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">5</td>
+      <td class="col-desc">Labuan entity's TIN</td>
+      <td class="col-value"></td>
+      <td class="col-num"><strong>LE</strong></td>
+    </tr>
+    <tr>
+      <td class="col-num">6</td>
+      <td class="col-desc">Country of residence</td>
+      <td class="col-value"></td>
+      <td class="col-note">(Use country code)</td>
+    </tr>
+    <tr>
+      <td class="col-num">7</td>
+      <td class="col-desc">Employer's TIN</td>
+      <td class="col-value"></td>
+      <td class="col-num"><strong>E</strong></td>
+    </tr>
+    <tr>
+      <td class="col-num">8</td>
+      <td class="col-desc">Status of business</td>
+      <td class="col-value"></td>
+      <td class="col-note">1 = In operation<br/>2 = Dormant<br/>3 = In the process of winding up</td>
+    </tr>
+    <tr>
+      <td class="col-num">9</td>
+      <td class="col-desc">Commencement date of operations (dd/mm/yyyy)</td>
+      <td class="col-value" colspan="2"></td>
+    </tr>
+    <tr>
+      <td class="col-num">10</td>
+      <td class="col-desc">Accounting period</td>
+      <td class="col-value">from (dd/mm/yyyy)</td>
+      <td class="col-note">to (dd/mm/yyyy)</td>
+    </tr>
+    <tr>
+      <td class="col-num">11</td>
+      <td class="col-desc">Basis period</td>
+      <td class="col-value">from (dd/mm/yyyy)</td>
+      <td class="col-note">to (dd/mm/yyyy)</td>
+    </tr>
+    <tr>
+      <td class="col-num">12</td>
+      <td class="col-desc">Company with paid-up ordinary share capital not exceeding RM2.5 million at the beginning of the basis period, gross income from all business sources not exceeding RM50 million and fulfills the requirements under paragraph 2B and 2C, Part 1, Schedule 1</td>
+      <td class="col-value"></td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">13</td>
+      <td class="col-desc">Company established for the issuance of asset-backed securities</td>
+      <td class="col-value"></td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">14</td>
+      <td class="col-desc">Company limited by guarantee</td>
+      <td class="col-value"></td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">15</td>
+      <td class="col-desc">Controlled company</td>
+      <td class="col-value"></td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">16</td>
+      <td class="col-desc">Foreign company without share capital</td>
+      <td class="col-value"></td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">17</td>
+      <td class="col-desc">Federal/State Statutory Body</td>
+      <td class="col-value"></td>
+      <td class="col-note">1 = Yes 2 = No</td>
+    </tr>
+    <tr>
+      <td class="col-num">18</td>
+      <td class="col-desc">Permanent Establishment in Malaysia</td>
+      <td class="col-value"></td>
+      <td class="col-note">1 = Yes 2 = No<br/>3 = Not relevant</td>
+    </tr>
+    <tr>
+      <td class="col-num">19</td>
+      <td class="col-desc">Substantial change in shareholding and subsection 44(5A) applies</td>
+      <td class="col-value"></td>
+      <td class="col-note">1 = Yes 2 = No<br/>3 = Not relevant</td>
+    </tr>
+    <tr>
+      <td class="col-num">20</td>
+      <td class="col-desc">Claim/Surrender loss under the Group Relief provision<br/>[If claiming, submit Form C (RK-T); If surrendering, submit Form C (RK-S)]</td>
+      <td class="col-value"></td>
+      <td class="col-note">1 = Claim<br/>2 = Surrender<br/>3 = Not relevant</td>
+    </tr>
+  </table>
+  
+  <div class="section-header" style="margin-top: 4mm;">PART A: STATUTORY INCOME, TOTAL INCOME AND CHARGEABLE INCOME</div>
+  
+  <table class="form-table">
+    <tr>
+      <td class="col-item">Aggregate statutory income from sources of business(es) and partnership(s) in Malaysia (Fill in the required appendix)</td>
+      <td class="col-code">A1</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">Aggregate statutory income from sources of business(es) and partnership(s) outside Malaysia received in Malaysia (Fill in the required appendix)</td>
+      <td class="col-code">A2</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">AGGREGATE STATUTORY INCOME FROM BUSINESSES AND PARTNERSHIPS (A1 + A2)</td>
+      <td class="col-code">A3</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">LESS: Business losses brought forward (Restricted to A3)</td>
+      <td class="col-code">A4</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">TOTAL (A3 – A4)</td>
+      <td class="col-code">A5</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">Aggregate of other statutory income from sources in Malaysia (Fill in the required appendix) – Dividends, interest, discounts, rents, royalties, premiums and other income and additions pursuant to paragraph 43(1)(c)</td>
+      <td class="col-code">A6</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">Aggregate of other statutory income from sources outside Malaysia received in Malaysia [If 6 = MYS] (Fill in the required appendix) – Dividends, interest, discounts, rents, royalties, premiums, capital gains and other income</td>
+      <td class="col-code">A7</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">AGGREGATE STATUTORY INCOME FROM OTHER SOURCES (A6 + A7)</td>
+      <td class="col-code">A8</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">AGGREGATE INCOME (A5 + A8)</td>
+      <td class="col-code">A9</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">LESS: Current year business losses (Restricted to A9)</td>
+      <td class="col-code">A10</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">Prospecting expenditure under schedule 4/pre-operational business expenditure under schedule 4B/permitted expenses under section 60F or 60H (Fill in the required appendix)</td>
+      <td class="col-code">A11</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">Approved donations/gifts/contributions (Fill in the required appendix)</td>
+      <td class="col-code">A12</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">Zakat perniagaan (Restricted to 2.5% of A9)</td>
+      <td class="col-code">A13</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">DEFINED AGGREGATE INCOME [A9 – (A10 to A13)]</td>
+      <td class="col-code">A14</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">LESS: Claim for loss under Group Relief provision</td>
+      <td class="col-code">A15</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">TOTAL INCOME (A14 – A15) (Enter '0' if value is negative)</td>
+      <td class="col-code">A16</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">TAXABLE PIONEER INCOME</td>
+      <td class="col-code">A17</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">CHARGEABLE INCOME (A16 + A17)</td>
+      <td class="col-code">A18</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">CHARGEABLE INCOME OF FOREIGN FUND MANAGEMENT (section 60G)</td>
+      <td class="col-code">A19</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">CHARGEABLE INCOME OF APPROVED INCENTIVE SCHEME (section 65B)</td>
+      <td class="col-code">A20</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+  </table>
+  
+  <div class="section-header" style="margin-top: 4mm;">PART B: TAX PAYABLE/REPAYABLE AND STATUS OF TAX</div>
+  
+  <table class="form-table">
+    <tr class="row-total">
+      <td class="col-item">TOTAL CHARGEABLE INCOME [From (A18 to A20)]</td>
+      <td class="col-code">B1</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item" colspan="5">
+        <strong>Apportionment of Chargeable Income</strong>
+        <table class="b2-table">
+          <tr>
+            <th style="width: 50%;">Amount</th>
+            <th style="width: 20%;">Rate (%)</th>
+            <th style="width: 30%;">Income Tax</th>
+          </tr>
+          <tr>
+            <td class="b2-amount"></td>
+            <td>15</td>
+            <td class="b2-amount"></td>
+          </tr>
+          <tr>
+            <td class="b2-amount"></td>
+            <td>17</td>
+            <td class="b2-amount"></td>
+          </tr>
+          <tr>
+            <td class="b2-amount"></td>
+            <td>24</td>
+            <td class="b2-amount"></td>
+          </tr>
+          <tr>
+            <td class="b2-amount"></td>
+            <td>&lt;A20&gt;</td>
+            <td class="b2-amount"></td>
+          </tr>
+          <tr>
+            <td class="b2-amount"></td>
+            <td></td>
+            <td class="b2-amount"></td>
+          </tr>
+          <tr>
+            <td class="b2-amount"></td>
+            <td></td>
+            <td class="b2-amount"></td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">TOTAL INCOME TAX CHARGED (B2a to B2f)</td>
+      <td class="col-code">B3</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">LESS: Tax reduction on income derived from exploration and exploitation of petroleum in a Joint Development Area</td>
+      <td class="col-code">B4</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">Section 6D rebate (Up to RM20,000, restricted to B3)</td>
+      <td class="col-code">B5</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">TOTAL (B3 – B4 – B5) (Enter '0' if value is negative)</td>
+      <td class="col-code">B6</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">LESS: Section 110B tax deduction</td>
+      <td class="col-code">B7</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">Section 110 tax deduction (others) (Fill in the required appendix)</td>
+      <td class="col-code">B8</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">Section 132 tax relief and Section 133 tax relief (Restricted to B3)</td>
+      <td class="col-code">B9</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">TAX PAYABLE [B6 – (B7 + B8 + B9)]</td>
+      <td class="col-code">B10</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">OR: TAX REPAYABLE [(B7 + B8 + B9) – B6]</td>
+      <td class="col-code">B11</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">LESS: Instalments paid pursuant to section 107C provision</td>
+      <td class="col-code">B12a</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr>
+      <td class="col-item">Instalments paid pursuant to paragraph 107A(1)(a) provision</td>
+      <td class="col-code">B12b</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+    <tr class="row-total">
+      <td class="col-item">Balance of tax payable [B10 – (B12a + B12b)]/Tax paid in excess [(B12a + B12b) – B10]</td>
+      <td class="col-code">B13</td>
+      <td class="col-ref"></td>
+      <td class="col-amount-rm">RM</td>
+      <td class="col-amount-sen">.00</td>
+    </tr>
+  </table>
+  
+  <div style="position: absolute; bottom: 8mm; right: 15mm; font-size: 7pt;">
+    <span style="font-size: 8pt;">▲</span> (Enter 'X' if tax paid in excess)
+  </div>
+  
+  <div class="page-number">2</div>
+</div>
+
+</body>
+</html>

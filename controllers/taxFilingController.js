@@ -54,13 +54,14 @@ const getTaxFilings = ApiResponse.asyncHandler(async (req, res, next) => {
     filingType: req.query.filingType,
     filingStatus: req.query.filingStatus,
     submissionStatus: req.query.submissionStatus,
-    search: req.query.search
+    search: req.query.search,
+    clientName: req.query.clientName
   };
 
   const pagination = { page, limit };
 
   const result = await TaxFilingService.getTaxFilings(filters, pagination, req.user.role, req.user.id);
-  
+
   return ApiResponse.paginated(res, result.taxFilings, result.pagination, 'Tax filings retrieved successfully');
 });
 
@@ -101,6 +102,15 @@ const updateTaxFiling = ApiResponse.asyncHandler(async (req, res, next) => {
     }
     if (error.message === 'TAX_FILING_ALREADY_SUBMITTED') {
       return ApiResponse.error(res, ERROR_CODES.INVALID_OPERATION, 'Cannot update submitted tax filing');
+    }
+    if (error.message === 'CLIENT_ID_CANNOT_BE_UPDATED') {
+      return ApiResponse.error(res, ERROR_CODES.INVALID_OPERATION, 'Client ID cannot be updated');
+    }
+    if (error.message === 'TAX_YEAR_CANNOT_BE_UPDATED') {
+      return ApiResponse.error(res, ERROR_CODES.INVALID_OPERATION, 'Tax year cannot be updated');
+    }
+    if (error.message === 'CLIENT_ID_MISMATCH') {
+      return ApiResponse.error(res, ERROR_CODES.VALIDATION_ERROR, 'Client ID in update data does not match the tax filing\'s client ID');
     }
     throw error;
   }

@@ -1,0 +1,103 @@
+{
+    "_id": {
+        "$oid": "6960670ef184020ee9380817"
+    },
+    "id": "other_income_form",
+    "yearOfAssessment": 2026,
+    "formName": "Other Income",
+    "pages": [
+        {
+            "id": "page_main",
+            "title": "Other Income",
+            "sections": [
+                {
+                    "part": "header_info",
+                    "title": "Company Information",
+                    "fields": [
+                        {
+                            "id": "company_no",
+                            "label": "Company No.",
+                            "inputType": "text",
+                            "readonly": true,
+                            "formula": "client.registrationNumber"
+                        },
+                        {
+                            "id": "company_name",
+                            "label": "Name",
+                            "inputType": "text",
+                            "readonly": true,
+                            "formula": "client.companyName"
+                        },
+                        {
+                            "id": "nature_of_business",
+                            "label": "Nature of Business",
+                            "inputType": "text",
+                            "readonly": true,
+                            "formula": "client.businessNature"
+                        }
+                    ],
+                    "columns": 3
+                },
+                {
+                    "part": "other_income_list_part",
+                    "title": "Other Income List",
+                    "fields": [
+                        {
+                            "id": "total_gross_other_income_received",
+                            "label": "Total gross other income received",
+                            "inputType": "currency",
+                            "readonly": true,
+                            "formula": "SUM(other_income_list_data, 'gross_other_income_received')"
+                        },
+                        {
+                            "id": "total_adjusted_income",
+                            "label": "Total Adjusted income from other income (RM)",
+                            "inputType": "currency",
+                            "readonly": true,
+                            "formula": "SUM(other_income_list_data, 'amount')"
+                        },
+                        {
+                            "id": "other_income_list",
+                            "label": "other-income",
+                            "inputType": "lookup",
+                            "lookupSlug": "other-income",
+                            "addForm": "other_income_add_form",
+                            "columns": [
+                                {
+                                    "key": "description",
+                                    "label": "Description",
+                                    "type": "text",
+                                    "required": true
+                                },
+                                {
+                                    "key": "amount",
+                                    "label": "Adjusted Income (RM)",
+                                    "type": "currency",
+                                    "required": true
+                                },
+                                {
+                                    "key": "addition_43_1_c",
+                                    "label": "Addition under 43(1)(c)",
+                                    "type": "text"
+                                }
+                            ],
+                            "defaultValue": [
+                                1,
+                                2,
+                                3
+                            ]
+                        }
+                    ],
+                    "columns": 2
+                }
+            ]
+        }
+    ],
+    "createdAt": {
+        "$date": "2025-12-15T06:11:54.335Z"
+    },
+    "updatedAt": {
+        "$date": "2025-12-15T06:11:54.335Z"
+    },
+    "__v": 0
+}
