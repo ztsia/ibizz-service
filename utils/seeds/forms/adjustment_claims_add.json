@@ -1,0 +1,158 @@
+{
+  "_id": {
+    "$oid": "693fa6aaee1a6b6350f83e8d"
+  },
+  "id": "adjustment_item_form",
+  "yearOfAssessment": 2025,
+  "formName": "Add Adjustment/Claim",
+  "pages": [
+    {
+      "id": "page_item",
+      "title": "Item Details",
+      "sections": [
+        {
+          "part": "item_info",
+          "title": "Item Information",
+          "fields": [
+            {
+              "id": "type",
+              "label": "Type",
+              "inputType": "select",
+              "options": [
+                {
+                  "label": "Disallowable Loss",
+                  "value": "disallowable_loss"
+                },
+                {
+                  "label": "Non-Taxable Gain",
+                  "value": "non_taxable_gain"
+                },
+                {
+                  "label": "Chargeable Gain not in P&L",
+                  "value": "chargeable_gain_not_in_pnl"
+                },
+                {
+                  "label": "Allowable Expenses not in P&L",
+                  "value": "allowable_expenses_not_in_pnl"
+                },
+                {
+                  "label": "Disallowable Expenses",
+                  "value": "disallowable_expenses"
+                },
+                {
+                  "label": "Claim on Deduction",
+                  "value": "claim_on_deduction"
+                }
+              ],
+              "required": true
+            },
+            {
+              "id": "type_of_tax_exempt",
+              "label": "Type of Tax Exempt",
+              "inputType": "lookup_select",
+              "show_if": {
+                "fieldId": "type",
+                "operator": "equals",
+                "value": "non_taxable_gain"
+              },
+              "lookupSlug": "lookup_non_taxable_gain",
+              "fetchFromGenericService": true,
+              "displayFormat": "{code} - {type_of_tax_exempt_income}",
+              "valueFormat": "{code} - {type_of_tax_exempt_income}",
+              "itemFilter": {
+                "operator": "and",
+                "conditions": [
+                  {
+                    "fieldId": "selectedAccountingPeriod.accountingPeriod.endDate",
+                    "operator": "gte",
+                    "valueFromField": "start_date"
+                  },
+                  {
+                    "fieldId": "selectedAccountingPeriod.accountingPeriod.endDate",
+                    "operator": "lte",
+                    "valueFromField": "end_date"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "claim_type",
+              "label": "Claim Type",
+              "inputType": "lookup_select",
+              "show_if": {
+                "fieldId": "type",
+                "operator": "equals",
+                "value": "claim_on_deduction"
+              },
+              "required": true,
+              "lookupSlug": "lookup_claim_section",
+              "fetchFromGenericService": true,
+              "displayFormat": "{section_number} - {section_title}",
+              "valueFormat": "{section_number} - {section_title}"
+            },
+            {
+              "id": "description",
+              "label": "Code",
+              "inputType": "lookup_select",
+              "show_if": {
+                "fieldId": "type",
+                "operator": "equals",
+                "value": "claim_on_deduction"
+              },
+              "required": true,
+              "lookupSlug": "lookup_claim_code",
+              "fetchFromGenericService": true,
+              "displayFormat": "{code} - {type_of_expenditure}",
+              "valueFormat": "{code} - {type_of_expenditure}",
+              "itemFilter": {
+                "operator": "and",
+                "conditions": [
+                  {
+                    "fieldId": "claim_type",
+                    "operator": "startsWith",
+                    "valueFromField": "section_number"
+                  },
+                  {
+                    "fieldId": "selectedAccountingPeriod.accountingPeriod.endDate",
+                    "operator": "gte",
+                    "valueFromField": "start_date"
+                  },
+                  {
+                    "fieldId": "selectedAccountingPeriod.accountingPeriod.endDate",
+                    "operator": "lte",
+                    "valueFromField": "end_date"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "description",
+              "label": "Description",
+              "inputType": "text",
+              "show_if": {
+                "fieldId": "type",
+                "operator": "not_equals",
+                "value": "claim_on_deduction"
+              },
+              "required": true
+            },
+            {
+              "id": "amount",
+              "label": "Amount",
+              "inputType": "currency",
+              "required": true
+            }
+          ],
+          "columns": 2
+        }
+      ]
+    }
+  ],
+  "createdAt": {
+    "$date": "2025-12-15T06:11:54.078Z"
+  },
+  "updatedAt": {
+    "$date": "2025-12-15T06:11:54.078Z"
+  },
+  "__v": 0
+}   

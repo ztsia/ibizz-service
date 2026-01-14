@@ -1,0 +1,171 @@
+{
+    "_id": {
+        "$oid": "695e1f64b4a0e2c669d36be0"
+    },
+    "slug": "lookup_incentive_code",
+    "title": "Incentive Code",
+    "columns_schema": [],
+    "rows": [
+        {
+            "code": 401,
+            "description": "Pioneer income/Portion of pioneer income",
+            "references": [
+                "Promotion of Investment Act 1986 (PIA 1986)"
+            ],
+            "categories_entitled_to_claim": [
+                "Company",
+                "Agro-based co-operative society",
+                "Farmer's association",
+                "Fishermen's association",
+                "Partnership/Association – solely engaged in agriculture",
+                "Sole proprietorship – solely engaged in agriculture"
+            ]
+        },
+        {
+            "code": 403,
+            "description": "Income exempted under subsection 60A(2)",
+            "references": [
+                "ITA 1967"
+            ],
+            "categories_entitled_to_claim": [
+                "Insurance Company"
+            ]
+        },
+        {
+            "code": 404,
+            "description": "Income exempted under subsection 60B(2)",
+            "references": [
+                "ITA 1967"
+            ],
+            "categories_entitled_to_claim": [
+                "Insurance Company"
+            ]
+        },
+        {
+            "code": 405,
+            "description": "Income of foreign fund management company section 60G",
+            "references": [
+                "ITA 1967"
+            ],
+            "categories_entitled_to_claim": [
+                "Foreign Fund Management Company"
+            ]
+        },
+        {
+            "code": 406,
+            "description": "Income of closed-end fund company section 60H",
+            "references": [
+                "ITA 1967"
+            ],
+            "categories_entitled_to_claim": [
+                "Close-end Fund Company"
+            ]
+        },
+        {
+            "code": 407,
+            "description": "Tax exempt dividend income",
+            "references": [
+                "ITA 1967",
+                "PIA 1986"
+            ],
+            "categories_entitled_to_claim": [
+                "Person"
+            ]
+        },
+        {
+            "code": 408,
+            "description": "Shipping income under section 54A",
+            "references": [
+                "ITA 1967"
+            ],
+            "categories_entitled_to_claim": [
+                "Person"
+            ]
+        },
+        {
+            "code": 409,
+            "description": "Income exempted under subsection 60AA(22)",
+            "references": [
+                "ITA 1967"
+            ],
+            "categories_entitled_to_claim": [
+                "Takaful Operator"
+            ]
+        },
+        {
+            "code": 410,
+            "description": "Investment Tax Allowance",
+            "references": [
+                "PIA 1986"
+            ],
+            "categories_entitled_to_claim": [
+                "Company",
+                "Agro-based co-operative society",
+                "Farmer's association",
+                "Fishermen's association",
+                "Partnership/ Association – solely engaged in agriculture",
+                "Sole proprietorship – solely engaged in agriculture"
+            ]
+        },
+        {
+            "code": 412,
+            "description": "Infrastructure allowance",
+            "references": [
+                "PIA 1986"
+            ],
+            "categories_entitled_to_claim": [
+                "Company"
+            ]
+        },
+        {
+            "code": 413,
+            "description": "Reinvestment Allowance under Schedule 7A",
+            "references": [
+                "ITA 1967"
+            ],
+            "categories_entitled_to_claim": [
+                "Company",
+                "Agro-based co-operative society",
+                "Farmers' Association",
+                "Fishermen's Association"
+            ]
+        },
+        {
+            "code": 414,
+            "description": "Investment Allowance for Service Sector under Schedule 7B",
+            "references": [
+                "ITA 1967"
+            ],
+            "categories_entitled_to_claim": [
+                "Company"
+            ]
+        },
+        {
+            "code": 417,
+            "description": "Expenditure on Prospecting Operation under Schedule 4",
+            "references": [
+                "ITA 1967"
+            ],
+            "categories_entitled_to_claim": [
+                "Person"
+            ]
+        },
+        {
+            "code": 418,
+            "description": "Qualifying Pre-operational business expenditure under Schedule 4B",
+            "references": [
+                "ITA 1967"
+            ],
+            "categories_entitled_to_claim": [
+                "Company"
+            ]
+        }
+    ],
+    "createdAt": {
+        "$date": "2026-01-13T09:33:00.000Z"
+    },
+    "updatedAt": {
+        "$date": "2026-01-13T09:33:00.000Z"
+    },
+    "__v": 0
+}

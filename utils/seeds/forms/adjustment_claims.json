@@ -1,0 +1,101 @@
+{
+  "_id": {
+    "$oid": "693fa6aaee1a6b6350f83e89"
+  },
+  "id": "adjustment_claims_form",
+  "yearOfAssessment": 2025,
+  "formName": "Adjustment and Claims",
+  "pages": [
+    {
+      "id": "page_main",
+      "title": "Adjustment and Claims",
+      "sections": [
+        {
+          "part": "main_info",
+          "title": "",
+          "fields": [
+            {
+              "id": "company_no",
+              "label": "Company No.",
+              "inputType": "text",
+              "readonly": true,
+              "formula": "client.registrationNumber"
+            },
+            {
+              "id": "company_name",
+              "label": "Name",
+              "inputType": "text",
+              "readonly": true,
+              "formula": "client.companyName"
+            },
+            {
+              "id": "nature_of_business",
+              "label": "Nature of Business",
+              "inputType": "text",
+              "readonly": true,
+              "formula": "client.businessNature"
+            },
+            {
+              "id": "surplus_recovered_expenditure",
+              "label": "Surplus recovered expenditure",
+              "inputType": "currency",
+              "required": true
+            },
+            {
+              "id": "mining_allowance",
+              "label": "Mining allowance",
+              "inputType": "currency",
+              "required": true
+            },
+            {
+              "id": "surplus_residual_expenditure",
+              "label": "Surplus residual expenditure (mining)",
+              "inputType": "currency",
+              "required": true
+            }
+          ],
+          "columns": 3
+        },
+        {
+          "part": "claims_list_part",
+          "title": "Claims List",
+          "fields": [
+            {
+              "id": "claims_table",
+              "label": "claims",
+              "inputType": "lookup",
+              "lookupSlug": "claims",
+              "addForm": "adjustment_item_form",
+              "showNo": true,
+              "columns": [
+                {
+                  "key": "type",
+                  "type": "string",
+                  "label": "Type"
+                },
+                {
+                  "key": "description",
+                  "type": "string",
+                  "label": "Description"
+                },
+                {
+                  "key": "amount",
+                  "type": "double",
+                  "label": "Amount"
+                }
+              ]
+            }
+          ],
+          "columns": 2
+        }
+      ]
+    }
+  ],
+  "createdAt": {
+    "$date": "2025-12-15T06:11:54.049Z"
+  },
+  "updatedAt": {
+    "$date": "2025-12-15T06:11:54.049Z"
+  },
+  "__v": 0
+}

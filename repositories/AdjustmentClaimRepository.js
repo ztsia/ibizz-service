@@ -23,11 +23,24 @@ class AdjustmentClaimRepository {
             updatedAt: new Date(),
         };
 
-        return AdjustmentClaim.findOneAndUpdate(
+        console.log('[AdjustmentClaimRepository] Upserting with data:', JSON.stringify({
+            taxFilingId,
+            itemsCount: updateData.items?.length || 0,
+            items: updateData.items
+        }, null, 2));
+
+        const result = await AdjustmentClaim.findOneAndUpdate(
             { taxFilingId },
             { $set: updateData },
             { upsert: true, new: true, runValidators: true }
         ).lean();
+
+        console.log('[AdjustmentClaimRepository] Upsert result:', JSON.stringify({
+            itemsCount: result.items?.length || 0,
+            items: result.items
+        }, null, 2));
+
+        return result;
     }
 
     /**

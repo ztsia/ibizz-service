@@ -95,8 +95,44 @@ async function seedFormSystem() {
                 };
                 await FormLookupTable.create(cleanedLookup);
             }
-            console.log(`✅ Seeded ${lookups.length} form lookup tables`);
+            console.log(`✅ Seeded ${lookups.length} form lookup tables from form_lookup_data.json`);
         }
+
+        // Seed individual FormLookupTable files from formlookuptables directory
+        const formLookupTablesDir = path.join(__dirname, './seeds/formlookuptables');
+        if (fs.existsSync(formLookupTablesDir)) {
+            console.log('📁 Scanning formlookuptables directory...');
+            const files = fs.readdirSync(formLookupTablesDir).filter(file => file.endsWith('.json'));
+
+            let individualCount = 0;
+            for (const file of files) {
+                const filePath = path.join(formLookupTablesDir, file);
+                console.log(`   Processing ${file}...`);
+
+                let content = fs.readFileSync(filePath, 'utf8');
+                // Strip BOM if present
+                if (content.charCodeAt(0) === 0xFEFF) {
+                    content = content.slice(1);
+                }
+
+                const fileData = JSON.parse(content);
+                const lookups = Array.isArray(fileData) ? fileData : [fileData];
+
+                for (const lookup of lookups) {
+                    // Only keep fields that match the FormLookupTable schema
+                    const cleanedLookup = {
+                        slug: lookup.slug,
+                        title: lookup.title,
+                        columns_schema: lookup.columns_schema || [],
+                        rows: lookup.rows || []
+                    };
+                    await FormLookupTable.create(cleanedLookup);
+                    individualCount++;
+                }
+            }
+            console.log(`✅ Seeded ${individualCount} form lookup tables from ${files.length} individual files`);
+        }
+
 
         // Seed Form Submissions (optional - for dev data)
         if (fs.existsSync(submissionsPath)) {
