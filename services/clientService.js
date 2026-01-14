@@ -58,7 +58,7 @@ class ClientService {
    * Get clients with filtering and pagination
    */
   static async getClients(filters, pagination, userRole, userId) {
-    const { page, limit } = pagination;
+    const { page, limit, sortField, sortOrder } = pagination;
     const startIndex = (page - 1) * limit;
 
     // Build query based on user role
@@ -136,7 +136,7 @@ class ClientService {
     const [total, rawClients] = await Promise.all([
       Client.countDocuments(query),
       Client.find(query)
-        .sort({ createdAt: -1 })
+        .sort(sortField ? { [sortField]: sortOrder === 'ascend' ? 1 : -1 } : { updatedAt: -1 })
         .skip(startIndex)
         .limit(limit)
         .lean()

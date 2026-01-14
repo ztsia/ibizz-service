@@ -177,7 +177,7 @@ class TaxFilingService {
     const result = await taxFilingRepo.paginateWithClient(query, {
       page,
       limit,
-      sort: { createdAt: -1 }
+      clientName: filters.clientName
     });
 
     // Transform to list view format - use company as the primary name field
@@ -485,7 +485,7 @@ class TaxFilingService {
 
       // Also include full workflowData for backward compatibility
       workflowData: taxFiling.workflowData || {},
-      
+
       // Tax Analysis Job State
       taxAnalysisJob: workflow?.taxAnalysisJob || {
         jobId: null,
@@ -494,7 +494,7 @@ class TaxFilingService {
         results: null,
         startedAt: null,
       },
-      
+
       // AI Analysis Status (load from top-level TaxFiling model)
       aiAnalysisStatus: taxFiling.aiAnalysisStatus || {
         isAnalyzing: false,

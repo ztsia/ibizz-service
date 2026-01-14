@@ -54,13 +54,14 @@ const getTaxFilings = ApiResponse.asyncHandler(async (req, res, next) => {
     filingType: req.query.filingType,
     filingStatus: req.query.filingStatus,
     submissionStatus: req.query.submissionStatus,
-    search: req.query.search
+    search: req.query.search,
+    clientName: req.query.clientName
   };
 
   const pagination = { page, limit };
 
   const result = await TaxFilingService.getTaxFilings(filters, pagination, req.user.role, req.user.id);
-  
+
   return ApiResponse.paginated(res, result.taxFilings, result.pagination, 'Tax filings retrieved successfully');
 });
 

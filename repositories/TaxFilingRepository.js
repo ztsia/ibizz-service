@@ -336,7 +336,8 @@ class TaxFilingRepository extends BaseRepository {
       const {
         page = 1,
         limit = 10,
-        sort = { createdAt: -1 }
+        sort = { updatedAt: -1 },
+        clientName
       } = options;
 
       const skip = (page - 1) * limit;
@@ -393,21 +394,38 @@ class TaxFilingRepository extends BaseRepository {
             updatedAt: 1
           }
         },
-        // Sort
-        { $sort: sort },
-        // Facet for pagination
-        {
-          $facet: {
-            docs: [
-              { $skip: skip },
-              { $limit: limit }
-            ],
-            total: [
-              { $count: 'count' }
+      ];
+
+      // Add clientName filter after $project (filter on populated client fields)
+      if (clientName && clientName.trim()) {
+        const regex = new RegExp(clientName.trim(), 'i');
+        pipeline.push({
+          $match: {
+            $or: [
+              { 'clientId.companyName': regex },
+              { 'clientId.displayName': regex },
+              { 'clientId.company': regex },
+              { 'clientId.name': regex }
             ]
           }
+        });
+      }
+
+      // Sort
+      pipeline.push({ $sort: sort });
+
+      // Facet for pagination
+      pipeline.push({
+        $facet: {
+          docs: [
+            { $skip: skip },
+            { $limit: limit }
+          ],
+          total: [
+            { $count: 'count' }
+          ]
         }
-      ];
+      });
 
       const [result] = await this.aggregate(pipeline);
       const docs = result?.docs || [];
@@ -658,73 +676,89 @@ class TaxFilingRepository extends BaseRepository {
               $switch: {
                 branches: [
                   // Draft (no review stage)
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'draft'] },
-                      { $or: [
-                        { $eq: ['$reviewStage', null] },
-                        { $not: ['$reviewStage'] }
-                      ]}
-                    ]}, 
-                    then: 'draft' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'draft'] },
+                        {
+                          $or: [
+                            { $eq: ['$reviewStage', null] },
+                            { $not: ['$reviewStage'] }
+                          ]
+                        }
+                      ]
+                    },
+                    then: 'draft'
                   },
                   // Internal Review
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'review'] },
-                      { $eq: ['$reviewStage', 'internal'] }
-                    ]}, 
-                    then: 'internal_review' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'review'] },
+                        { $eq: ['$reviewStage', 'internal'] }
+                      ]
+                    },
+                    then: 'internal_review'
                   },
                   // Internal Rejected
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'rejected'] },
-                      { $eq: ['$reviewStage', 'internal'] }
-                    ]}, 
-                    then: 'internal_rejected' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'rejected'] },
+                        { $eq: ['$reviewStage', 'internal'] }
+                      ]
+                    },
+                    then: 'internal_rejected'
                   },
                   // Internal Approved
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'approved'] },
-                      { $eq: ['$reviewStage', 'internal'] }
-                    ]}, 
-                    then: 'internal_approved' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'approved'] },
+                        { $eq: ['$reviewStage', 'internal'] }
+                      ]
+                    },
+                    then: 'internal_approved'
                   },
                   // Client Review
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'review'] },
-                      { $eq: ['$reviewStage', 'client'] }
-                    ]}, 
-                    then: 'client_review' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'review'] },
+                        { $eq: ['$reviewStage', 'client'] }
+                      ]
+                    },
+                    then: 'client_review'
                   },
                   // Client Rejected
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'rejected'] },
-                      { $eq: ['$reviewStage', 'client'] }
-                    ]}, 
-                    then: 'client_rejected' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'rejected'] },
+                        { $eq: ['$reviewStage', 'client'] }
+                      ]
+                    },
+                    then: 'client_rejected'
                   },
                   // Client Approved
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'approved'] },
-                      { $eq: ['$reviewStage', 'client'] }
-                    ]}, 
-                    then: 'client_approved' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'approved'] },
+                        { $eq: ['$reviewStage', 'client'] }
+                      ]
+                    },
+                    then: 'client_approved'
                   },
                   // Submitted to LHDN
-                  { 
-                    case: { $eq: ['$filingStatus', 'submitted'] }, 
-                    then: 'submitted' 
+                  {
+                    case: { $eq: ['$filingStatus', 'submitted'] },
+                    then: 'submitted'
                   },
                   // Fallback for legacy in_progress status
-                  { 
-                    case: { $eq: ['$filingStatus', 'in_progress'] }, 
-                    then: 'internal_review' 
+                  {
+                    case: { $eq: ['$filingStatus', 'in_progress'] },
+                    then: 'internal_review'
                   }
                 ],
                 default: 'draft'
@@ -749,73 +783,89 @@ class TaxFilingRepository extends BaseRepository {
               $switch: {
                 branches: [
                   // Draft (no review stage)
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'draft'] },
-                      { $or: [
-                        { $eq: ['$reviewStage', null] },
-                        { $not: ['$reviewStage'] }
-                      ]}
-                    ]}, 
-                    then: 'draft' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'draft'] },
+                        {
+                          $or: [
+                            { $eq: ['$reviewStage', null] },
+                            { $not: ['$reviewStage'] }
+                          ]
+                        }
+                      ]
+                    },
+                    then: 'draft'
                   },
                   // Internal Review
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'review'] },
-                      { $eq: ['$reviewStage', 'internal'] }
-                    ]}, 
-                    then: 'internal_review' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'review'] },
+                        { $eq: ['$reviewStage', 'internal'] }
+                      ]
+                    },
+                    then: 'internal_review'
                   },
                   // Internal Rejected
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'rejected'] },
-                      { $eq: ['$reviewStage', 'internal'] }
-                    ]}, 
-                    then: 'internal_rejected' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'rejected'] },
+                        { $eq: ['$reviewStage', 'internal'] }
+                      ]
+                    },
+                    then: 'internal_rejected'
                   },
                   // Internal Approved
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'approved'] },
-                      { $eq: ['$reviewStage', 'internal'] }
-                    ]}, 
-                    then: 'internal_approved' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'approved'] },
+                        { $eq: ['$reviewStage', 'internal'] }
+                      ]
+                    },
+                    then: 'internal_approved'
                   },
                   // Client Review
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'review'] },
-                      { $eq: ['$reviewStage', 'client'] }
-                    ]}, 
-                    then: 'client_review' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'review'] },
+                        { $eq: ['$reviewStage', 'client'] }
+                      ]
+                    },
+                    then: 'client_review'
                   },
                   // Client Rejected
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'rejected'] },
-                      { $eq: ['$reviewStage', 'client'] }
-                    ]}, 
-                    then: 'client_rejected' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'rejected'] },
+                        { $eq: ['$reviewStage', 'client'] }
+                      ]
+                    },
+                    then: 'client_rejected'
                   },
                   // Client Approved
-                  { 
-                    case: { $and: [
-                      { $eq: ['$filingStatus', 'approved'] },
-                      { $eq: ['$reviewStage', 'client'] }
-                    ]}, 
-                    then: 'client_approved' 
+                  {
+                    case: {
+                      $and: [
+                        { $eq: ['$filingStatus', 'approved'] },
+                        { $eq: ['$reviewStage', 'client'] }
+                      ]
+                    },
+                    then: 'client_approved'
                   },
                   // Submitted to LHDN
-                  { 
-                    case: { $eq: ['$filingStatus', 'submitted'] }, 
-                    then: 'submitted' 
+                  {
+                    case: { $eq: ['$filingStatus', 'submitted'] },
+                    then: 'submitted'
                   },
                   // Fallback for legacy in_progress status
-                  { 
-                    case: { $eq: ['$filingStatus', 'in_progress'] }, 
-                    then: 'internal_review' 
+                  {
+                    case: { $eq: ['$filingStatus', 'in_progress'] },
+                    then: 'internal_review'
                   }
                 ],
                 default: 'draft'
@@ -1035,7 +1085,7 @@ class TaxFilingRepository extends BaseRepository {
     try {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      
+
       const futureDate = new Date(today);
       futureDate.setDate(futureDate.getDate() + daysAhead);
 

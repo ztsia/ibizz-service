@@ -42,7 +42,7 @@ const getClients = ApiResponse.asyncHandler(async (req, res, next) => {
     city: req.query.city,
   };
 
-  const pagination = { page, limit };
+  const pagination = { page, limit, sortField: req.query.sortField, sortOrder: req.query.sortOrder };
 
   const result = await ClientService.getClients(filters, pagination, req.user.role, req.user.id);
 
