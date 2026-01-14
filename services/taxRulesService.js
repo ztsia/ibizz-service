@@ -26,7 +26,14 @@ class TaxRulesService {
    */
   async getAllTaxRules(filters = {}, options = {}) {
     try {
-      const taxRules = await this.taxRulesRepository.findWithPagination(filters, options);
+      const paginationOptions = {
+        page: options.page || 1,
+        limit: options.limit || 10,
+        sort: options.sort || { created_at: -1 },
+        lean: true
+      };
+
+      const taxRules = await this.taxRulesRepository.paginate(filters, paginationOptions);
       
       // Populate creator information
       for (let rule of taxRules.docs) {
@@ -250,7 +257,12 @@ class TaxRulesService {
   async getTaxRulesByCategory(category, filters = {}, options = {}) {
     try {
       const categoryFilters = { ...filters, category };
-      const taxRules = await this.taxRulesRepository.findWithPagination(categoryFilters, options);
+      const taxRules = await this.taxRulesRepository.paginate(categoryFilters, {
+        page: options.page || 1,
+        limit: options.limit || 10,
+        sort: options.sort || { created_at: -1 },
+        lean: true
+      });
       
       return taxRules;
     } catch (error) {
@@ -280,7 +292,12 @@ class TaxRulesService {
         ]
       };
 
-      const taxRules = await this.taxRulesRepository.findWithPagination(effectiveFilters, options);
+      const taxRules = await this.taxRulesRepository.paginate(effectiveFilters, {
+        page: options.page || 1,
+        limit: options.limit || 10,
+        sort: options.sort || { created_at: -1 },
+        lean: true
+      });
       
       // Sort by priority and effective year (latest first)
       taxRules.docs.sort((a, b) => {
@@ -641,14 +658,19 @@ class TaxRulesService {
         return null;
       }
       
-      const versions = await this.taxRulesRepository.findWithPagination(
+      const versions = await this.taxRulesRepository.paginate(
         {
           $or: [
             { _id: ruleId },
             { parentRuleId: ruleId }
           ]
         },
-        options
+        {
+          page: options.page || 1,
+          limit: options.limit || 10,
+          sort: options.sort || { created_at: -1 },
+          lean: true
+        }
       );
       
       return versions;
@@ -1002,27 +1024,15 @@ class TaxRulesService {
    */
   async getTaxRuleStats(filters = {}, groupBy = 'category') {
     try {
+      // Group by metadata.category or section
+      const groupField = groupBy === 'category' ? '$metadata.category' : `$${groupBy}`;
+      
       const stats = await this.taxRulesRepository.aggregate([
         { $match: filters },
         {
           $group: {
-            _id: `$${groupBy}`,
-            count: { $sum: 1 },
-            activeCount: {
-              $sum: {
-                $cond: [{ $eq: ['$status', 'active'] }, 1, 0]
-              }
-            },
-            draftCount: {
-              $sum: {
-                $cond: [{ $eq: ['$status', 'draft'] }, 1, 0]
-              }
-            },
-            inactiveCount: {
-              $sum: {
-                $cond: [{ $eq: ['$status', 'inactive'] }, 1, 0]
-              }
-            }
+            _id: groupField,
+            count: { $sum: 1 }
           }
         },
         { $sort: { _id: 1 } }
@@ -1035,34 +1045,36 @@ class TaxRulesService {
           $group: {
             _id: null,
             totalRules: { $sum: 1 },
-            activeRules: {
-              $sum: {
-                $cond: [{ $eq: ['$status', 'active'] }, 1, 0]
-              }
-            },
-            draftRules: {
-              $sum: {
-                $cond: [{ $eq: ['$status', 'draft'] }, 1, 0]
-              }
-            },
-            inactiveRules: {
-              $sum: {
-                $cond: [{ $eq: ['$status', 'inactive'] }, 1, 0]
-              }
-            },
-            avgVersion: { $avg: '$version' }
+            uniqueSections: { $addToSet: '$section' }
           }
         }
       ]);
       
+      const overall = overallStats[0] || {};
+      
       return {
         groupedStats: stats,
-        overallStats: overallStats[0] || {},
+        overallStats: {
+          totalRules: overall.totalRules || 0,
+          uniqueSections: overall.uniqueSections ? overall.uniqueSections.length : 0
+        },
         groupBy
       };
     } catch (error) {
       throw new Error(`Error retrieving tax rule statistics: ${error.message}`);
     }
+  }
+
+  /**
+   * Get tax rules statistics (alias for getTaxRuleStats)
+   * @param {Object} filters - Filter criteria
+   * @param {string} groupBy - Grouping field
+   * @param {string} userRole - User role (unused, kept for compatibility)
+   * @param {string} userId - User ID (unused, kept for compatibility)
+   * @returns {Promise<Object>} Tax rule statistics
+   */
+  async getTaxRulesStatistics(filters = {}, groupBy = 'category', userRole = null, userId = null) {
+    return this.getTaxRuleStats(filters, groupBy);
   }
 
   /**
@@ -1084,7 +1096,12 @@ class TaxRulesService {
         ]
       };
       
-      const searchResults = await this.taxRulesRepository.findWithPagination(searchFilters, options);
+      const searchResults = await this.taxRulesRepository.paginate(searchFilters, {
+        page: options.page || 1,
+        limit: options.limit || 10,
+        sort: options.sort || { created_at: -1 },
+        lean: true
+      });
       
       // Add relevance scoring
       for (let rule of searchResults.docs) {

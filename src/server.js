@@ -170,7 +170,8 @@ function loadRoutes() {
     'worksheetRoutes': '/api/worksheets',
     'worksheetPdfRoutes': '/api/worksheets/pdf',
     'aiProxyRoutes': '/api/ai', // Proxy route for AI service - must be loaded after other AI routes
-    'dueDatesRoutes': '/api/due-dates' // Due dates management routes
+    'dueDatesRoutes': '/api/due-dates', // Due dates management routes
+    'taxRuleDocumentRoutes': '/api/tax-rule-documents' // Tax rule documents RAG routes
   };
 
   // Convert camelCase to kebab-case

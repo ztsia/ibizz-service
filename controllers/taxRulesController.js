@@ -1,43 +1,44 @@
 const { body, param, query, validationResult } = require('express-validator');
 const TaxRulesService = require('../services/taxRulesService');
-const { ApiResponse } = require('../utils/apiResponse');
+const TaxRuleDocumentService = require('../services/taxRuleDocumentService');
+const ApiResponse = require('../utils/apiResponse');
 const { ERROR_CODES } = require('../utils/errorCodes');
 
 const taxRulesService = new TaxRulesService();
+const taxRuleDocumentService = new TaxRuleDocumentService();
 
-// Get all tax rules
+// Get all tax rules (from TaxRuleDocument collection, grouped by section and subsection)
 const getTaxRules = async (req, res) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+      return ApiResponse.validationError(res, errors.array());
     }
 
-    const { page = 1, limit = 10, category, status, effectiveYear, search } = req.query;
+    const { page = 1, limit = 1000, section, documentName, sectionNumber, subsectionNumber, category, effectiveYear } = req.query;
     const filters = {};
     
-    if (category) filters.category = category;
-    if (status) filters.status = status;
-    if (effectiveYear) filters.effectiveYear = parseInt(effectiveYear);
-    if (search) {
-      filters.$or = [
-        { ruleName: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-        { ruleCode: { $regex: search, $options: 'i' } }
-      ];
+    if (section) filters.section = section;
+    if (documentName) filters.documentName = documentName;
+    if (sectionNumber || subsectionNumber || category || effectiveYear) {
+      filters.metadata = {};
+      if (sectionNumber) filters.metadata.sectionNumber = sectionNumber;
+      if (subsectionNumber) filters.metadata.subsectionNumber = subsectionNumber;
+      if (category) filters.metadata.category = category;
+      if (effectiveYear) filters.metadata.effectiveYear = parseInt(effectiveYear);
     }
 
     const options = {
       page: parseInt(page),
-      limit: parseInt(limit),
-      sort: { effectiveYear: -1, createdAt: -1 }
+      limit: parseInt(limit)
     };
 
-    const taxRules = await taxRulesService.getAllTaxRules(filters, options);
-    return ApiResponse.success(res, 'Tax rules retrieved successfully', taxRules);
+    // Use TaxRuleDocument service to get grouped tax rules
+    const taxRules = await taxRuleDocumentService.getTaxRulesGrouped(filters, options);
+    return ApiResponse.success(res, taxRules, 'Tax rules retrieved successfully');
   } catch (error) {
     console.error('Error getting tax rules:', error);
-    return ApiResponse.error(res, 'Internal server error', 500);
+    return ApiResponse.internalError(res, error.message || 'Internal server error', process.env.NODE_ENV === 'development' ? error.stack : null);
   }
 };
 
@@ -46,18 +47,18 @@ const getTaxRule = async (req, res) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+      return ApiResponse.validationError(res, errors.array());
     }
 
     const taxRule = await taxRulesService.getTaxRuleById(req.params.id);
     if (!taxRule) {
-      return ApiResponse.error(res, 'Tax rule not found', 404);
+      return ApiResponse.notFound(res, 'Tax rule');
     }
 
-    return ApiResponse.success(res, 'Tax rule retrieved successfully', taxRule);
+    return ApiResponse.success(res, taxRule, 'Tax rule retrieved successfully');
   } catch (error) {
     console.error('Error getting tax rule:', error);
-    return ApiResponse.error(res, 'Internal server error', 500);
+    return ApiResponse.internalError(res, error.message || 'Internal server error', process.env.NODE_ENV === 'development' ? error.stack : null);
   }
 };
 
@@ -66,7 +67,7 @@ const createTaxRules = async (req, res) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+      return ApiResponse.validationError(res, errors.array());
     }
 
     const taxRuleData = {
@@ -75,10 +76,10 @@ const createTaxRules = async (req, res) => {
     };
 
     const taxRule = await taxRulesService.createTaxRule(taxRuleData);
-    return ApiResponse.success(res, 'Tax rules created successfully', taxRule, 201);
+    return ApiResponse.created(res, taxRule, 'Tax rules created successfully');
   } catch (error) {
     console.error('Error creating tax rules:', error);
-    return ApiResponse.error(res, 'Internal server error', 500);
+    return ApiResponse.internalError(res, error.message || 'Internal server error', process.env.NODE_ENV === 'development' ? error.stack : null);
   }
 };
 
@@ -87,7 +88,7 @@ const updateTaxRules = async (req, res) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+      return ApiResponse.validationError(res, errors.array());
     }
 
     const updateData = {
@@ -97,13 +98,13 @@ const updateTaxRules = async (req, res) => {
 
     const taxRule = await taxRulesService.updateTaxRule(req.params.id, updateData);
     if (!taxRule) {
-      return ApiResponse.error(res, 'Tax rule not found', 404);
+      return ApiResponse.notFound(res, 'Tax rule');
     }
 
-    return ApiResponse.success(res, 'Tax rules updated successfully', taxRule);
+    return ApiResponse.success(res, taxRule, 'Tax rules updated successfully');
   } catch (error) {
     console.error('Error updating tax rules:', error);
-    return ApiResponse.error(res, 'Internal server error', 500);
+    return ApiResponse.internalError(res, error.message || 'Internal server error', process.env.NODE_ENV === 'development' ? error.stack : null);
   }
 };
 
@@ -112,18 +113,18 @@ const deleteTaxRules = async (req, res) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+      return ApiResponse.validationError(res, errors.array());
     }
 
     const taxRule = await taxRulesService.deleteTaxRule(req.params.id);
     if (!taxRule) {
-      return ApiResponse.error(res, 'Tax rule not found', 404);
+      return ApiResponse.notFound(res, 'Tax rule');
     }
 
-    return ApiResponse.success(res, 'Tax rules deleted successfully');
+    return ApiResponse.success(res, null, 'Tax rules deleted successfully');
   } catch (error) {
     console.error('Error deleting tax rules:', error);
-    return ApiResponse.error(res, 'Internal server error', 500);
+    return ApiResponse.internalError(res, error.message || 'Internal server error', process.env.NODE_ENV === 'development' ? error.stack : null);
   }
 };
 
@@ -132,7 +133,7 @@ const getTaxRulesByType = async (req, res) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+      return ApiResponse.validationError(res, errors.array());
     }
 
     const { page = 1, limit = 10, status, effectiveYear } = req.query;
@@ -148,10 +149,10 @@ const getTaxRulesByType = async (req, res) => {
     };
 
     const taxRules = await taxRulesService.getTaxRulesByType(req.params.ruleType, filters, options);
-    return ApiResponse.success(res, 'Tax rules retrieved successfully', taxRules);
+    return ApiResponse.success(res, taxRules, 'Tax rules retrieved successfully');
   } catch (error) {
     console.error('Error getting tax rules by type:', error);
-    return ApiResponse.error(res, 'Internal server error', 500);
+    return ApiResponse.internalError(res, error.message || 'Internal server error', process.env.NODE_ENV === 'development' ? error.stack : null);
   }
 };
 
@@ -160,7 +161,7 @@ const getTaxRulesByYear = async (req, res) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+      return ApiResponse.validationError(res, errors.array());
     }
 
     const { page = 1, limit = 10, status, category } = req.query;
@@ -176,10 +177,10 @@ const getTaxRulesByYear = async (req, res) => {
     };
 
     const taxRules = await taxRulesService.getTaxRulesByYear(parseInt(req.params.taxYear), filters, options);
-    return ApiResponse.success(res, 'Tax rules retrieved successfully', taxRules);
+    return ApiResponse.success(res, taxRules, 'Tax rules retrieved successfully');
   } catch (error) {
     console.error('Error getting tax rules by year:', error);
-    return ApiResponse.error(res, 'Internal server error', 500);
+    return ApiResponse.internalError(res, error.message || 'Internal server error', process.env.NODE_ENV === 'development' ? error.stack : null);
   }
 };
 
@@ -188,7 +189,7 @@ const applyTaxRules = async (req, res) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+      return ApiResponse.validationError(res, errors.array());
     }
 
     const result = await taxRulesService.applyTaxRules(
@@ -201,10 +202,10 @@ const applyTaxRules = async (req, res) => {
       req.user.id
     );
 
-    return ApiResponse.success(res, 'Tax rules applied successfully', result);
+    return ApiResponse.success(res, result, 'Tax rules applied successfully');
   } catch (error) {
     console.error('Error applying tax rules:', error);
-    return ApiResponse.error(res, 'Internal server error', 500);
+    return ApiResponse.internalError(res, error.message || 'Internal server error', process.env.NODE_ENV === 'development' ? error.stack : null);
   }
 };
 
@@ -213,7 +214,7 @@ const validateTaxRules = async (req, res) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+      return ApiResponse.validationError(res, errors.array());
     }
 
     const validationResult = await taxRulesService.validateTaxRules(
@@ -225,10 +226,10 @@ const validateTaxRules = async (req, res) => {
       req.user.id
     );
 
-    return ApiResponse.success(res, 'Tax rules validation completed', validationResult);
+    return ApiResponse.success(res, validationResult, 'Tax rules validation completed');
   } catch (error) {
     console.error('Error validating tax rules:', error);
-    return ApiResponse.error(res, 'Internal server error', 500);
+    return ApiResponse.internalError(res, error.message || 'Internal server error', process.env.NODE_ENV === 'development' ? error.stack : null);
   }
 };
 
@@ -237,7 +238,7 @@ const getTaxRulesStatistics = async (req, res) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      return ApiResponse.error(res, 'Validation failed', 400, errors.array());
+      return ApiResponse.validationError(res, errors.array());
     }
 
     const { groupBy, effectiveYear } = req.query;
@@ -247,15 +248,21 @@ const getTaxRulesStatistics = async (req, res) => {
 
     const statistics = await taxRulesService.getTaxRulesStatistics(
       filters,
-      groupBy,
+      groupBy || 'category',
       req.user.role,
       req.user.id
     );
 
-    return ApiResponse.success(res, 'Statistics retrieved successfully', statistics);
+    // Ensure statistics is a valid object
+    if (!statistics || typeof statistics !== 'object') {
+      logger.error('Invalid statistics response:', statistics);
+      return ApiResponse.internalError(res, 'Invalid statistics data returned', null);
+    }
+
+    return ApiResponse.success(res, statistics, 'Statistics retrieved successfully');
   } catch (error) {
     console.error('Error getting tax rules statistics:', error);
-    return ApiResponse.error(res, 'Internal server error', 500);
+    return ApiResponse.internalError(res, error.message || 'Internal server error', process.env.NODE_ENV === 'development' ? error.stack : null);
   }
 };
 
