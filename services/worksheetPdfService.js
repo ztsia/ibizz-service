@@ -107,6 +107,8 @@ class WorksheetPdfService {
         ...pdfOptions,
       };
 
+      console.log('[PDF Service] Final PDF options:', finalPdfOptions);
+
       // Generate PDF - wrap in try-catch to catch PDF-specific errors
       let pdfBuffer;
       try {
